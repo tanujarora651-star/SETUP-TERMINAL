@@ -65,7 +65,7 @@ body.full #top,body.full #tabbar,body.full #planLine{display:none}
 body.full.p-Chart .app{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 #enter{position:fixed;left:12px;right:12px;top:calc(60px + env(safe-area-inset-top,0px));z-index:50;border-radius:14px;padding:18px;background:#0d1117;color:#fff;border:4px solid #26a69a;box-shadow:0 10px 40px #000c;text-align:center}
 #eTake{background:#178a70;color:#fff;border:0;font-weight:800}#enter.sell{border-color:#ef5350}#enter h2{margin:0 0 6px;font-size:30px;color:#26a69a}#enter.sell h2{color:#ef5350}#enter p{margin:6px 0;font-size:22px;font-weight:700}#enter small{display:block;margin:10px 0;color:#ffd166}#enter button{margin-top:8px;width:100%;padding:14px;font-size:18px}
-.votes{display:grid;grid-template-columns:1fr 1fr;column-gap:12px;font-size:11.5px;margin-top:6px}.votes .vote{flex-wrap:nowrap;gap:6px}.votes .vote span{min-width:0}.vote{padding:5px 0;border-bottom:1px solid var(--line)}#tools .v{white-space:nowrap}#seeLead{width:100%;margin-top:10px;padding:12px;font-size:16px;font-weight:800;border-color:var(--acc)}#leadBox>b{display:block;font-size:20px;margin:4px 0}#leadBox .grid{grid-template-columns:1fr 1fr}#leadBox .grid b{font-size:19px}
+.votes{display:grid;grid-template-columns:1fr 1fr;column-gap:12px;font-size:11.5px;margin-top:6px}.votes .vote{flex-wrap:nowrap;gap:6px}.votes .vote span{min-width:0}.vote{padding:5px 0;border-bottom:1px solid var(--line)}#tools .v{white-space:nowrap}@media(max-width:600px){#tools{gap:3px}#tools .v{padding-left:3px!important;padding-right:3px!important;font-size:11px!important;min-width:0}#tools select{padding-left:2px;padding-right:2px;font-size:11px}#tools #full{padding-left:5px;padding-right:5px}}#seeLead{width:100%;margin-top:10px;padding:12px;font-size:16px;font-weight:800;border-color:var(--acc)}#leadBox>b{display:block;font-size:20px;margin:4px 0}#leadBox .grid{grid-template-columns:1fr 1fr}#leadBox .grid b{font-size:19px}
 #board{flex:none;max-height:40dvh;overflow:auto;margin-top:4px;font-size:12px}body.full #board{display:none}
 .trade{background:#0e1630;border:1px solid var(--line);border-radius:10px;margin-top:3px;padding:0 4px}.tline{display:flex;align-items:center;gap:4px}
 .tline .tmain{flex:1;display:flex;align-items:center;gap:8px;min-width:0;min-height:34px;padding:0 6px;border:0;background:none;font-weight:800;font-size:13px}.tmain small{color:#8b93b0;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tmain small.down{color:var(--down)}.tmain small.up{color:var(--up)}.tmain b{margin-left:auto;font-size:15px;white-space:nowrap}
@@ -135,7 +135,7 @@ body.light #mIn{background:#e3f5ee}body.light #mOut{background:#fdeaed}body.ligh
  <section class="box" id="pendBox"><b>Pending setups</b><div class="mute">not a signal yet, levels are estimates</div><div id="pendList"></div></section>
  <section class="box" id="nextBox"><b>Next possible setup</b><div class="mute">where the next signal could come. Not a signal yet.</div><div id="nextList"></div></section>
  <div class="mute" id="regime" style="margin-top:6px"></div>
- <div class="row" style="margin-top:6px"><button id="vTV">TradingView</button><button id="vMine">Levels &amp; FVG</button><button id="vCore">★ Core Setup</button><button id="vAI">◆ Claude</button></div>
+ <div class="row" style="margin-top:6px"><button id="vTV">TradingView</button><button id="vMine">Levels &amp; FVG</button><button id="vCore">★ Core Setup</button><button id="vAI">◆ Claude</button><button id="vSnipe">🎯 Sniper</button></div>
  <div class="strip" id="tfs"></div>
  <div id="tv" style="height:70vh;min-height:460px;margin-top:6px"></div>
  <div id="mine" hidden>
@@ -373,6 +373,8 @@ function paint(){
    if(y){const p=(y[2]+y[3]+y[4])/3;pl(p,'#c77dff','Pivot',0);pl(2*p-y[3],'#c77dff','Pivot R1',3);pl(2*p-y[2],'#c77dff','Pivot S1',3)}
    S.vw.setData(ser(I.vwap,true));S.bu.setData(ser(ema(I.cl,200),true))}
   planLines(pl);return}
+ if(view==='snipe'){[S.bu,S.bl,S.vw].forEach(q=>q.setData([]));S.e20.setData(ser(I.e20,true));S.e50.setData(ser(I.e50,true));S.e20.applyOptions({color:'#f0b90b'});S.e50.applyOptions({color:'#b07cff'});
+  drawTraps(t,pl);planLines(pl);return}
  if(view==='core'){
   K=coreRun();[S.bu,S.bl,S.vw].forEach(q=>q.setData([]));S.c.setMarkers([]);
   if(!K){ // no hour boxes on this chart length: still draw the trade lines and key levels
@@ -421,6 +423,7 @@ function overlay(){
  const ts=main.timeScale(),X=i=>ts.logicalToCoordinate(i),Y=p=>S.c.priceToCoordinate(p),right=ts.width();
  g.save();g.beginPath();g.rect(0,0,right,Hh-28);g.clip();g.font='9px system-ui,sans-serif';
  shade(g,Y,X,right);
+ if(view==='snipe'){liqTags(g,Y);priceTags(g,Y,right);g.restore();return}
  if(view==='ai'){blackBoxes(g,Y,X,right);liqTags(g,Y);priceTags(g,Y,right);zonesDraw(g,Y,right,Hh);g.restore();return}
  if(view==='core'){if(K){
   const area=(i0,i1,lo,hi,fill,line,label,mid)=>{let x1=X(i0),x2=X(i1);const y1=Y(hi),y2=Y(lo);if(y1==null||y2==null)return;if(x1==null)x1=0;if(x2==null)x2=right;g.fillStyle=fill;g.fillRect(x1,y1,x2-x1,y2-y1);if(line){g.strokeStyle=line;g.lineWidth=1;g.strokeRect(x1,y1,x2-x1,y2-y1)}
@@ -571,6 +574,69 @@ function aiRun(c,I){
  return{trades,o,votes:V.at(-1)||[],score:score.at(-1)||0};
 }
 /* END-AI-ENGINE */
+/* SNIPER-ENGINE */
+/* Sniper: finds traps. A trap is price pushing at least half an average candle through a level where stops and
+   breakout orders sit, then closing back. It is traded only in the same direction as the last 24 hours.
+   Stop goes past the trap's tip, half off at 1x risk (stop to entry), the rest at 2x. Only closed candles decide. */
+const TRAP_KINDS={day:'Yesterday high/low',asia:'Asia range',swing:'Swing high/low',equal:'Equal highs/lows',round:'Round number'};
+const ROUND={BTC:500,XAU:25};
+function sniperRun(c,coin){
+ const n=c.length,bar=n>1?c[1][0]-c[0][0]:1,atr=[],traps=[],open=new Map(),trades=[];
+ let a=0,day=0,dh=-1e18,dl=1e18,pd=null,ah=-1e18,al=1e18;const piv=[];
+ const step=ROUND[coin]||500,sweeps=[];
+ for(let i=0;i<n;i++){
+  const[t,o,h,l,x]=c[i],p=i?c[i-1]:c[i],tr=Math.max(h-l,Math.abs(h-p[4]),Math.abs(l-p[4]));a+=(tr-a)/Math.min(i+1,14);atr[i]=a;
+  const d0=Math.floor(t/864e5),hr=(t%864e5)/36e5;
+  if(d0!==day){pd=day?{h:dh,l:dl}:null;day=d0;dh=-1e18;dl=1e18;ah=-1e18;al=1e18}
+  /* a swing is known 5 candles after it happens */
+  const k=i-5;if(k>=5){let H=true,L=true;for(let j=k-5;j<=k+5;j++){if(c[j][2]>c[k][2])H=false;if(c[j][3]<c[k][3])L=false}if(H)piv.push({i:k,p:c[k][2],h:1});if(L)piv.push({i:k,p:c[k][3],h:0})}
+  while(piv.length&&i-piv[0].i>Math.max(96,864e5/bar))piv.shift();
+  if(i>30){
+   const A=atr[i-1];
+   /* levels known before this candle. side 1: stops rest above it, side -1: below */
+   const levels=[];
+   if(pd)levels.push(['day',pd.h,1],['day',pd.l,-1]);
+   if(hr>=7&&ah>al)levels.push(['asia',ah,1],['asia',al,-1]);
+   for(const side of[1,-1]){const list=piv.filter(q=>!!q.h===side>0);const last=list.at(-1);if(last)levels.push([list.some(q=>q!==last&&Math.abs(q.p-last.p)<.15*A)?'equal':'swing',last.p,side])}
+   const r=side=>side>0?Math.ceil(p[4]/step)*step:Math.floor(p[4]/step)*step;levels.push(['round',r(1),1],['round',r(-1),-1]);
+   let best=null;
+   for(const[kind,L,side]of levels){
+    const key=kind+side+L.toFixed(2),over=side>0?h-L:L-l,back=side>0?x<L:x>L,before=side>0?p[4]<=L:p[4]>=L;
+    let w=open.get(key);
+    if(w&&i-w.i>3){open.delete(key);w=null}
+    let trap=null;
+    if(w){w.tip=side>0?Math.max(w.tip,h):Math.min(w.tip,l);if(back){trap={type:'fake breakout',tip:w.tip};open.delete(key)}}
+    else if(before&&over>.5*A){if(back&&(side>0?x<o:x>o))trap={type:'stop grab',tip:side>0?h:l};else if(!back)open.set(key,{i,tip:side>0?h:l})}
+    if(!trap)continue;
+    const d=-side,stop=trap.tip+side*.2*A,R=d*(x-stop),s={i,kind,d,level:L,type:trap.type,beyond:Math.abs(trap.tip-L)/A,hr};
+    traps.push(s);
+    /* risk must be big enough to pay the fees and small enough to be a real trap */
+    if(Math.sign(x-c[Math.max(0,i-Math.round(864e5/bar))][4])===d&&R>.0015*x&&R<4*A&&(!best||R<best.R))best={...s,R,entry:x,stop,first:stop,t1:x+d*R,t2:x+d*2*R,half:false,key2:kind+' · '+trap.type};
+   }
+   if(best)sweeps.push(best);
+  }
+  dh=Math.max(dh,h);dl=Math.min(dl,l);if(hr<7){ah=Math.max(ah,h);al=Math.min(al,l)}
+ }
+ /* every kind of trap is followed on its own, so one kind's trade never hides another's */
+ for(const s of sweeps){
+  const busy=trades.findLast(q=>q.key2===s.key2);if(busy&&(busy.j==null||busy.j>=s.i))continue;
+  const q={...s,j:null,r:null,why:null};
+  for(let i=s.i+1;i<n;i++){const[,op,h,l]=c[i],d=q.d;
+   const end=(x,why)=>{q.j=i;q.why=why;q.r=((q.half?.5*d*(q.t1-q.entry):0)+(q.half?.5:1)*d*(x-q.entry)-2*FEE*q.entry)/q.R};
+   if(d>0?l<=q.stop:h>=q.stop){end(d>0?Math.min(op,q.stop):Math.max(op,q.stop),'stop');break}
+   if(!q.half&&(d>0?h>=q.t1:l<=q.t1)){q.half=true;q.stop=q.entry}
+   if(d>0?h>=q.t2:l<=q.t2){end(q.t2,'target 2');break}}
+  trades.push(q);
+ }
+ return{traps,trades,atr};
+}
+/* what has been working in the last four weeks. Armed means it made money in both halves of them */
+function sniperStudy(c,run){
+ const half=(c[0][0]+c.at(-1)[0])/2,out={};
+ for(const t of run.trades){if(t.r==null)continue;const s=out[t.key2]||(out[t.key2]={name:t.key2,n:0,won:0,R:0,a:0,b:0});s.n++;if(t.r>0)s.won++;s.R+=t.r;s[c[t.i][0]<half?'a':'b']+=t.r}
+ return Object.values(out).map(s=>({...s,armed:s.n>=8&&s.a>0&&s.b>0})).sort((x,y)=>y.armed-x.armed||y.R/y.n-x.R/x.n);
+}
+/* END-SNIPER-ENGINE */
 /* CORE-ENGINE */
 const HR_MS=3600000,TRIG=['1m','3m','5m','15m'],hourOf=t=>Math.floor(t/HR_MS)*HR_MS;
 let HR=[],HT={W:[],M:[],H4:[]};
@@ -786,6 +852,7 @@ function advise(q,tfr,px,closes,score){
 function makePlans(){
  const px=tick||C.at(-1)?.[4],act=[],pend=[],notes=[];if(!px||stale()||!A)return{act,pend,notes:['Waiting for live data.']};
  if(view==='ai')return aiPlans(px);
+ if(view==='snipe')return snipePlans(px);
  if(!TRIG.includes(tf))notes.push('Core Setup works on 1m, 3m, 5m and 15m charts only.');
  else if(K){const o=K.o,b=K.box,status=$('cAct').textContent;
   if(o)act.push({name:'Core',d:o.d,status,first:o.first,entry:o.entry,stop:o.stop,t1:o.half?null:o.t1,t2:o.t2,time:K.c[o.i][0],why:$('cText').textContent});
@@ -816,9 +883,10 @@ function aiPlans(px){
  return{act,pend:[],notes:o?[]:[aiText()]};
 }
 const aiText=()=>`Score ${A.ai.score>0?'+':''}${A.ai.score} of 20. Buy when it reaches +12, sell at −12.`;
-const names={Claude:'◆ Claude setup',Mine:'My trade',Core:'★ Core Setup',Score:'Score setup',Breakout:'Breakout'};
+const names={Claude:'◆ Claude setup',Mine:'My trade',Core:'★ Core Setup',Score:'Score setup',Breakout:'Breakout',Sniper:'🎯 Sniper'};
 function recordOf(name){
  if(name==='Mine')return null;
+ if(name==='Sniper')return null;
  if(name==='Claude'){const t=A?.ai.trades;return t?[0,t.length,t.filter(x=>x.r>0).length,pct(t.reduce((q,x)=>q*(1+x.r),1)-1)]:null}
  if(name!=='Breakout')return(name==='Core'?$('cRec'):$('record')).textContent.match(/(\d+) trades, (\d+) won.*?net (\S+)/);
  const t=A?.brk.trades;return t?[0,t.length,t.filter(x=>x.r>0).length,pct(t.reduce((q,x)=>q*(1+x.r),1)-1)]:null;
@@ -838,7 +906,7 @@ function breakPlan(px,act,pend,notes){
 }
 /* next possible setups: what would trigger each one next */
 function nextSetups(){
- const out=[];if(!A||stale()||!C.length)return out;if(view==='ai')return[{name:'Claude',when:aiText()}];const n=A.n,atr=A.X.I.atr[n],B=A.brk;
+ const out=[];if(!A||stale()||!C.length)return out;if(view==='snipe')return[{name:'Sniper',when:sniperText()}];if(view==='ai')return[{name:'Claude',when:aiText()}];const n=A.n,atr=A.X.I.atr[n],B=A.brk;
  const side=(d,level,R)=>({d,entry:level,stop:level-d*R,t1:level+d*1.5*R,t2:level+d*3*R});
  out.push({name:'Breakout',when:B.o?'Only after the open Breakout trade ends.':`Needs a ${tf} candle to close past the level.`,sides:[side(1,B.up,Math.max(.5*atr,.0012*B.up)),side(-1,B.down,Math.max(.5*atr,.0012*B.down))]});
  const h=HR.at(-1),now=C.at(-1)[0];
@@ -870,12 +938,12 @@ function leadPanel(){
   how=x===now?'The rule is met. Set the stop first.':x!==wait?(x.status.startsWith('SKIP')?'Weak in testing on this chart. Do not take it.':'This trade is already running. Do not join late.'):x.next?`${side} only if a ${tf} candle closes ${where} the entry price.`:`${side} only if price taps the entry and a ${tf} candle confirms.`;
   rows=[cell('Entry',usd(x.entry)),cell('Exit if wrong (stop)',usd(x.stop)),cell('Exit 1: sell half',x.t1==null?'done':usd(x.t1)),cell('Exit 2: close all',usd(x.t2))];
   if(x.d<0)rows[2].firstChild.textContent='Exit 1: buy back half'}
- else if(!off){title=view==='ai'&&A?'WAIT':'NO SETUP YET';how=view==='ai'&&A?aiText():'Tap a timeframe on the Chart tab, or wait for the next candle.'}
+ else if(!off){title=newView()&&A?'WAIT':'NO SETUP YET';how=view==='snipe'&&A?sniperText():view==='ai'&&A?aiText():'Tap a timeframe on the Chart tab, or wait for the next candle.'}
  const want=x?(x===wait&&x.next?'Next':x.name):null;
  const key=JSON.stringify([title,how,rows.map(r=>r.textContent),a,tf,want]);if(key===leadShown)return;leadShown=key;
  if(stopped())how=`${DONE_TEXT} ${how}`;
  const head=el('b',`${a} · ${tf} · ${title}`,!off&&!quiet&&x?tone(x.d):''),grid=el('div',null,'grid');grid.append(...rows);
- const see=el('button','📈 See on chart');see.id='seeLead';see.onclick=()=>{picked=want;view=view==='ai'?'ai':want==='Core'||want==='Mine'?'core':'mine';tab('Chart')};
+ const see=el('button','📈 See on chart');see.id='seeLead';see.onclick=()=>{picked=want;view=newView()?view:want==='Core'||want==='Mine'?'core':'mine';tab('Chart')};
  $('leadBox').replaceChildren(el('div','Your entry and exit','mute'),head,el('p',how),grid,...want&&!off?[see]:[]);
 }
 setInterval(leadPanel,500);
@@ -1242,7 +1310,7 @@ function safeTick(){
   if(x.name!=='Mine'&&s!=null&&x.d*(tick-s)<=0&&x.d*(s-x.stop)>0&&x.d*(tick-x.stop)>0){const key=['safe',x.name,a,tf,x.time].join();if(!told.has(key)){told.add(key);$('banner').textContent=`${names[x.name]}: price reached the safe exit ${usd(s)}. Consider closing. Tap to close.`;$('banner').hidden=false;ring()}}}
 }
 setInterval(safeTick,1000);
-const VERSION='17.12-42';
+const VERSION='17.12-43';
 async function newer(){try{const r=await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'});if(!r.ok)return;const m=(await r.text()).match(/const VERSION='([^']+)'/);if(m&&m[1]!==VERSION)$('update').hidden=false}catch(e){}}
 $('update').onclick=()=>location.replace(location.pathname+'?v='+Date.now());
 setTimeout(newer,3000);setInterval(newer,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)newer()});
@@ -1253,7 +1321,7 @@ function announce(){
  const say=(key,text)=>{if(told.has(key))return;told.add(key);$('banner').textContent=text+' Tap to close.';$('banner').hidden=false;ring()};
  enterWatch(px);
  for(const q of makePlans().act)if(!(q.name==='Mine'&&q.advice?.act==='EXIT EARLY')&&q.advice&&(q.advice.act==='MOVE STOP TO COST'||q.advice.act==='EXIT EARLY'))say([q.advice.act,q.name,a,tf,q.time].join(),`${names[q.name]}: ${q.advice.act} on ${a}.`);
- const up=px>A.brk.up,dn=px<A.brk.down;if(view!=='ai'&&!A.brk.o&&(up||dn))say(['break',a,tf,C.at(-1)[0]].join(),`${a} broke ${up?'above '+usd(A.brk.up):'below '+usd(A.brk.down)}. Wait for the ${tf} candle to close before entering.`);
+ const up=px>A.brk.up,dn=px<A.brk.down;if(!newView()&&!A.brk.o&&(up||dn))say(['break',a,tf,C.at(-1)[0]].join(),`${a} broke ${up?'above '+usd(A.brk.up):'below '+usd(A.brk.down)}. Wait for the ${tf} candle to close before entering.`);
 }
 for(const e of ['touchend','click'])addEventListener(e,()=>{try{audio=audio||new AudioContext();audio.resume()}catch(x){}keepAwake()},{passive:true});
 /* ENTER NOW: full screen, repeating sound, stays until closed */
@@ -1293,6 +1361,55 @@ function enterWatch(px){
   if(quiet){told.add(key);$('banner').textContent=`${names[q.name]} signalled, but ${soon.name} is close. Do not enter. Tap to close.`;$('banner').hidden=false}else if(enterShow(q,key))told.add(key)}
  if(ringing&&ringing.rank===1&&ringing.key!=='test'&&!ringing.scan&&!ringing.done&&!acts.some(q=>[q.name,a,tf,q.time].join()===ringing.key)){clearInterval(ringing.timer);ringing.head.textContent='ENTRY PASSED · do not chase'}
 }
+/* trapped candles on the chart: an arrow where each trap sprang, and the latest trapped levels */
+function drawTraps(t,pl){
+ const d=snap();keyLevels().forEach(([title,price,color])=>lines.push(S.c.createPriceLine({price,color,title,lineStyle:2,lineWidth:1,axisLabelVisible:true})));
+ if(!d){S.c.setMarkers([]);return}
+ const at=new Map(C.map((k,i)=>[k[0],i])),ok=armedSet(d),mk=new Map();
+ for(const x of d.run.traps.slice(-60)){const i=at.get(d.c[x.i][0]);if(i==null)continue;mk.set(i,{time:t[i],position:x.d>0?'belowBar':'aboveBar',shape:x.d>0?'arrowUp':'arrowDown',color:ok.has(x.kind+' · '+x.type)?(x.d>0?'#00d9a3':'#ff4d6d'):'#8d9bc4',text:ok.has(x.kind+' · '+x.type)?(x.d>0?'Buy':'Sell'):'trap'})}
+ S.c.setMarkers([...mk].sort((x,y)=>x[0]-y[0]).map(x=>x[1]).slice(-14));
+}
+/* Sniper terminal: four weeks of candles for each coin and chart length */
+const SNIPE_TF=['15m','30m'],BAR={'15m':9e5,'30m':18e5},snaps={},pending={};
+const newView=()=>view==='ai'||view==='snipe';
+function sniperLoad(k,tfr){
+ const id=k+tfr,have=snaps[id];if(have&&Date.now()<have.next)return Promise.resolve(have);
+ return pending[id]||(pending[id]=(async()=>{try{
+  let c=await klines(SYM[k],tfr,1500);const want=Math.round(28*864e5/BAR[tfr])+1;
+  if(c.length&&c.length<want){const r=await fetch(`${REST}?symbol=${SYM[k]}&interval=${tfr}&limit=${Math.min(1500,want-c.length+5)}&endTime=${c[0][0]-1}`);if(!r.ok)throw Error('history');const first=c[0][0];c=(await r.json()).map(row).filter(x=>x[0]<first).concat(c)}
+  const done=c.slice(0,-1).slice(1-want),run=sniperRun(done,k);
+  return snaps[id]={c:done,run,study:sniperStudy(done,run),px:c.at(-1)[4],at:Date.now(),next:Math.max(Date.now()+5000,c.at(-1)[0]+BAR[tfr]+2000)};
+ }finally{delete pending[id]}})());
+}
+const snap=()=>snaps[a+tf];
+const armedSet=d=>new Set(d.study.filter(x=>x.armed).map(x=>x.name));
+const sniperText=()=>{const d=snap();if(!d)return SNIPE_TF.includes(tf)?'Loading 4 weeks of candles…':'Sniper works on 15m and 30m.';const n=armedSet(d).size;return n?`${n} kind${n>1?'s':''} of trap paid in the last 4 weeks. Wait for one to spring.`:'No kind of trap has paid in both halves of the last 4 weeks. Stand aside.'};
+function snipePlans(px){
+ const d=snap(),act=[];let q=null;
+ if(d){const ok=armedSet(d);q=d.run.trades.filter(x=>x.j==null&&ok.has(x.key2)).sort((x,y)=>y.i-x.i)[0]}
+ if(q){const time=d.c[q.i][0],fresh=q.i===d.c.length-1&&Math.abs(px-q.entry)<=.5*q.R,stop=q.half?q.entry:q.first,status=q.d*(px-stop)<=0?'EXIT NOW':q.d*(px-q.t2)>=0?'TAKE PROFIT':(fresh?'ENTER ':'HOLD ')+(q.d>0?'BUY':'SELL');
+  if(store.exits?.[exitKey('Sniper',time)]==null)act.push({name:'Sniper',d:q.d,status,first:q.first,entry:q.entry,stop,t1:q.half?null:q.t1,t2:q.t2,time,why:`Trap: ${q.key2} at ${usd(q.level)}.`})}
+ const own=mineTrade(px);if(own)act.unshift(own);
+ return{act,pend:[],notes:q?[]:[sniperText()]};
+}
+/* what the last four weeks of traps look like */
+let sniperShown='';
+function sniperPanel(){
+ const box=$('snipeBox');if(!box)return;box.hidden=view!=='snipe';if(box.hidden)return;
+ if(SNIPE_TF.includes(tf))sniperLoad(a,tf).catch(()=>{});
+ const d=snap(),key=d?a+tf+d.at:a+tf+'-';if(key===sniperShown)return;sniperShown=key;
+ const head=el('b','🎯 Sniper: how traders are getting trapped');
+ if(!d){box.replaceChildren(head,el('p',sniperText(),'mute'));return}
+ const tr=d.run.traps,most=f=>{const m=new Map();tr.forEach(x=>m.set(f(x),(m.get(f(x))||0)+1));return[...m].sort((x,y)=>y[1]-x[1])[0]};
+ const kind=most(x=>TRAP_KINDS[x.kind]),hour=most(x=>new Date(d.c[x.i][0]+198e5).getUTCHours()),far=tr.map(x=>x.beyond*d.run.atr[x.i-1]).sort((x,y)=>x-y),up=tr.filter(x=>x.d<0).length;
+ const days=Math.round((d.c.at(-1)[0]-d.c[0][0])/864e5);
+ const facts=tr.length?[['Traps found',`${tr.length} in ${days} days`],['Buyers trapped',`${up} times`],['Sellers trapped',`${tr.length-up} times`],['Most trapped level',`${kind[0]} (${kind[1]})`],['Busiest hour (IST)',`${String(hour[0]).padStart(2,'0')}:00 (${hour[1]})`],['Usual overshoot',usd(far[far.length>>1])],['Deep hunts (1 in 5)',usd(far[Math.floor(far.length*.8)])]]:[['Traps found','none']];
+ const row=(n,v,cls)=>{const r=el('div',null,'row between vote');r.append(el('span',n),el('b',v,cls));return r};
+ box.replaceChildren(head,el('div',sniperText(),'mute'),...facts.map(([n,v])=>row(n,v)),el('b','Each trap, traded on these candles'),
+  ...d.study.map(x=>row(x.name,`${x.won}/${x.n} won · ${x.R>0?'+':''}${x.R.toFixed(1)}R · ${x.armed?'ON':'skip'}`,x.armed?'up':'mute')),
+  el('p','R is the amount risked: +2R means twice the risk was made, fees included. Only traps marked ON send alerts. Four weeks is a small sample, and a trap that paid can stop paying.','mute'));
+}
+setInterval(sniperPanel,1000);
 /* SCANNER */
 /* While you have no trade, look at BTC and gold on 15m and 1h, whatever chart is open, and alarm when a setup fires. */
 const SCAN_TF=['15m','1h'];
@@ -1307,12 +1424,28 @@ function scanSetups(c){
 let scanning=false,scanAt=null,scanBad=false;
 const inTrade=()=>Object.values(store.mine||{}).some(Boolean);
 function openSetup(k,tfr,name){
- silence();tf=tfr;view=name==='Claude'?'ai':'mine';picked=name;
+ silence();tf=tfr;view=name==='Claude'?'ai':name==='Sniper'?'snipe':'mine';picked=name;
  if(k!==a)$(k==='BTC'?'wBTC':'wXAU').click();else load();
  tab('Chart');
 }
 function scanNote(){
- $('scanNote').textContent=inTrade()?'Next-setup search is paused while you are in a trade.':!scanAt?'Searching BTC and Gold on 15m and 1h for the next setup…':`${scanBad?'Some data did not load. ':''}Searching BTC and Gold on 15m and 1h · last check ${new Date(scanAt).toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'})} · you get an alert when a setup is ready.`;
+ $('scanNote').textContent=inTrade()?'Next-setup search is paused while you are in a trade.':!scanAt?'Searching BTC and Gold for the next setup…':`${scanBad?'Some data did not load. ':''}Searching BTC and Gold on 15m, 30m and 1h · last check ${new Date(scanAt).toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'})} · you get an alert when a setup is ready.`;
+}
+async function scanTraps(){
+ for(const k of ['BTC','XAU'])for(const tfr of SNIPE_TF){
+  try{
+   const d=await sniperLoad(k,tfr),ok=armedSet(d),last=d.c.length-1;
+   for(const q of d.run.trades){
+    if(q.i!==last||!ok.has(q.key2)||Date.now()-(d.c[last][0]+BAR[tfr])>18e4)continue;
+    const px=k===a&&tick?tick:d.px;if(Math.abs(px-q.entry)>.5*q.R)continue;
+    const key=['Sniper',k,tfr,d.c[last][0]].join();if(told.has(key)||inTrade()||ringing&&!ringing.done)continue;
+    const soon=upcoming(Date.now())[0];if(soon&&soon.t-Date.now()<=QUIET){told.add(key);continue}
+    const go=el('button','📈 Open this chart');go.id='eOpen';go.onclick=()=>openSetup(k,tfr,'Sniper');
+    if(alarm(1,key,q.d>0?'buy':'sell',`🎯 TRAP SPRUNG · ${q.d>0?'BUY':'SELL'}`,`${k==='XAU'?'Gold':'BTC'} · ${tfr} · ${q.key2}`,[`Entry ${usd(q.entry)}`,`Stop ${usd(q.stop)}`,`TP1 ${usd(q.t1)} · TP2 ${usd(q.t2)}`],
+     (stopped()?'You have 2 losses today. Skipping this is fine. ':'')+(q.R/q.entry>.006?'At 100x you would be liquidated before this stop. Use 10x or less.':'A rule signal, not a sure win. Set the stop first.'),go))told.add(key);
+   }
+  }catch(e){}
+ }
 }
 async function scan(){
  if(scanning)return;if(!$('scanNote'))return;if(inTrade())return scanNote();scanning=true;let bad=false,live=false,got=0;
@@ -1332,6 +1465,7 @@ async function scan(){
    }
   }catch(e){bad=true}
  }
+ await scanTraps();
  if(got){scanAt=Date.now()}scanBad=bad;scanning=false;scanNote();
 }
 /* your tracked trade: full screen when it is time to book or get out */
@@ -1363,7 +1497,7 @@ function leanPlan(B,atr,px,lean){
 }
 /* END-NEXT-PLAN */
 function nextPlan(){
- if(!A||view==='ai'||stale()||!tick||A.brk.o||weak('Breakout',tf))return null;
+ if(!A||newView()||stale()||!tick||A.brk.o||weak('Breakout',tf))return null;
  return{...leanPlan(A.brk,A.X.I.atr[A.n],tick,trendOf(HR,tick)+trendOf(HT.H4,tick)),time:C.at(-1)[0]};
 }
 /* what to say above the chart while there is nothing to hold */
@@ -1382,7 +1516,7 @@ function planCard(q,pending){
  if(rec)d.append(el('p',`Recent record on ${tf}: ${rec[2]} of ${rec[1]} won, ${rec[3]} after fees, no leverage.`,'mute'));
  if(q.name!=='Mine'){const inn=el('button','I entered this trade');inn.onclick=()=>fillMine(q);d.append(inn)}
  if(!pending){const out=el('button','I exited this trade');out.onclick=()=>iExited(q);d.append(out)}
- const b=el('button',drawn===q.name?'Shown on chart':'Show on chart');b.onclick=()=>{picked=q.name;view=view==='ai'?'ai':q.name==='Core'||q.name==='Mine'?'core':'mine';tab('Chart')};d.append(b);return d;
+ const b=el('button',drawn===q.name?'Shown on chart':'Show on chart');b.onclick=()=>{picked=q.name;view=newView()?view:q.name==='Core'||q.name==='Mine'?'core':'mine';tab('Chart')};d.append(b);return d;
 }
 function regime(){
  if(C.length<60)return'';const q=C.slice(-41,-1).map(k=>k[4]),moved=q.slice(1).reduce((t,v,i)=>t+Math.abs(v-q[i]),0),er=moved?Math.abs(q.at(-1)-q[0])/moved:0;
@@ -1399,7 +1533,7 @@ function plansPanel(){
 }
 function current(){return drawn?chosen(makePlans()):null}
 function planLines(pl){
- if(view!=='ai'&&A&&!A.brk.o){pl(A.brk.up,'#38d6ff','BUY above',3);pl(A.brk.down,'#ff9f43','SELL below',3)}
+ if(!newView()&&A&&!A.brk.o){pl(A.brk.up,'#38d6ff','BUY above',3);pl(A.brk.down,'#ff9f43','SELL below',3)}
  const q=current();if(!q)return;const open=makePlans().act.some(x=>x.name===q.name),st=open?0:2,tag=open?'':'plan ';
  pl(q.entry,'#eef3ff',tag+'ENTRY',st);pl(q.stop,'#ff4d6d',tag+'STOP',st);if(q.t1!=null)pl(q.t1,'#00d9a3',tag+'TP1',st);pl(q.t2,'#00d9a3',tag+'TP2',st);
 }
@@ -1424,7 +1558,8 @@ const PAGES={Chart:$('pChart'),Setups:$('pSetups'),Liq:$('pLiq'),News:$('pNews')
  const lead=el('section',null,'box');lead.id='leadBox';
  const bxb=el('section',null,'box');bxb.id='bxBox';
  const aib=el('section',null,'box');aib.id='aiBox';aib.hidden=true;
- PAGES.Setups.append(lead,aib,bxb,$('actBox'),$('myBox'),$('pendBox'),$('nextBox'),$('regime'),warn,size,$('core'),$('bb'),log,alert,journal);
+ const snb=el('section',null,'box');snb.id='snipeBox';snb.hidden=true;
+ PAGES.Setups.append(lead,aib,snb,bxb,$('actBox'),$('myBox'),$('pendBox'),$('nextBox'),$('regime'),warn,size,$('core'),$('bb'),log,alert,journal);
  {const n=el('div',null,'mute');n.id='scanNote';n.style.cssText='font-size:11px;margin:6px 2px';lead.after(n);scanNote()}
  setTimeout(scan,4000);setInterval(scan,20000);
  PAGES.Liq.append($('nLiq'),$('liqbook'),$('lc'),real,key,far,pat,mtf);
@@ -1451,10 +1586,11 @@ function chartLine(){
  if(!near&&c?.advice&&!/^(HOLD|ENTER)/.test(c.advice.act)||!near&&c?.advice?.act==='HOLD THE REST'){sub.textContent=c.advice.act+' · '+sub.textContent;sub.className=c.advice.cls}
  const safe=!near&&c&&q.act.some(x=>x.name===c.name)?safeFor(c):null;if(safe!=null){sub.textContent+=` · Safe exit ${usd(safe)}`}
  if(near)sub.className='down';$('planLine').replaceChildren(head,sub);
- if(view!=='ai'&&!near&&A&&!off&&!A.brk.o)$('planLine').append(el('span',`Next: buy above ${usd(A.brk.up)} · sell below ${usd(A.brk.down)}`));
+ if(!newView()&&!near&&A&&!off&&!A.brk.o)$('planLine').append(el('span',`Next: buy above ${usd(A.brk.up)} · sell below ${usd(A.brk.down)}`));
  if(!near&&q.act.length&&!store.mine?.[a]&&q.act.every(x=>x.status.startsWith('HOLD')))$('planLine').append(el('span','Not in this trade? Do not join late. Wait for the next ENTER.'));
  if(view==='ai'&&!near&&!off&&!c&&A)$('planLine').replaceChildren(el('b','◆ Claude · WAIT'),el('span',aiText()),el('span','Tap to see the 10 votes'));
- if(view!=='ai'&&!near&&!off&&!c&&weak('Breakout',tf))$('planLine').replaceChildren(el('b',`WAIT · ${tf} chart`),el('span','Only ★ Core Setup gives entries here. Use 15m for more.'));
+ if(view==='snipe'&&!near&&!off&&!c&&A)$('planLine').replaceChildren(el('b','🎯 Sniper · WAIT'),el('span',sniperText()),el('span','Tap for the trap report'));
+ if(!newView()&&!near&&!off&&!c&&weak('Breakout',tf))$('planLine').replaceChildren(el('b',`WAIT · ${tf} chart`),el('span','Only ★ Core Setup gives entries here. Use 15m for more.'));
  if(stopped()&&!store.mine?.[a])$('planLine').prepend(el('span',DONE_TEXT,'down'));
  $('mIn').hidden=!!store.mine?.[a];
  if(!$('mTest')){const b=el('button','🔔');b.id='mTest';b.setAttribute('aria-label','Test alert');b.onclick=()=>{try{audio=audio||new AudioContext();audio.resume()}catch(e){}const px=tick||C.at(-1)?.[4];if(px)enterShow({name:'Sample',d:1,entry:px,stop:px*.996,t1:px*1.006,t2:px*1.012},'test',true)};$('mineRow').append(b)}
@@ -1468,7 +1604,7 @@ function miniMarkets(){
 /* chart toolbar: view, timeframe, full screen; small buttons sit on the chart */
 (()=>{
  const bar=el('div');bar.id='tools';
- for(const [id,label] of [['vCore','★ Setup'],['vAI','◆ Claude'],['vMine','Levels'],['vTV','Chart TV']]){const b=$(id);b.textContent=label;b.className='v';bar.append(b)}
+ for(const [id,label] of [['vCore','★ Setup'],['vAI','◆ Claude'],['vSnipe','🎯 Sniper'],['vMine','Levels'],['vTV','TV']]){const b=$(id);b.textContent=label;b.className='v';bar.append(b)}
  const sel=el('select');sel.id='tfSel';sel.setAttribute('aria-label','Timeframe');TF.forEach(([v,l])=>{const o=el('option',l);o.value=v;sel.append(o)});sel.value=tf;sel.onchange=()=>{tf=sel.value;load()};
  const full=el('button','⛶');full.id='full';full.setAttribute('aria-label','Full screen chart');full.onclick=()=>{const on=document.body.classList.toggle('full');full.textContent=on?'✕':'⛶'};
  bar.append(sel,full);$('vrow').replaceWith(bar);
@@ -1528,12 +1664,12 @@ function theme(on){
  const o={layout:{background:{color:on?'#ffffff':'#080d1f'},textColor:on?'#374151':'#7f8bb0'},grid:{vertLines:{color:on?'rgba(15,23,42,.05)':'rgba(148,163,210,.05)'},horzLines:{color:on?'rgba(15,23,42,.07)':'rgba(148,163,210,.07)'}}};
  main.applyOptions(o);low.applyOptions(o);S.c.applyOptions(on?{upColor:'#089981',downColor:'#e5384f',wickUpColor:'#089981',wickDownColor:'#e5384f'}:{upColor:'#00d9a3',downColor:'#ff4d6d',wickUpColor:'#00d9a3',wickDownColor:'#ff4d6d'});
 }
-function show(v){view=v;theme(v==='ai');if(v==='core'){try{audio=audio||new AudioContext()}catch(e){}if(!TRIG.includes(tf)){tf='5m';setTimeout(load,0)}}$('tv').hidden=v!=='tv';$('mine').hidden=v==='tv';$('core').hidden=$('lc').hidden=v!=='core';$('bb').hidden=v==='core'||v==='ai';$('inds').hidden=v==='core'||v==='ai';press($('vAI'),v==='ai');press($('vTV'),v==='tv');press($('vMine'),v==='mine');press($('vCore'),v==='core');
+function show(v){view=v;theme(v==='ai');press($('vSnipe'),v==='snipe');if(v==='snipe'){if(!SNIPE_TF.includes(tf)){tf='15m';setTimeout(load,0)}sniperLoad(a,tf).then(()=>{if(view==='snipe'){shown='';paint()}}).catch(()=>{})}if(v==='core'){try{audio=audio||new AudioContext()}catch(e){}if(!TRIG.includes(tf)){tf='5m';setTimeout(load,0)}}$('tv').hidden=v!=='tv';$('mine').hidden=v==='tv';$('core').hidden=$('lc').hidden=v!=='core';$('bb').hidden=v==='core'||v==='ai'||v==='snipe';$('inds').hidden=v==='core'||v==='ai'||v==='snipe';press($('vAI'),v==='ai');press($('vTV'),v==='tv');press($('vMine'),v==='mine');press($('vCore'),v==='core');
  if(v==='core')setTimeout(()=>{market().then(liqPanel);heat()},100);
  if(v==='tv')tvDraw();else{autoFit();paint();setTimeout(()=>{if(C.length)main.timeScale().setVisibleLogicalRange(range())},80)}}
 // fingers on the chart belong to the chart, not to the page
 for(const t of ['touchmove','gesturestart','gesturechange'])$('chartwrap').addEventListener(t,e=>e.preventDefault(),{passive:false});
-$('vTV').onclick=()=>show('tv');$('vMine').onclick=()=>show('mine');$('vCore').onclick=()=>show('core');$('vAI').onclick=()=>show('ai');
+$('vTV').onclick=()=>show('tv');$('vMine').onclick=()=>show('mine');$('vCore').onclick=()=>show('core');$('vAI').onclick=()=>show('ai');$('vSnipe').onclick=()=>show('snipe');
 async function load(){$('banner').hidden=true;onChart=null;if(newsSeen)newsWidgets();K=null;mkt={};book=null;$('cRec').textContent=$('record').textContent='';setTimeout(depth,300);setTimeout(()=>market().then(liqPanel),1500);autoFit();tvDraw();
  const g=++gen;if(ws){ws.close();ws=null}C=[];D=[];HR=[];HT={W:[],M:[],H4:[]};M={};A=null;tick=null;fail='';flow=[];lastMsg=0;$('price').textContent='–';$('chg').textContent='';
  S.c.setData([]);S.c.setMarkers([]);[S.vol,S.e20,S.e50,S.bu,S.bl,S.vw,P.h,P.a,P.b].forEach(s=>s.setData([]));lines.forEach(l=>S.c.removePriceLine(l));lines=[];panels();
