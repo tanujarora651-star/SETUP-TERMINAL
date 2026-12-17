@@ -423,8 +423,8 @@ function overlay(){
  const ts=main.timeScale(),X=i=>ts.logicalToCoordinate(i),Y=p=>S.c.priceToCoordinate(p),right=ts.width();
  g.save();g.beginPath();g.rect(0,0,right,Hh-28);g.clip();g.font='9px system-ui,sans-serif';
  shade(g,Y,X,right);
- if(view==='snipe'){liqTags(g,Y);priceTags(g,Y,right);g.restore();return}
- if(view==='ai'){blackBoxes(g,Y,X,right);liqTags(g,Y);priceTags(g,Y,right);zonesDraw(g,Y,right,Hh);g.restore();return}
+ if(view==='snipe'){liqTags(g,Y);priceTags(g,Y,right);zoneDraw(g,Y,right,Hh);g.restore();return}
+ if(view==='ai'){blackBoxes(g,Y,X,right);liqTags(g,Y);priceTags(g,Y,right);zonesDraw(g,Y,right,Hh);zoneDraw(g,Y,right,Hh);g.restore();return}
  if(view==='core'){if(K){
   const area=(i0,i1,lo,hi,fill,line,label,mid)=>{let x1=X(i0),x2=X(i1);const y1=Y(hi),y2=Y(lo);if(y1==null||y2==null)return;if(x1==null)x1=0;if(x2==null)x2=right;g.fillStyle=fill;g.fillRect(x1,y1,x2-x1,y2-y1);if(line){g.strokeStyle=line;g.lineWidth=1;g.strokeRect(x1,y1,x2-x1,y2-y1)}
    if(mid!=null){const ym=Y(mid);g.setLineDash([4,3]);g.beginPath();g.moveTo(x1,ym);g.lineTo(x2,ym);g.stroke();g.setLineDash([])}
@@ -436,11 +436,11 @@ function overlay(){
   if(K.supply)area(K.supply.i,end,K.supply.lo,K.supply.hi,'rgba(255,77,109,.12)','rgba(255,77,109,.6)','SUPPLY ZONE');
   if(K.ob)area(K.ob.i,end,K.ob.lo,K.ob.hi,'rgba(74,144,226,.10)',K.ob.d>0?'#00d9a3':'#ff4d6d',K.ob.d>0?'Bullish OB':'Bearish OB');}
   const per=HR_MS/(C.at(-1)[0]-C.at(-2)[0]);K.boxes.slice(-9).forEach(b=>area(b.i,b.i+per,b.bot,b.top,'rgba(255,209,102,.20)','#ffd166',b===K.box?'hour box':null,b.mid));
- }liqTags(g,Y);priceTags(g,Y,right);g.restore();return}
+ }liqTags(g,Y);priceTags(g,Y,right);zoneDraw(g,Y,right,Hh);g.restore();return}
  if(on.FVG)A.X.z.filter(z=>z.end==null).slice(-8).forEach(z=>{const x=X(z.i),y1=Y(z.hi),y2=Y(z.lo);if(x==null||y1==null||y2==null)return;g.fillStyle=z.d>0?'rgba(14,203,129,.17)':'rgba(246,70,93,.17)';g.fillRect(x,y1,right-x,Math.max(1,y2-y1));g.fillStyle=z.d>0?'#0ecb81':'#f6465d';g.fillText('FVG',Math.max(2,x),y1+9)});
  if(on.Patterns){const p=A.pats.find(q=>q.lines.length);if(p){g.strokeStyle='#35d6ff';g.lineWidth=2;p.lines.forEach(([u,v])=>{const x1=X(u[0]),x2=X(v[0]),y1=Y(u[1]),y2=Y(v[1]);if([x1,x2,y1,y2].some(q=>q==null))return;g.beginPath();g.moveTo(x1,y1);g.lineTo(x2,y2);g.stroke()});g.fillStyle='#35d6ff';g.fillText(p.name,8,52)}}
  if(on.Liquidations)liqs.filter(q=>q.k===a).forEach(q=>{let i=C.length-1;while(i>0&&C[i][0]>q.t)i--;const x=X(i),y=Y(q.p);if(x==null||y==null)return;g.fillStyle=q.long?'rgba(246,70,93,.7)':'rgba(14,203,129,.7)';g.beginPath();g.arc(x,y,Math.min(14,2+Math.sqrt(q.usd)/80),0,7);g.fill()});
- liqTags(g,Y);priceTags(g,Y,right);g.restore();
+ liqTags(g,Y);priceTags(g,Y,right);zoneDraw(g,Y,right,Hh);g.restore();
 }
 
 /* panels */
@@ -1314,7 +1314,7 @@ function safeTick(){
   if(x.name!=='Mine'&&s!=null&&x.d*(tick-s)<=0&&x.d*(s-x.stop)>0&&x.d*(tick-x.stop)>0){const key=['safe',x.name,a,tf,x.time].join();if(!told.has(key)){told.add(key);$('banner').textContent=`${names[x.name]}: price reached the safe exit ${usd(s)}. Consider closing. Tap to close.`;$('banner').hidden=false;ring()}}}
 }
 setInterval(safeTick,1000);
-const VERSION='17.12-49';
+const VERSION='17.12-50';
 async function newer(){try{const r=await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'});if(!r.ok)return;const m=(await r.text()).match(/const VERSION='([^']+)'/);if(m&&m[1]!==VERSION)$('update').hidden=false}catch(e){}}
 $('update').onclick=()=>location.replace(location.pathname+'?v='+Date.now());
 setTimeout(newer,3000);setInterval(newer,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)newer()});
@@ -1434,7 +1434,7 @@ const trapTime=t=>{const o={hour:'2-digit',minute:'2-digit'},d=new Date(t);retur
 /* the running commentary: where Sniper stands now, what to watch next, and the last trap */
 function sniperStory(px){
  const have=SNIPE_TF.filter(t=>snaps[a+t]);if(!have.length)return{title:'🎯 Sniper · LOADING',dir:0,lines:['Reading 4 weeks of candles…']};
- let title,dir=0;const lines=[],b=sniperOpen();
+ let title,dir=0,zone=null;const lines=[],b=sniperOpen();
  if(b){const{q,tfr}=b,p=snipePlans(px).act.find(x=>x.name==='Sniper');dir=q.d;
   const word=q.d>0?'BUY':'SELL';
   title=p.status.startsWith('ENTER')?`🟢 READY TO GO · ${word} NOW · ${tfr}`:p.status.startsWith('HOLD')?`🔵 ACTIVE TRADE · ${word} · ${tfr}`:`🔴 ${p.status} · ${tfr}`;
@@ -1447,9 +1447,9 @@ function sniperStory(px){
    for(const w of nx.pending){const want=-w.side;if(want===nx.trend&&ok.has(w.kind+' · fake breakout')&&!ready)ready={...w,tfr,want}}
    const want=nx.trend;if(!want)continue;
    for(const v of nx.levels){if(v.side!==-want||v.side*(v.L-px)<0||!on(v.kind))continue;const gap=Math.abs(v.L-px);if(!watch||gap<watch.gap)watch={...v,gap,tfr,want,over:.5*nx.atr}}}
-  if(ready){dir=ready.want;const word=dir>0?'BUY':'SELL';title=`🟡 GET READY · ${word} · ${ready.tfr}`;
+  if(ready){dir=ready.want;{const w=.15*snaps[a+ready.tfr].run.next.atr;zone={d:dir,lo:ready.L-w,hi:ready.L+w,need:'Wait for the candle to close back.'}}const word=dir>0?'BUY':'SELL';title=`🟡 GET READY · ${word} · ${ready.tfr}`;
    lines.push(`Price broke through ${usd(ready.L)} (${TRAP_KINDS[ready.kind]}). ${word} only if a ${ready.tfr} candle closes back ${dir>0?'above':'below'} it.`)}
-  else if(watch){title='⏳ WAIT · next trap to watch';dir=0;
+  else if(watch){title='⏳ WAIT · next trap to watch';dir=0;zone={d:watch.want,lo:watch.want>0?watch.L-watch.over:watch.L,hi:watch.want>0?watch.L:watch.L+watch.over,need:`A ${watch.tfr} candle must close back ${watch.want>0?'above':'below'} ${usd(watch.L)}.`};
    lines.push(`${watch.want>0?'BUY':'SELL'} if price ${watch.want>0?'dips below':'spikes above'} ${usd(watch.L)} by about ${usd(watch.over)}, then a ${watch.tfr} candle closes back ${watch.want>0?'above':'below'} it.`)}
   else{if(have.some(t=>armedSet(snaps[a+t]).size)){title='⏳ WAIT · for the next signal';lines.push('A signal counts only if it passes the fake-out check.')}else title='⏳ WAIT · stand aside'}
  }
@@ -1460,7 +1460,7 @@ function sniperStory(px){
  if(last){const{x,d,tfr,at}=last,q=d.run.trades.find(q=>q.i===x.i&&q.kind===x.kind),on=armedSet(d).has(x.kind+' · '+x.type);
   const out=!q?'no trade':q.j==null?(on?'still running':'running, skipped'):`${q.r>0?'worked':'failed'} (${q.r>0?'+':''}${q.r.toFixed(1)}R)${on?'':', skipped kind'}`;
   lines.push(`Last trap ${trapTime(at)}: ${x.d>0?'sellers':'buyers'} trapped at ${usd(x.level)} (${TRAP_KINDS[x.kind]}, ${tfr}) · ${out}`)}
- return{title,dir,lines};
+ return{title,dir,lines,zone};
 }
 /* what the last four weeks of traps look like */
 let sniperShown='';
@@ -1533,6 +1533,45 @@ function sniperPast(){
 }
 const pastLine=(label,x)=>`${label}: ${x.q.d>0?'BUY':'SELL'} ${usd(x.q.entry)} on ${x.tfr}, ${trapTime(x.at)} · ${x.pct>0?'worked':'failed'} ${x.pct>0?'+':''}${x.pct.toFixed(2)}% · ${x.q.key2}`;
 /* END-HISTORY */
+/* NEXT-ZONE */
+/* While you have no trade: where the next entry is likely on this terminal. Reaching the zone is a heads-up,
+   the entry itself is still the terminal's signal. */
+function nextZone(px){
+ if(!A||!px||view==='tv')return null;
+ if(view==='snipe')return sniperStory(px).zone||null;
+ const atr=A.X.I.atr[A.n],q=makePlans(),at=(d,p,need)=>({d,lo:p-.15*atr,hi:p+.15*atr,need});
+ if(view==='core'){const x=q.pend.find(p=>!p.moving);if(x)return at(x.d,x.entry,x.why);if(!TRIG.includes(tf))return null}
+ const run=q.act.find(x=>x.name!=='Mine'),sum=view==='ai'?A.ai.score:A.f.reduce((s,v)=>s+v,0),d=run?run.d:Math.sign(sum)||Math.sign(A.X.I.e20[A.n]-A.X.I.e50[A.n])||1;
+ /* fixed from the last closed candle, so the zone does not slide while price moves */
+ const c0=A.done[A.n][4];let z=d>0?A.zones.buy:A.zones.sell;
+ if(!z||Math.abs(c0-(z.lo+z.hi)/2)>4*atr){const e=A.X.I.e20[A.n],p=d*(c0-e)>0?e:c0-d*atr;z={lo:p-.25*atr,hi:p+.25*atr}}
+ const word=d>0?'BUY':'SELL',need=view==='core'?`${word} only when the next hour box gives a tap and a confirming candle.`:view==='ai'&&run?`A new ${word} signal can come only after the running one ends and the vote crosses ${d>0?'+':'−'}12 again (now ${A.ai.score>0?'+':''}${A.ai.score} of 20).`:view==='ai'?`${word} only when the vote reaches ${d>0?'+':'−'}12 (now ${A.ai.score>0?'+':''}${A.ai.score} of 20).`
+  :`${word} only on a Score or Breakout signal, or a ${tf} candle closing ${d>0?'above '+usd(A.brk.up):'below '+usd(A.brk.down)}.`;
+ return{d,lo:z.lo,hi:z.hi,need,running:run?`A ${run.d>0?'BUY':'SELL'} signal is already running. Do not join it late.`:''};
+}
+const zoneState={};
+function zoneWatch(){
+ if(!A||stale()||!tick||view==='tv'||store.mine?.[a])return;
+ const z=nextZone(tick);if(!z)return;
+ const id=[view,a,tf,z.d].join(),s=zoneState[id]||(zoneState[id]={at:0}),inside=tick>=z.lo&&tick<=z.hi;
+ /* alert when price arrives from outside, at most once in 15 minutes */
+ if(inside&&s.was===false&&Date.now()-s.at>9e5){
+  const soon=upcoming(Date.now())[0];
+  if(!(soon&&soon.t-Date.now()<=QUIET)&&!ringing){
+   const word=z.d>0?'BUY':'SELL',name={core:'Core',ai:'Claude',snipe:'Sniper',mine:'Score'}[view];
+   if(alarm(1,'zone'+id,z.d>0?'buy':'sell',`AT THE ${word} ZONE`,`${a} · ${tf}`,[`Zone ${usd(z.lo)} – ${usd(z.hi)}`,`Price ${usd(tick)}`],'Get ready. Not an entry yet. '+z.need)){ringing.done=true;markTerm(name);s.at=Date.now()}}}
+ s.was=inside;
+}
+setInterval(zoneWatch,1000);
+function zoneDraw(g,Y,right,H){
+ const px=tick||C.at(-1)?.[4];if(store.mine?.[a]||!px)return;const z=nextZone(px);if(!z)return;
+ const y1=Y(z.hi),y2=Y(z.lo);if(y1==null||y2==null)return;
+ g.save();g.fillStyle='rgba(255,176,0,.16)';g.fillRect(0,y1,right,Math.max(3,y2-y1));
+ g.strokeStyle='#e09600';g.lineWidth=1.2;g.setLineDash([5,3]);g.strokeRect(.5,y1,right-1,Math.max(3,y2-y1));
+ const text=`NEXT ${z.d>0?'BUY':'SELL'} ZONE${y2<0?' ↑':y1>H-28?' ↓':''}`,y=Math.max(11,Math.min(H-34,y1-3));
+ g.setLineDash([]);g.font='bold 9px system-ui,sans-serif';g.lineWidth=3;g.strokeStyle=HALO();g.strokeText(text,6,y);g.fillStyle=lightOn?'#8a5a00':'#ffc14d';g.fillText(text,6,y);g.restore();
+}
+/* END-NEXT-ZONE */
 /* SCANNER */
 /* While you have no trade, look at BTC and gold on 15m and 1h, whatever chart is open, and alarm when a setup fires. */
 const SCAN_TF=['15m','30m','1h'];
@@ -1716,6 +1755,8 @@ function chartLine(){
  $('planLine').classList.toggle('story',view==='snipe');
  if(view==='snipe'&&!near&&!off&&A&&px&&c?.name!=='Mine'){const st=sniperStory(px);$('planLine').replaceChildren(el('b',st.title,tone(st.dir)),...[...st.lines.filter(t=>!/^(Paying now|Last trap|Previous setup|Last one)/.test(t)),...[st.lines.find(t=>t.startsWith('Last one'))||st.lines.find(t=>t.startsWith('Previous setup'))].filter(Boolean)].slice(0,3).map(t=>el('span',t)))}
  if(!newView()&&!near&&!off&&!c&&weak('Breakout',tf))$('planLine').replaceChildren(el('b',`WAIT · ${tf} chart`),el('span','Only ★ Core Setup gives entries here. Use 15m for more.'));
+ if(view!=='snipe'&&view!=='tv'&&!store.mine?.[a]&&!near&&!off&&A&&!q.act.some(x=>x.status.startsWith('ENTER'))){const z=nextZone(px);if(z){$('planLine').classList.add('story');
+  $('planLine').replaceChildren(el('b',`⏳ NEXT ${z.d>0?'BUY':'SELL'} ZONE ${usd(z.lo)} – ${usd(z.hi)}`,tone(z.d)),el('span',z.need),...z.running?[el('span',z.running)]:[])}}
  if(stopped()&&!store.mine?.[a])$('planLine').prepend(el('span',DONE_TEXT,'down'));
  $('mIn').hidden=!!store.mine?.[a];
  if(!$('mTest')){const b=el('button','🔔');b.id='mTest';b.setAttribute('aria-label','Test alert');b.onclick=()=>{try{audio=audio||new AudioContext();audio.resume()}catch(e){}const px=tick||C.at(-1)?.[4];if(px)enterShow({name:'Sample',d:1,entry:px,stop:px*.996,t1:px*1.006,t2:px*1.012},'test',true)};$('mineRow').append(b)}
