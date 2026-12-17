@@ -63,6 +63,8 @@ body.p-Chart #pChart #sub{height:96px;flex:none}
 body.p-Chart #planLine{margin-top:4px;padding:5px 9px;line-height:1.3}
 body.full #top,body.full #tabbar,body.full #planLine{display:none}
 body.full.p-Chart .app{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+#enter{position:fixed;left:12px;right:12px;top:calc(60px + env(safe-area-inset-top,0px));z-index:50;border-radius:14px;padding:18px;background:#0d1117;color:#fff;border:4px solid #26a69a;box-shadow:0 10px 40px #000c;text-align:center}
+#enter.sell{border-color:#ef5350}#enter h2{margin:0 0 6px;font-size:30px;color:#26a69a}#enter.sell h2{color:#ef5350}#enter p{margin:6px 0;font-size:22px;font-weight:700}#enter small{display:block;margin:10px 0;color:#ffd166}#enter button{width:100%;padding:14px;font-size:18px}
 #banner{position:fixed;left:8px;right:8px;bottom:calc(70px + env(safe-area-inset-bottom,0px));z-index:30;margin:0}
 .advice{margin-top:10px;padding:9px;border:1px solid var(--acc);border-radius:8px}.advice p{margin-top:4px}
 #update{width:100%;background:#ffd166;color:#111;font-weight:800;margin-top:6px;flex:none}
@@ -73,7 +75,7 @@ body.full.p-Chart .app{padding-top:env(safe-area-inset-top,0px);padding-bottom:e
  <header id="top"></header><button id="update" hidden>New version ready. Tap to update.</button><div id="pChart"></div><div id="pSetups" hidden></div><div id="pLiq" hidden></div><div id="pNews" hidden></div>
  <div id="mkts"></div><div class="mute" id="mktNote">Stock market hours, shown in India time. Holidays are not included. BTC trades all day, every day.</div>
  <div class="row between"><div class="row"><button id="wBTC">BTCUSDT</button><button id="wXAU">Gold XAUUSDT</button></div><div style="text-align:right"><div class="num" id="price">–</div><div class="num" id="chg"></div></div></div>
- <div class="mute" id="status">Connecting to Binance…</div><div id="banner" hidden></div>
+ <div class="mute" id="status">Connecting to Binance…</div><div id="banner" hidden></div><div id="enter" role="alertdialog" hidden></div>
  <section class="box" id="now"><div class="row between"><b>Right now</b><span class="mute">tap a line to open it</span></div>
   <button class="line" id="nNews"><span><b>Next big news</b><small id="nNewsWhen">–</small></span><b id="nNewsAct">–</b></button>
   <button class="line" id="nLiq"><span><b>Order book</b><small>orders waiting near price</small></span><b id="nLiqAct">–</b></button>
@@ -470,7 +472,6 @@ function corePanel(){
  if(stale()){act='NO LIVE DATA';cl='down';txt='Wait for the connection.';lv=[]}
  $('cAct').textContent=act;$('cAct').className=cl;$('cText').textContent=txt;$('cLv').replaceChildren(...lv);
  const key=a+tf+(o?o.i&&c[o.i][0]:'');
- if(act.startsWith('ENTER')&&said!==key){said=key;$('banner').textContent=`${act} ${a} at ${usd(o.entry)}. Stop ${usd(o.stop)}. Tap to close.`;$('banner').hidden=false;beep()}
  const w=trades.filter(t=>t.r>0).length,net=trades.reduce((q,t)=>q*(1+t.r),1)-1,hours=Math.round(c.length*(c[1][0]-c[0][0])/HR_MS);
  $('cRec').textContent=`These rules on the last ${hours} hours of ${tf}: ${trades.length} trades, ${w} won, ${trades.length-w} lost, net ${pct(net)} after fees. Past results do not predict future ones.`;
 }
@@ -771,7 +772,7 @@ function safeTick(){
   if(s!=null&&x.d*(tick-s)<=0&&x.d*(s-x.stop)>0&&x.d*(tick-x.stop)>0){const key=['safe',x.name,a,tf,x.time].join();if(!told.has(key)){told.add(key);$('banner').textContent=`${names[x.name]}: price reached the safe exit ${usd(s)}. Consider closing. Tap to close.`;$('banner').hidden=false;beep()}}}
 }
 setInterval(safeTick,1000);
-const VERSION='17.12-18';
+const VERSION='17.12-19';
 async function newer(){try{const r=await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'});if(!r.ok)return;const m=(await r.text()).match(/const VERSION='([^']+)'/);if(m&&m[1]!==VERSION)$('update').hidden=false}catch(e){}}
 $('update').onclick=()=>location.replace(location.pathname+'?v='+Date.now());
 setTimeout(newer,3000);setInterval(newer,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)newer()});
@@ -780,16 +781,56 @@ const told=new Set();
 function announce(){
  if(!A||stale()||!C.length)return;const px=tick;if(!px)return;
  const say=(key,text)=>{if(told.has(key))return;told.add(key);$('banner').textContent=text+' Tap to close.';$('banner').hidden=false;beep()};
- for(const [name,state,o] of [['Score setup',$('action').textContent,A.e.o],['Breakout',breakState(px),A.brk.o]])if(o&&state.startsWith('ENTER'))say([name,a,tf,A.done[o.i][0]].join(),`${name}: ${state} ${a} at ${usd(o.entry)}. Stop ${usd(o.stop)}.`);
+ enterWatch(px);
  for(const q of makePlans().act)if(q.advice&&(q.advice.act==='MOVE STOP TO COST'||q.advice.act==='EXIT EARLY'))say([q.advice.act,q.name,a,tf,q.time].join(),`${names[q.name]}: ${q.advice.act} on ${a}.`);
  const up=px>A.brk.up,dn=px<A.brk.down;if(!A.brk.o&&(up||dn))say(['break',a,tf,C.at(-1)[0]].join(),`${a} broke ${up?'above '+usd(A.brk.up):'below '+usd(A.brk.down)}. Wait for the ${tf} candle to close before entering.`);
 }
-for(const e of ['touchend','click'])addEventListener(e,()=>{try{audio=audio||new AudioContext();audio.resume()}catch(x){}},{passive:true});
+for(const e of ['touchend','click'])addEventListener(e,()=>{try{audio=audio||new AudioContext();audio.resume()}catch(x){}keepAwake()},{passive:true});
+/* ENTER NOW: full screen, repeating sound, stays until closed */
+let ringing=null,lock=null,asking=false;
+async function keepAwake(){if(asking||document.hidden||lock&&!lock.released||!navigator.wakeLock)return;asking=true;try{lock=await navigator.wakeLock.request('screen')}catch(e){}asking=false}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)keepAwake()});
+function ring(){try{audio.resume();for(let i=0;i<4;i++){const o=audio.createOscillator(),t=audio.currentTime+i*.25;o.type='square';o.frequency.value=i%2?1320:880;o.connect(audio.destination);o.start(t);o.stop(t+.18)}}catch(e){}navigator.vibrate?.([300,100,300])}
+function silence(){clearInterval(ringing?.timer);ringing=null;$('enter').hidden=true}
+function enterShow(q,key,test){
+ clearInterval(ringing?.timer);
+ const side=q.d>0?'BUY':'SELL',far=Math.abs(q.entry-q.stop)/q.entry>.006,ok=el('button','OK, close');ok.onclick=silence;
+ $('enter').className=q.d>0?'buy':'sell';
+ const head=el('h2',`${test?'TEST · ':''}ENTER NOW · ${side}`);
+ $('enter').replaceChildren(head,el('b',`${a} · ${names[q.name]||q.name} · ${tf}`),el('p',`Entry ${usd(q.entry)}`),el('p',`Stop ${usd(q.stop)}`),el('p',`${q.t1==null?'':'TP1 '+usd(q.t1)+' · '}TP2 ${usd(q.t2)}`),
+  el('small',far?'At 100x you would be liquidated before this stop. Use 10x or less.':'Set the stop on your exchange first.'),ok);
+ $('enter').hidden=false;ring();
+ let n=0;ringing={key,q,head,timer:setInterval(()=>{if(++n<8)ring()},4000)};
+}
+function enterWatch(px){
+ const soon=upcoming(Date.now())[0],quiet=soon&&soon.t-Date.now()<=QUIET,acts=makePlans().act.filter(q=>q.status.startsWith('ENTER'));
+ for(const q of acts){const key=[q.name,a,tf,q.time].join();if(told.has(key))continue;told.add(key);
+  if(quiet){$('banner').textContent=`${names[q.name]} signalled, but ${soon.name} is close. Do not enter. Tap to close.`;$('banner').hidden=false}else enterShow(q,key)}
+ if(ringing&&ringing.key!=='test'&&!acts.some(q=>[q.name,a,tf,q.time].join()===ringing.key)){clearInterval(ringing.timer);ringing.head.textContent='ENTRY PASSED · do not chase'}
+}
 setInterval(announce,500);
-const chosen=q=>[...q.act,...q.pend].find(x=>x.name===picked)||q.act[0]||q.pend[0]||null;
+const chosen=q=>[...q.act,...q.pend.filter(x=>!x.moving)].find(x=>x.name===picked)||q.act[0]||q.pend.find(x=>!x.moving)||nextPlan();
+/* NEXT-PLAN */
+/* The one entry to watch: a fixed price, on the side the 1H and 4H trends lean */
+function leanPlan(B,atr,px,lean){
+ const d=lean>0?1:lean<0?-1:(B.up-px<=px-B.down?1:-1),level=d>0?B.up:B.down,R=Math.max(.5*atr,.0012*level);
+ return{name:'Breakout',d,next:true,lean,status:'WAIT FOR BREAK',entry:level,stop:level-d*R,t1:level+d*1.5*R,t2:level+d*3*R,other:d>0?B.down:B.up};
+}
+/* END-NEXT-PLAN */
+function nextPlan(){
+ if(!A||stale()||!tick||A.brk.o)return null;
+ return{...leanPlan(A.brk,A.X.I.atr[A.n],tick,trendOf(HR,tick)+trendOf(HT.H4,tick)),time:C.at(-1)[0]};
+}
+/* what to say above the chart while there is nothing to hold */
+function waitLines(c){
+ const side=c.d>0?'BUY':'SELL',where=c.d>0?'above':'below';
+ const how=c.next?`${side} only if a ${tf} candle closes ${where} ${usd(c.entry)}`:`${side} if price taps ${usd(c.entry)} and a ${tf} candle confirms`;
+ const note=c.next?`1H and 4H trend: ${c.lean>0?'up':c.lean<0?'down':'mixed'} · other way: ${c.d>0?'sell below':'buy above'} ${usd(c.other)}${['1m','3m','5m'].includes(tf)?' · breakouts lost on short charts, check 15m':''}`:'Core Setup box for this hour';
+ return[el('b',`WAIT · do not enter yet`),el('b',how,tone(c.d)),el('span',`Stop ${usd(c.stop)} · TP1 ${usd(c.t1)} · TP2 ${usd(c.t2)}`),el('span',note)];
+}
 function planCard(q,pending){
  const d=el('div',null,'plan '+(q.d>0?'up':'down')),head=el('div',null,'head');head.append(el('span',`${names[q.name]} · ${q.d>0?'BUY':'SELL'}`),el('span',q.status,q.status.startsWith('EXIT')?'down':tone(q.d)));
- const g=el('div',null,'grid');g.append(cell(pending?'Entry about':'Entry',usd(q.entry)),cell('Stop loss',usd(q.stop)),cell('Price now','–'),cell('TP1: close half',q.t1==null?'done':usd(q.t1)),cell('TP2: close rest',usd(q.t2)),cell('Stop distance',q.entry===q.stop?'at entry':(Math.abs(q.entry-q.stop)/q.entry*100).toFixed(2)+'%'));g.children[2].dataset.px=1;if(!pending){const bk=cell('Book profit near (optional)','–');bk.dataset.book=1;bk.style.gridColumn='1 / -1';bk.querySelector('b').style.color='#c77dff';g.append(bk);const c=cell('Safe exit (moves)','–');c.style.gridColumn='1 / -1';c.dataset.safe=1;c.querySelector('b').className='num';c.querySelector('b').style.color='#ffd166';g.append(c);d.dataset.name=q.name}
+ const g=el('div',null,'grid');g.append(cell(!pending?'Entry':q.moving?'Price now (no level yet)':'Entry level',usd(q.entry)),cell('Stop loss',usd(q.stop)),cell('Price now','–'),cell('TP1: close half',q.t1==null?'done':usd(q.t1)),cell('TP2: close rest',usd(q.t2)),cell('Stop distance',q.entry===q.stop?'at entry':(Math.abs(q.entry-q.stop)/q.entry*100).toFixed(2)+'%'));g.children[2].dataset.px=1;if(!pending){const bk=cell('Book profit near (optional)','–');bk.dataset.book=1;bk.style.gridColumn='1 / -1';bk.querySelector('b').style.color='#c77dff';g.append(bk);const c=cell('Safe exit (moves)','–');c.style.gridColumn='1 / -1';c.dataset.safe=1;c.querySelector('b').className='num';c.querySelector('b').style.color='#ffd166';g.append(c);d.dataset.name=q.name}
  const rec=recordOf(q.name),lev=num('lev',1,125);
  d.append(head,g);if(q.advice){const box=el('div',null,'advice');box.append(el('b','What to do now: '+q.advice.act,q.advice.cls),el('p',q.advice.text));d.append(box)}d.append(el('p',q.why));
  if(pending||q.status.startsWith('ENTER')){const z=plan(q,q.entry,num('cap',0,1e12),num('risk',0,100)/100,lev);d.append(el('p',z.unsafe?`At ${lev}x you are liquidated before the stop. Use ${z.safe}x or less.`:`At ${lev}x liquidation is near ${usd(z.liq)}, beyond the stop.`,z.unsafe?'down':'mute'))}
@@ -859,7 +900,10 @@ function chartLine(){
  const safe=!near&&c&&q.act.some(x=>x.name===c.name)?safeFor(c):null;if(safe!=null){sub.textContent+=` · Safe exit ${usd(safe)}`}
  if(near)sub.className='down';$('planLine').replaceChildren(head,sub);
  if(!near&&A&&!off&&!A.brk.o)$('planLine').append(el('span',`Next: buy above ${usd(A.brk.up)} · sell below ${usd(A.brk.down)}`));
+ if(!near&&q.act.length&&!store.mine?.[a]&&q.act.every(x=>x.status.startsWith('HOLD')))$('planLine').append(el('span','Not in this trade? Do not join late. Wait for the next ENTER.'));
  $('mIn').hidden=!!store.mine?.[a];
+ if(!$('mTest')){const b=el('button','🔔 Test alert');b.id='mTest';b.onclick=()=>{try{audio=audio||new AudioContext();audio.resume()}catch(e){}const px=tick||C.at(-1)?.[4];if(px)enterShow({name:'Sample',d:1,entry:px,stop:px*.996,t1:px*1.006,t2:px*1.012},'test',true)};$('mineRow').append(b)}
+ if(!near&&c&&!q.act.some(x=>x.name===c.name))$('planLine').replaceChildren(...waitLines(c));
  const n=q.act.length;$('bSetups').querySelector('span').textContent=n?`Setups (${n})`:'Setups';
 }
 function miniMarkets(){
