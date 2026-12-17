@@ -366,7 +366,13 @@ function paint(){
  liqLines();
  if(view==='ai'){[S.bu,S.bl,S.vw].forEach(q=>q.setData([]));S.e20.setData(ser(I.e20,true));S.e50.setData(ser(I.e50,true));S.e20.applyOptions({color:'#38d6ff'});S.e50.applyOptions({color:'#b07cff'});
   const o=A?.ai.o;S.c.setMarkers((A?A.ai.trades.slice(-8).concat(o?[o]:[]):[]).map(q=>({time:t[q.i],position:q.d>0?'belowBar':'aboveBar',shape:q.d>0?'arrowUp':'arrowDown',color:q.d>0?'#00d9a3':'#ff4d6d',text:q.d>0?'Buy':'Sell'})));
-  keyLevels().forEach(([title,price,color])=>lines.push(S.c.createPriceLine({price,color,title,lineStyle:2,lineWidth:1,axisLabelVisible:true})));planLines(pl);return}
+  keyLevels().forEach(([title,price,color])=>lines.push(S.c.createPriceLine({price,color,title,lineStyle:2,lineWidth:1,axisLabelVisible:true})));
+  if(!clean){ /* All levels: swing support and resistance, today, daily pivots, VWAP and 200 EMA */
+   if(A){A.lv.res.forEach((l,i)=>pl(l.p,'#ff4d6d','R'+(i+1),1));A.lv.sup.forEach((l,i)=>pl(l.p,'#00d9a3','S'+(i+1),1))}
+   const day=D.at(-1),y=D.at(-2);if(day){pl(day[1],'#8d9bc4','Day open',3);pl(day[2],'#8d9bc4','Today high',3);pl(day[3],'#8d9bc4','Today low',3)}
+   if(y){const p=(y[2]+y[3]+y[4])/3;pl(p,'#c77dff','Pivot',0);pl(2*p-y[3],'#c77dff','Pivot R1',3);pl(2*p-y[2],'#c77dff','Pivot S1',3)}
+   S.vw.setData(ser(I.vwap,true));S.bu.setData(ser(ema(I.cl,200),true))}
+  planLines(pl);return}
  if(view==='core'){
   K=coreRun();[S.bu,S.bl,S.vw].forEach(q=>q.setData([]));S.c.setMarkers([]);
   if(!K){ // no hour boxes on this chart length: still draw the trade lines and key levels
@@ -1236,7 +1242,7 @@ function safeTick(){
   if(x.name!=='Mine'&&s!=null&&x.d*(tick-s)<=0&&x.d*(s-x.stop)>0&&x.d*(tick-x.stop)>0){const key=['safe',x.name,a,tf,x.time].join();if(!told.has(key)){told.add(key);$('banner').textContent=`${names[x.name]}: price reached the safe exit ${usd(s)}. Consider closing. Tap to close.`;$('banner').hidden=false;ring()}}}
 }
 setInterval(safeTick,1000);
-const VERSION='17.12-41';
+const VERSION='17.12-42';
 async function newer(){try{const r=await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'});if(!r.ok)return;const m=(await r.text()).match(/const VERSION='([^']+)'/);if(m&&m[1]!==VERSION)$('update').hidden=false}catch(e){}}
 $('update').onclick=()=>location.replace(location.pathname+'?v='+Date.now());
 setTimeout(newer,3000);setInterval(newer,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)newer()});
