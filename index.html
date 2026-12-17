@@ -275,10 +275,28 @@ function analyse(){
 }
 
 /* chart */
-const L=window.LightweightCharts,base={autoSize:true,layout:{background:{color:'#080d1f'},textColor:'#7f8bb0',fontSize:10},grid:{vertLines:{color:'rgba(148,163,210,.05)'},horzLines:{color:'rgba(148,163,210,.07)'}},rightPriceScale:{borderColor:'transparent',minimumWidth:52},timeScale:{borderColor:'transparent',timeVisible:true},crosshair:{mode:0},localization:{priceFormatter:p=>p.toFixed(p<10000?2:1)}};
+const L=window.LightweightCharts,base={autoSize:true,layout:{background:{color:'#080d1f'},textColor:'#7f8bb0',fontSize:10},grid:{vertLines:{color:'rgba(148,163,210,.05)'},horzLines:{color:'rgba(148,163,210,.07)'}},rightPriceScale:{borderColor:'transparent',minimumWidth:40},timeScale:{borderColor:'transparent',timeVisible:true},crosshair:{mode:0},localization:{priceFormatter:p=>p.toFixed(p<10000?2:1)}};
 const main=L.createChart($('main'),base),low=L.createChart($('sub'),base),T=t=>Math.floor(t/1000)+19800;
 const S={c:main.addCandlestickSeries({upColor:'#00d9a3',downColor:'#ff4d6d',wickUpColor:'#00d9a3',wickDownColor:'#ff4d6d',borderVisible:false}),vol:main.addHistogramSeries({priceScaleId:'v',priceFormat:{type:'volume'},lastValueVisible:false,priceLineVisible:false})};
 main.priceScale('v').applyOptions({scaleMargins:{top:.84,bottom:0}});
+/* no boxed labels on the chart: every price line is remembered here and named in small plain text by priceTags() */
+const TAGS=new Map(),bare=o=>({...o,title:'',axisLabelVisible:false});
+{const make=S.c.createPriceLine.bind(S.c),drop=S.c.removePriceLine.bind(S.c);
+ S.c.createPriceLine=o=>{const l=make(bare(o)),set=l.applyOptions.bind(l);TAGS.set(l,{...o});l.applyOptions=n=>{Object.assign(TAGS.get(l),n);set(bare(n))};return l};
+ S.c.removePriceLine=l=>{TAGS.delete(l);drop(l)};
+ S.c.applyOptions({lastValueVisible:false})}
+function priceTags(g,Y,right){
+ const rows=[],put=(price,color,name)=>{const y=Y(price);if(y!=null)rows.push({y,color:color.slice(0,7),text:`${name?name+' ':''}${price.toFixed(price<10000?2:0)}`})};
+ for(const o of TAGS.values())if(o.title)put(o.price,o.color,o.title);
+ const last=tick||C.at(-1)?.[4];if(last)put(last,'#eef3ff','');
+ g.save();g.font='600 9px system-ui,sans-serif';g.lineJoin='round';g.lineWidth=2.5;g.strokeStyle='rgba(8,13,31,.9)';
+ const done=[];
+ for(const r of rows){const w=g.measureText(r.text).width;let x=right-w-3;
+  /* lines close together: sit side by side */
+  for(let i=0;i<done.length;i++){const d=done[i];if(Math.abs(d.y-r.y)<9&&x<d.x+d.w+6&&x+w+6>d.x){x=d.x-w-7;i=-1}}
+  done.push({x,y:r.y,w});g.strokeText(r.text,x,r.y-2);g.fillStyle=r.color;g.fillText(r.text,x,r.y-2)}
+ g.restore();
+}
 const lns=color=>main.addLineSeries({color,lineWidth:1,lastValueVisible:false,priceLineVisible:false,crosshairMarkerVisible:false});
 S.e20=lns('#f0b90b');S.e50=lns('#b07cff');S.bu=lns('#4a90e2');S.bl=lns('#4a90e2');S.vw=lns('#ff8a3d');
 const so=color=>({color,lineWidth:1,priceLineVisible:false}),P={h:low.addHistogramSeries(so('#848e9c')),a:low.addLineSeries(so('#b07cff')),b:low.addLineSeries(so('#f0b90b'))};
@@ -301,7 +319,7 @@ function liqLines(){
 let liqMarks=[];
 function liqTags(g,Y){
  g.save();g.font='500 9px system-ui,sans-serif';let used=[];
- for(const m of liqMarks){const y=Y(m.price);if(y==null||y<46||used.some(u=>Math.abs(u-y)<11))continue;used.push(y);g.fillStyle='rgba(8,13,31,.72)';g.fillRect(4,y-11,g.measureText(m.tag).width+8,11);g.fillStyle=m.color;g.fillText(m.tag,8,y-2.5)}
+ for(const m of liqMarks){const y=Y(m.price);if(y==null||y<46||used.some(u=>Math.abs(u-y)<11))continue;used.push(y);g.lineWidth=2.5;g.strokeStyle='rgba(8,13,31,.9)';g.strokeText(m.tag,5,y-2.5);g.fillStyle=m.color;g.fillText(m.tag,5,y-2.5)}
  g.restore();
 }
 /* keep the reported liquidations over reloads */
@@ -351,7 +369,7 @@ function overlay(){
  if(view==='core'){if(K){
   const area=(i0,i1,lo,hi,fill,line,label,mid)=>{let x1=X(i0),x2=X(i1);const y1=Y(hi),y2=Y(lo);if(y1==null||y2==null)return;if(x1==null)x1=0;if(x2==null)x2=right;g.fillStyle=fill;g.fillRect(x1,y1,x2-x1,y2-y1);if(line){g.strokeStyle=line;g.lineWidth=1;g.strokeRect(x1,y1,x2-x1,y2-y1)}
    if(mid!=null){const ym=Y(mid);g.setLineDash([4,3]);g.beginPath();g.moveTo(x1,ym);g.lineTo(x2,ym);g.stroke();g.setLineDash([])}
-   if(label){const tw=g.measureText(label).width+8,_=0,lx=Math.max(2,Math.min(right-tw-2,mid!=null?(x1+x2)/2-tw/2:x1)),ly=mid!=null?Y(mid):y1+8;g.fillStyle='rgba(8,13,31,.6)';g.fillRect(lx,ly-6,tw,12);g.fillStyle=line||'#8d9bc4';g.fillText(label,lx+4,ly+3)}};
+   if(label){const tw=g.measureText(label).width+8,_=0,lx=Math.max(2,Math.min(right-tw-2,mid!=null?(x1+x2)/2-tw/2:x1)),ly=mid!=null?Y(mid):y1+8;g.fillStyle=line||'#8d9bc4';g.fillText(label,lx+4,ly+3)}};
   const end=K.c.length+12;
   area(K.c.length-200,end,K.core.lo,K.core.hi,'rgba(0,200,170,.14)',null,'Busy zone');
   if(!clean){
@@ -359,11 +377,11 @@ function overlay(){
   if(K.supply)area(K.supply.i,end,K.supply.lo,K.supply.hi,'rgba(255,77,109,.12)','rgba(255,77,109,.6)','SUPPLY ZONE');
   if(K.ob)area(K.ob.i,end,K.ob.lo,K.ob.hi,'rgba(74,144,226,.10)',K.ob.d>0?'#00d9a3':'#ff4d6d',K.ob.d>0?'Bullish OB':'Bearish OB');}
   const per=HR_MS/(C.at(-1)[0]-C.at(-2)[0]);K.boxes.slice(-9).forEach(b=>area(b.i,b.i+per,b.bot,b.top,'rgba(255,209,102,.20)','#ffd166',b===K.box?'hour box':null,b.mid));
- }liqTags(g,Y);g.restore();return}
+ }liqTags(g,Y);priceTags(g,Y,right);g.restore();return}
  if(on.FVG)A.X.z.filter(z=>z.end==null).slice(-8).forEach(z=>{const x=X(z.i),y1=Y(z.hi),y2=Y(z.lo);if(x==null||y1==null||y2==null)return;g.fillStyle=z.d>0?'rgba(14,203,129,.17)':'rgba(246,70,93,.17)';g.fillRect(x,y1,right-x,Math.max(1,y2-y1));g.fillStyle=z.d>0?'#0ecb81':'#f6465d';g.fillText('FVG',Math.max(2,x),y1+9)});
  if(on.Patterns){const p=A.pats.find(q=>q.lines.length);if(p){g.strokeStyle='#35d6ff';g.lineWidth=2;p.lines.forEach(([u,v])=>{const x1=X(u[0]),x2=X(v[0]),y1=Y(u[1]),y2=Y(v[1]);if([x1,x2,y1,y2].some(q=>q==null))return;g.beginPath();g.moveTo(x1,y1);g.lineTo(x2,y2);g.stroke()});g.fillStyle='#35d6ff';g.fillText(p.name,8,52)}}
  if(on.Liquidations)liqs.filter(q=>q.k===a).forEach(q=>{let i=C.length-1;while(i>0&&C[i][0]>q.t)i--;const x=X(i),y=Y(q.p);if(x==null||y==null)return;g.fillStyle=q.long?'rgba(246,70,93,.7)':'rgba(14,203,129,.7)';g.beginPath();g.arc(x,y,Math.min(14,2+Math.sqrt(q.usd)/80),0,7);g.fill()});
- liqTags(g,Y);g.restore();
+ liqTags(g,Y);priceTags(g,Y,right);g.restore();
 }
 
 /* panels */
@@ -1097,7 +1115,7 @@ function safeTick(){
   if(x.name!=='Mine'&&s!=null&&x.d*(tick-s)<=0&&x.d*(s-x.stop)>0&&x.d*(tick-x.stop)>0){const key=['safe',x.name,a,tf,x.time].join();if(!told.has(key)){told.add(key);$('banner').textContent=`${names[x.name]}: price reached the safe exit ${usd(s)}. Consider closing. Tap to close.`;$('banner').hidden=false;ring()}}}
 }
 setInterval(safeTick,1000);
-const VERSION='17.12-34';
+const VERSION='17.12-35';
 async function newer(){try{const r=await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'});if(!r.ok)return;const m=(await r.text()).match(/const VERSION='([^']+)'/);if(m&&m[1]!==VERSION)$('update').hidden=false}catch(e){}}
 $('update').onclick=()=>location.replace(location.pathname+'?v='+Date.now());
 setTimeout(newer,3000);setInterval(newer,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)newer()});
