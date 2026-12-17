@@ -71,10 +71,12 @@ body.full.p-Chart .app{padding-top:env(safe-area-inset-top,0px);padding-bottom:e
 .pnl{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}.pnl b{font-size:24px}.tgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}.tgrid span{display:block;font-size:11px}.tgrid b{font-size:12px}.trade small{display:block;color:#8b93b0;margin:4px 0}
 .tbtns{display:flex;gap:6px}.tbtns button{flex:1;padding:7px;border-radius:9px}.tbtns .x{border-color:var(--down)}.tform{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:6px}.tform input{width:100%;font-size:16px}
 .choose{display:flex;flex-wrap:wrap;gap:6px;background:#0e1630;border:1px solid var(--acc);border-radius:14px;padding:8px}.choose span{width:100%;font-weight:700}.choose button{flex:1;min-height:44px;border:0;border-radius:10px;font-weight:800;color:#fff}.choose .buy{background:#0f7a60}.choose .sell{background:#a63040}.choose .no{flex:0 0 44px;background:#1b2547}
+body.p-Chart #board:not([hidden])~#mineRow[hidden]{margin:0}
 #banner{position:fixed;left:8px;right:8px;bottom:calc(70px + env(safe-area-inset-bottom,0px));z-index:30;margin:0}
 .advice{margin-top:10px;padding:9px;border:1px solid var(--acc);border-radius:8px}.advice p{margin-top:4px}
 #update{width:100%;background:#ffd166;color:#111;font-weight:800;margin-top:6px;flex:none}
 .myrow{display:grid;grid-template-columns:auto 1fr 1fr;gap:8px;margin-top:8px}.myrow label{display:block;min-width:0;font-size:11px;color:var(--mute)}.myrow input,.myrow select{display:block;width:100%;box-sizing:border-box;margin-top:3px;font:inherit;font-size:16px;color:var(--fg);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:6px}
+#mineRow[hidden]{display:none!important}
 #mineRow{display:flex;gap:8px;margin-top:6px;padding:6px;flex:none;background:#0e1630;border:1px solid var(--line);border-radius:16px}
 #mineRow button{flex:1;min-height:48px;border:0;border-radius:11px;font-size:16px;font-weight:800;color:#fff}
 #mIn{background:linear-gradient(180deg,#178a70,#0f6450)}#mOut{background:linear-gradient(180deg,#c13d4b,#93283a)}
@@ -778,6 +780,7 @@ function tradeCard(k,m){
 }
 function drawBoard(){
  const box=$('board');if(!box)return;
+ if($('mineRow'))$('mineRow').hidden=!!store.mine?.[a];
  const list=Object.entries(store.mine||{}),day=new Date().toDateString(),done=(store.closed||[]).filter(t=>new Date(t.at).toDateString()===day);
  const key=JSON.stringify([choosing,editing,closing,a,done.length,list.map(([k,m])=>[k,m.d,m.entry,m.margin,m.lev])]);
  if(key!==boardKey){boardKey=key;const kids=[];
@@ -1062,7 +1065,7 @@ function miniMarkets(){
  const reset=el('button','Reset');reset.onclick=()=>$('fit').click();float.append(reset);
  $('chartwrap').append(float);
 })();
-new MutationObserver(()=>{if($('banner').hidden)return;clearTimeout($('banner').t);$('banner').t=setTimeout(()=>$('banner').hidden=true,8000)}).observe($('banner'),{childList:true,attributes:true,attributeFilter:['hidden']});
+new MutationObserver(()=>{if($('banner').hidden)return;clearTimeout($('banner').t);const low=page==='Chart'&&$('mine').getBoundingClientRect().bottom;$('banner').style.bottom=low?`${Math.max(innerHeight-low+8,0)}px`:'';$('banner').t=setTimeout(()=>$('banner').hidden=true,8000)}).observe($('banner'),{childList:true,attributes:true,attributeFilter:['hidden']});
 setInterval(()=>{if($('tfSel').value!==tf)$('tfSel').value=tf},300);
 /* the summary card */
 function nowCard(){
