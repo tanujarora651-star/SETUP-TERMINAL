@@ -74,7 +74,7 @@ body.full.p-Chart .app{padding-top:env(safe-area-inset-top,0px);padding-bottom:e
   <button class="line" id="nNews"><span><b>Next big news</b><small id="nNewsWhen">–</small></span><b id="nNewsAct">–</b></button>
   <button class="line" id="nLiq"><span><b>Order book</b><small>orders waiting near price</small></span><b id="nLiqAct">–</b></button>
   <div id="levWarn" class="down" style="margin-top:8px;font-weight:700" hidden></div>
-  <details><summary class="mute">How to read this</summary><p class="mute"><b>WAIT</b> means do nothing. <b>ENTER BUY / SELL</b> is a new signal: place the stop first. <b>HOLD</b> means the signal has passed, do not chase. <b>EXIT NOW</b> or <b>TAKE PROFIT</b> means close. The two setups use different rules and can disagree. When they do, waiting is the safer choice.</p><p class="mute"><b>ENTRY</b> start price. <b>STOP</b> exit here to limit the loss. <b>TP1 / TP2</b> take profit. <b>Y-HIGH / Y-LOW</b> yesterday's high and low. <b>Hour box</b> the Core Setup's zone for this hour. <b>Busy zone</b> where most trading happened. <b>Wall</b> a large waiting order. <b>FVG</b> a price gap left by a fast move. <b>Score setup</b> the one that counts seven chart signals.</p></details></section>
+  <details><summary class="mute">How to read this</summary><p class="mute"><b>WAIT</b> means do nothing. <b>ENTER BUY / SELL</b> is a new signal: place the stop first. <b>HOLD</b> means the signal has passed, do not chase. <b>EXIT NOW</b> or <b>TAKE PROFIT</b> means close. The two setups use different rules and can disagree. When they do, waiting is the safer choice.</p><p class="mute"><b>ENTRY</b> start price. <b>STOP</b> exit here to limit the loss. <b>TP1 / TP2</b> take profit. <b>Y-HIGH / Y-LOW</b> yesterday's high and low. <b>Hour box</b> the Core Setup's zone for this hour. <b>Busy zone</b> where most trading happened. <b>Wall</b> a large waiting order. <b>FVG</b> a price gap left by a fast move. <b>Score setup</b> the one that counts seven chart signals. <b>Breakout</b> a candle closing past the last 20 candles. Sound works after you tap the screen once, and only while this page is open.</p></details></section>
  <section class="box" id="actBox"><b>Active trades</b><div id="actList"></div></section>
  <section class="box" id="pendBox"><b>Pending setups</b><div class="mute">not a signal yet, levels are estimates</div><div id="pendList"></div></section>
  <div class="mute" id="regime" style="margin-top:6px"></div>
@@ -222,7 +222,7 @@ function liqZones(c){
 function analyse(){
  const done=C.slice(0,-1);if(done.length<120)return;
  const X=context(done),e=engine(done,X),n=done.length-1;
- A={done,X,e,n,f:factors(done,X,n),odds:odds(done,X.I),pats:patterns(done),per:periods(D),lv:levels(done),liq:liqZones(done)};
+ A={done,X,e,n,f:factors(done,X,n),odds:odds(done,X.I),pats:patterns(done),per:periods(D),lv:levels(done),liq:liqZones(done),brk:breakRun(done,X.I.atr)};
  K=coreRun();
 }
 
@@ -353,6 +353,25 @@ function frame(){requestAnimationFrame(frame);if(!dirty||!C.length)return;dirty=
 const autoFit=()=>{main.priceScale('right').applyOptions({autoScale:true});low.priceScale('right').applyOptions({autoScale:true})};
 let view='tv',tvKey='';
 const range=()=>{const n=innerWidth<600?46:110;return{from:C.length-n,to:C.length+(innerWidth<600?9:8)}};
+/* BREAKOUT-ENGINE */
+/* Breakout: a candle closes beyond the highest high (or lowest low) of the 20 before it. Only closed candles decide. */
+const BRK=20;
+function breakRun(c,atr){
+ const trades=[];let o=null;
+ const close=(i,x,why)=>{const r=(o.half?.5*o.d*(o.t1-o.entry)/o.entry:0)+(o.half?.5:1)*o.d*(x-o.entry)/o.entry-2*FEE;trades.push({...o,j:i,why,r});o=null};
+ for(let i=BRK+1;i<c.length;i++){const[,op,h,l,cl]=c[i];
+  if(o){if(o.d>0?l<=o.stop:h>=o.stop)close(i,o.d>0?Math.min(op,o.stop):Math.max(op,o.stop),'stop');
+   else{if(!o.half&&(o.d>0?h>=o.t1:l<=o.t1)){o.half=true;o.stop=o.entry}if(o.d>0?h>=o.t2:l<=o.t2)close(i,o.t2,'target 2')}}
+  if(o)continue;
+  const w=c.slice(i-BRK,i),hi=Math.max(...w.map(k=>k[2])),lo=Math.min(...w.map(k=>k[3])),prev=c[i-1][4];
+  const d=cl>hi&&prev<=hi&&cl>op?1:cl<lo&&prev>=lo&&cl<op?-1:0;if(!d)continue;
+  const level=d>0?hi:lo,stop=d>0?Math.min(l,level-.5*atr[i]):Math.max(h,level+.5*atr[i]),R=d*(cl-stop);
+  if(R>.0012*cl&&R<3*atr[i])o={d,i,entry:cl,first:stop,stop,t1:cl+d*1.5*R,t2:cl+d*3*R,half:false,level};
+ }
+ const w=c.slice(-BRK);
+ return{trades,o,up:Math.max(...w.map(k=>k[2])),down:Math.min(...w.map(k=>k[3]))};
+}
+/* END-BREAKOUT-ENGINE */
 /* CORE-ENGINE */
 const HR_MS=3600000,TRIG=['1m','3m','5m','15m'],hourOf=t=>Math.floor(t/HR_MS)*HR_MS;
 let HR=[],HT={W:[],M:[],H4:[]};
@@ -467,11 +486,11 @@ function plan(o,px,cap,risk,lev){
  return{u,value:u*px,margin:u*px/lev,loss:u*per,fees:2*u*px*FEE,liq,unsafe:o.d>0?liq>=o.stop:liq<=o.stop,safe:Math.max(1,Math.floor(1/(gap+MMR+.002)))};
 }
 const num=(id,lo,hi)=>Math.min(hi,Math.max(lo,+$(id).value||lo));
-function calls(){return[['Core',K&&K.o&&K.o.i===K.n?K.o:null,K&&K.c],['Score',A&&A.e.o&&A.e.o.i===A.n?A.e.o:null,A&&A.done]]}
+function calls(){return[['Core',K&&K.o&&K.o.i===K.n?K.o:null,K&&K.c],['Score',A&&A.e.o&&A.e.o.i===A.n?A.e.o:null,A&&A.done],['Breakout',A&&A.brk.o&&A.brk.o.i===A.n?A.brk.o:null,A&&A.done]]}
 function sizePanel(){
  const px=tick||C.at(-1)?.[4],lev=num('lev',1,125),text=[],warn=[],soon=upcoming(Date.now())[0];
  if(soon&&soon.t-Date.now()<=QUIET)warn.push(`${soon.name} ${soon.t>Date.now()?'is due within 30 minutes':'has just been released'}. Do not open a new trade.`);
- for(const [name] of calls()){const o=name==='Core'?K?.o:A?.e.o,act=$(name==='Core'?'cAct':'action').textContent;if(!o||!px||!act.startsWith('ENTER'))continue;
+ for(const [name] of calls()){const o=name==='Core'?K?.o:name==='Score'?A?.e.o:A?.brk.o,act=name==='Core'?$('cAct').textContent:name==='Score'?$('action').textContent:breakState(px);if(!o||!px||!act.startsWith('ENTER'))continue;
   const z=plan(o,px,num('cap',0,1e12),num('risk',0,100)/100,lev);
   text.push(`${name} setup: size ${z.u.toFixed(5)} (${usd(z.value)}), margin ${usd(z.margin)} at ${lev}x. A stop loses about ${usd(z.loss)} including ${usd(z.fees)} fees. Liquidation near ${usd(z.liq)}, stop ${usd(o.stop)}.`);
   if(z.unsafe)warn.push(`${name}: at ${lev}x you are liquidated BEFORE the stop. Use ${z.safe}x or less, or skip.`)}
@@ -560,14 +579,43 @@ function makePlans(){
   const d=Math.sign(score),n=Math.abs(score);
   if(n===2||n===3){const R=1.5*A.X.I.atr[A.n];pend.push({name:'Score',d,status:`SCORE ${n} OF 4`,entry:px,stop:px-d*R,t1:px+d*1.5*R,t2:px+d*3*R,time:C.at(-1)[0],moving:true,why:`${4-n} more factor${n===3?'':'s'} must turn ${d>0?'bullish':'bearish'} on a closed candle. Levels move with price until then.`})}
   else if(status!=='EXIT NOW')notes.push(n>=4?'Score setup: its last trade is over. It waits for the score to reset.':'Score setup: nothing forming (score under 2 of 4).')}
+ breakPlan(px,act,pend,notes);
+ act.sort((x,y)=>y.status.startsWith('ENTER')-x.status.startsWith('ENTER')||y.time-x.time);
  return{act,pend,notes};
 }
-const names={Core:'★ Core Setup',Score:'Score setup'};
+const names={Core:'★ Core Setup',Score:'Score setup',Breakout:'Breakout'};
+function recordOf(name){
+ if(name!=='Breakout')return(name==='Core'?$('cRec'):$('record')).textContent.match(/(\d+) trades, (\d+) won.*?net (\S+)/);
+ const t=A?.brk.trades;return t?[0,t.length,t.filter(x=>x.r>0).length,pct(t.reduce((q,x)=>q*(1+x.r),1)-1)]:null;
+}
+function breakState(px){
+ const o=A?.brk.o;if(!px||!A)return'WAIT';
+ if(!o)return A.brk.trades.at(-1)?.j===A.n?'EXIT NOW':'WAIT';
+ if(o.d*(px-o.stop)<=0)return'EXIT NOW';if(o.d*(px-o.t2)>=0)return'TAKE PROFIT';
+ return(o.i===A.n&&Math.abs(px-o.entry)<=.5*Math.abs(o.entry-o.first)?'ENTER ':'HOLD ')+(o.d>0?'BUY':'SELL');
+}
+function breakPlan(px,act,pend,notes){
+ const B=A.brk,o=B.o,n=A.n,atr=A.X.I.atr[n],status=breakState(px);
+ if(o){act.push({name:'Breakout',d:o.d,status,entry:o.entry,stop:o.stop,t1:o.half?null:o.t1,t2:o.t2,time:A.done[o.i][0],why:`A ${tf} candle closed ${o.d>0?'above':'below'} ${usd(o.level)}, the ${o.d>0?'highest high':'lowest low'} of the 20 before it.${status.startsWith('HOLD')?' Not in yet? Do not chase.':''}`});return}
+ if(status==='EXIT NOW')notes.push('Breakout: the trade just ended. Close it if you are still in.');
+ const d=B.up-px<=px-B.down?1:-1,level=d>0?B.up:B.down,R=Math.max(.5*atr,.0012*level),broke=d*(px-level)>0;
+ pend.push({name:'Breakout',d,status:broke?'BROKE, WAIT FOR CLOSE':'WAITING FOR BREAK',entry:level,stop:level-d*R,t1:level+d*1.5*R,t2:level+d*3*R,time:C.at(-1)[0],why:`BUY if a ${tf} candle closes above ${usd(B.up)}. SELL if one closes below ${usd(B.down)}. ${broke?'Price is through the level now; wait for the candle to close.':''}`});
+}
+/* one alert for each new signal or fresh break, from any setup */
+const told=new Set();
+function announce(){
+ if(!A||stale()||!C.length)return;const px=tick;if(!px)return;
+ const say=(key,text)=>{if(told.has(key))return;told.add(key);$('banner').textContent=text+' Tap to close.';$('banner').hidden=false;beep()};
+ for(const [name,state,o] of [['Score setup',$('action').textContent,A.e.o],['Breakout',breakState(px),A.brk.o]])if(o&&state.startsWith('ENTER'))say([name,a,tf,A.done[o.i][0]].join(),`${name}: ${state} ${a} at ${usd(o.entry)}. Stop ${usd(o.stop)}.`);
+ const up=px>A.brk.up,dn=px<A.brk.down;if(!A.brk.o&&(up||dn))say(['break',a,tf,C.at(-1)[0]].join(),`${a} broke ${up?'above '+usd(A.brk.up):'below '+usd(A.brk.down)}. Wait for the ${tf} candle to close before entering.`);
+}
+for(const e of ['touchend','click'])addEventListener(e,()=>{try{audio=audio||new AudioContext();audio.resume()}catch(x){}},{passive:true});
+setInterval(announce,500);
 const chosen=q=>[...q.act,...q.pend].find(x=>x.name===picked)||q.act[0]||q.pend[0]||null;
 function planCard(q,pending){
  const d=el('div',null,'plan '+(q.d>0?'up':'down')),head=el('div',null,'head');head.append(el('span',`${names[q.name]} · ${q.d>0?'BUY':'SELL'}`),el('span',q.status,q.status.startsWith('EXIT')?'down':tone(q.d)));
- const g=el('div',null,'grid');g.append(cell(pending?'Entry about':'Entry',usd(q.entry)),cell('Stop loss',usd(q.stop)),cell('Price now','–'),cell('TP1: close half',q.t1==null?'done':usd(q.t1)),cell('TP2: close rest',usd(q.t2)),cell('Stop distance',(Math.abs(q.entry-q.stop)/q.entry*100).toFixed(2)+'%'));g.children[2].dataset.px=1;
- const rec=(q.name==='Core'?$('cRec'):$('record')).textContent.match(/(\d+) trades, (\d+) won.*?net (\S+)/),lev=num('lev',1,125);
+ const g=el('div',null,'grid');g.append(cell(pending?'Entry about':'Entry',usd(q.entry)),cell('Stop loss',usd(q.stop)),cell('Price now','–'),cell('TP1: close half',q.t1==null?'done':usd(q.t1)),cell('TP2: close rest',usd(q.t2)),cell('Stop distance',q.entry===q.stop?'at entry':(Math.abs(q.entry-q.stop)/q.entry*100).toFixed(2)+'%'));g.children[2].dataset.px=1;
+ const rec=recordOf(q.name),lev=num('lev',1,125);
  d.append(head,g,el('p',q.why));
  if(pending||q.status.startsWith('ENTER')){const z=plan(q,q.entry,num('cap',0,1e12),num('risk',0,100)/100,lev);d.append(el('p',z.unsafe?`At ${lev}x you are liquidated before the stop. Use ${z.safe}x or less.`:`At ${lev}x liquidation is near ${usd(z.liq)}, beyond the stop.`,z.unsafe?'down':'mute'))}
  if(rec)d.append(el('p',`Recent record on ${tf}: ${rec[2]} of ${rec[1]} won, ${rec[3]} after fees, no leverage.`,'mute'));
@@ -588,7 +636,7 @@ function plansPanel(){
 }
 function current(){return drawn?chosen(makePlans()):null}
 function planLines(pl){
- const q=current();if(!q)return;const open=!q.status.includes(' OF ')&&!q.status.startsWith('WAIT')&&!q.status.startsWith('TAPPED'),st=open?0:2,tag=open?'':'plan ';
+ const q=current();if(!q)return;const open=makePlans().act.some(x=>x.name===q.name),st=open?0:2,tag=open?'':'plan ';
  pl(q.entry,'#eef3ff',tag+'ENTRY',st);pl(q.stop,'#ff4d6d',tag+'STOP',st);if(q.t1!=null)pl(q.t1,'#00d9a3',tag+'TP1',st);pl(q.t2,'#00d9a3',tag+'TP2',st);
 }
 function shade(g,Y,X,right){
