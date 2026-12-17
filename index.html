@@ -157,6 +157,7 @@ let store={levels:{BTC:[],XAU:[]},journal:[],alerts:[]};
 try{const s=JSON.parse(localStorage.getItem('gtl'));if(s&&s.levels)store=s}catch(e){}
 const save=()=>{try{localStorage.setItem('gtl',JSON.stringify(store))}catch(e){}};
 let a='BTC',tf='15m',sub='rsi',draw=false,C=[],D=[],M={},A=null,ws=null,gen=0,lastMsg=0,lag=0,tick=null,fail='',flow=[],liqs=[],dirty=false,audio=null;
+if(store.liqs)liqs.push(...store.liqs);
 let clean=true;
 const on={EMA:true,Bollinger:false,VWAP:false,'S/R':true,FVG:true,'PDH/PDL':true,'Week/Month':true,'Liq zones':false,Liquidations:true,Patterns:true,Volume:true};
 /* indicators */
@@ -266,24 +267,22 @@ S.e20=lns('#f0b90b');S.e50=lns('#b07cff');S.bu=lns('#4a90e2');S.bl=lns('#4a90e2'
 const so=color=>({color,lineWidth:1,priceLineVisible:false}),P={h:low.addHistogramSeries(so('#848e9c')),a:low.addLineSeries(so('#b07cff')),b:low.addLineSeries(so('#f0b90b'))};
 let busy=false,lines=[];const sync=(x,y)=>x.timeScale().subscribeVisibleLogicalRangeChange(r=>{if(busy||!r)return;busy=true;y.timeScale().setVisibleLogicalRange(r);busy=false});sync(main,low);sync(low,main);
 main.subscribeClick(p=>{if(!draw||!p.point)return;const v=S.c.coordinateToPrice(p.point.y);if(v!=null){store.levels[a].push(v);save();paint()}});
-/* LIQ-POOLS */
-/* Estimate: where 25x, 50x and 100x positions opened at past closes would be liquidated and price has not been yet.
-   Returns the heaviest cluster above and below price, within 1.5% of it. */
-function liqPools(c,px){
- const sz=px*.0005,live=new Map();
- c.slice(-160).forEach(k=>{for(const b of live.keys())if(k[3]<=(b+1)*sz&&k[2]>=b*sz)live.delete(b);
-  for(const L of[25,50,100])for(const p of[k[4]*(1-1/L),k[4]*(1+1/L)]){const b=Math.floor(p/sz);live.set(b,(live.get(b)||0)+k[5])}});
- let up=null,down=null;
- for(const[b,v]of live){const p=(b+.5)*sz;if(!v||Math.abs(p/px-1)>.015)continue;if(p>px){if(!up||v>up.v)up={p,v}}else if(!down||v>down.v)down={p,v}}
- return{up,down};
+/* LIQ-REAL */
+/* Liquidations Binance has actually reported in the last 24h, grouped by price. The two largest groups. */
+function liqClusters(list,px,now){
+ const sz=px*.0005,m=new Map();
+ for(const q of list){if(now-q.t>864e5)continue;const b=Math.round(q.p/sz),x=m.get(b)||{usd:0,long:0,best:0,p:q.p};x.usd+=q.usd;if(q.long)x.long+=q.usd;if(q.usd>x.best){x.best=q.usd;x.p=q.p}m.set(b,x)}
+ return[...m.values()].sort((x,y)=>y.usd-x.usd).slice(0,2).map(x=>({p:x.p,usd:x.usd,long:x.long*2>=x.usd}));
 }
-/* END-LIQ-POOLS */
+/* END-LIQ-REAL */
 function liqLines(){
  if(store.noLiq)return;const px=tick||C.at(-1)?.[4];if(!px)return;
  const line=(price,color,title,style)=>lines.push(S.c.createPriceLine({price,color,title,lineStyle:style,lineWidth:2,axisLabelVisible:true}));
- const w=liveBook();if(w){line(w.sell[0].p,'#ff4d6d',`SELL WALL ${money(w.sell[0].usd)}`,0);line(w.buy[0].p,'#00d9a3',`BUY WALL ${money(w.buy[0].usd)}`,0)}
- const q=liqPools(C,px);if(q.up)line(q.up.p,'#e056fd','LIQ est. above',1);if(q.down)line(q.down.p,'#e056fd','LIQ est. below',1);
+ const w=liveBook();if(w)for(const[q,color,name]of[[w.sell,'#ff4d6d','SELL WALL'],[w.buy,'#00d9a3','BUY WALL']])q.filter((x,i)=>!i||Math.abs(x.p/q[0].p-1)>.001).slice(0,2).forEach((x,i)=>line(x.p,i?color+'99':color,`${name} ${money(x.usd)}`,i?2:0));
+ for(const q of liqClusters(liqs.filter(x=>x.k===a),px,Date.now()))line(q.p,'#e056fd',`${q.long?'LONGS':'SHORTS'} LIQUIDATED ${money(q.usd)}`,1);
 }
+/* keep the reported liquidations over reloads */
+setInterval(()=>{const day=liqs.filter(q=>Date.now()-q.t<864e5);if(day.length){store.liqs=day.slice(-300);save()}},10000);
 function paint(){
  if(!C.length)return;const I=ind(C),t=C.map(k=>T(k[0])),ser=(v,s)=>s?v.map((x,i)=>({time:t[i],value:x})):[];
  S.c.setData(C.map((k,i)=>({time:t[i],open:k[1],high:k[2],low:k[3],close:k[4]})));
@@ -1073,7 +1072,7 @@ function safeTick(){
   if(x.name!=='Mine'&&s!=null&&x.d*(tick-s)<=0&&x.d*(s-x.stop)>0&&x.d*(tick-x.stop)>0){const key=['safe',x.name,a,tf,x.time].join();if(!told.has(key)){told.add(key);$('banner').textContent=`${names[x.name]}: price reached the safe exit ${usd(s)}. Consider closing. Tap to close.`;$('banner').hidden=false;ring()}}}
 }
 setInterval(safeTick,1000);
-const VERSION='17.12-30';
+const VERSION='17.12-31';
 async function newer(){try{const r=await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'});if(!r.ok)return;const m=(await r.text()).match(/const VERSION='([^']+)'/);if(m&&m[1]!==VERSION)$('update').hidden=false}catch(e){}}
 $('update').onclick=()=>location.replace(location.pathname+'?v='+Date.now());
 setTimeout(newer,3000);setInterval(newer,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)newer()});
