@@ -27,10 +27,16 @@ nav{position:fixed;left:0;right:0;bottom:0;z-index:5;background:var(--panel);bor
 [hidden]{display:none!important}body{margin:0;background:radial-gradient(800px 420px at 0 0,#15285a 0,transparent 70%),radial-gradient(700px 400px at 100% 0,#2a1556 0,transparent 70%),var(--bg)}button[aria-pressed=true]{background:linear-gradient(135deg,#123a66,#2b1d66)}#vCore[aria-pressed=true]{color:#ffd166;border-color:#ffd166}#core{border-color:#ffd166}#bias{display:inline-block;padding:3px 12px;border-radius:20px;border:1px solid currentColor;font-weight:800}#main{position:relative;height:62vh;min-height:400px}#ov{position:absolute;left:0;top:0;z-index:2;pointer-events:none}
 .two{display:grid;gap:8px}@media(min-width:900px){.two{grid-template-columns:1fr 1fr}}
 #chartwrap,#chartwrap *{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}#main{height:56vh;min-height:360px}#tv{overscroll-behavior:contain;touch-action:none}
+.line{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;text-align:left;margin-top:6px}.line small{display:block;color:var(--mute);font-weight:400}.line>b{text-align:right}summary{margin-top:8px}
 </style></head><body>
 <div class="app">
  <div class="row between"><div class="row"><button id="wBTC">BTCUSDT</button><button id="wXAU">Gold XAUUSDT</button></div><div style="text-align:right"><div class="num" id="price">–</div><div class="num" id="chg"></div></div></div>
  <div class="mute" id="status">Connecting to Binance…</div><div id="banner" hidden></div>
+ <section class="box" id="now"><div class="row between"><b>Right now</b><span class="mute">tap a line to open it</span></div>
+  <button class="line" id="nCore"><span><b>★ Core Setup</b><small id="nCoreRec"></small></span><b id="nCoreAct">–</b></button>
+  <button class="line" id="nMine"><span><b>Score setup</b><small id="nMineRec"></small></span><b id="nMineAct">–</b></button>
+  <button class="line" id="nLiq"><span><b>Order book</b><small>orders waiting near price</small></span><b id="nLiqAct">–</b></button>
+  <details><summary class="mute">How to read this</summary><p class="mute"><b>WAIT</b> means do nothing. <b>ENTER BUY / SELL</b> is a new signal: place the stop first. <b>HOLD</b> means the signal has passed, do not chase. <b>EXIT NOW</b> or <b>TAKE PROFIT</b> means close. The two setups use different rules and can disagree. When they do, waiting is the safer choice.</p></details></section>
  <div class="row" style="margin-top:6px"><button id="vTV">TradingView</button><button id="vMine">Levels &amp; FVG</button><button id="vCore">★ Core Setup</button></div>
  <div class="strip" id="tfs"></div>
  <div id="tv" style="height:70vh;min-height:460px;margin-top:6px"></div>
@@ -41,6 +47,7 @@ nav{position:fixed;left:0;right:0;bottom:0;z-index:5;background:var(--panel);bor
  </div>
  <section class="box" id="core" hidden><div class="row between"><span class="mute">CORE SETUP</span><span id="bias">–</span></div><div id="dots" style="display:flex;gap:14px;margin:6px 0"></div><div id="cAct" style="font-size:30px;font-weight:800">–</div><p id="cText"></p><div class="grid" id="cLv"></div><p class="mute" id="cRec"></p><p class="mute">Each box is made from the hour before it and does not move for the whole hour. Buys only when the hour opens above the box and the hourly trend is up; sells are the reverse. Price must tap the box, then a candle must close back out of it. Stop beyond the box, half off at 1.5 times risk, rest at 3 times. This is this app's own formula, not a copy of any paid service.</p></section>
  <section class="box" id="lc" hidden><b>Liquidation centre</b><div class="grid" id="lStats"></div><canvas id="heat" style="display:block;width:100%;height:300px;background:#12082b;border-radius:8px"></canvas><p class="mute">Liquidation totals count only what Binance sends while this page is open, at most one a second. The heatmap is an estimate from leverage maths, not real positions.</p></section>
+ <section class="box" id="liqbook"><b>Live liquidity (order book)</b><div id="bar" style="display:flex;height:12px;border-radius:6px;overflow:hidden;margin:8px 0;background:#22305a"><i id="barB" style="background:var(--up);width:50%"></i><i id="barS" style="background:var(--down);width:50%"></i></div><div class="mute" id="barText">Loading the order book…</div><div class="scroll"><table><thead><tr><th>Wall</th><th>Price</th><th>Size</th><th>Away</th></tr></thead><tbody id="walls"></tbody></table></div><p class="mute">Real orders waiting on Binance futures, refreshed every 3 seconds, nearest 1000 price steps each side. Anyone can cancel an order, so a wall can vanish.</p></section>
  <section class="box" id="bb"><div class="mute">BLACK BOX SETUP (every factor shown)</div><div id="action">–</div><p id="advice"></p><div class="grid" id="levels"></div><div class="scroll"><table><tbody id="factors"></tbody></table></div>
   <p class="mute" id="record"></p>
   <label for="cap">Capital (USD)</label><input id="cap" type="number" value="1000" min="0"><label for="risk">Risk per trade (%)</label><input id="risk" type="number" value="1" min="0" max="100" step="0.5"><p id="size"></p><button id="log">Add to journal</button></section>
@@ -169,6 +176,7 @@ function analyse(){
  const done=C.slice(0,-1);if(done.length<120)return;
  const X=context(done),e=engine(done,X),n=done.length-1;
  A={done,X,e,n,f:factors(done,X,n),odds:odds(done,X.I),pats:patterns(done),per:periods(D),lv:levels(done),liq:liqZones(done)};
+ K=coreRun();
 }
 
 /* chart */
@@ -190,6 +198,7 @@ function paint(){
  lines.forEach(l=>S.c.removePriceLine(l));lines=[];
  const pl=(price,color,title,style=2)=>lines.push(S.c.createPriceLine({price,color,title,lineStyle:style,lineWidth:1,axisLabelVisible:true}));
  store.levels[a].forEach(p=>pl(p,'#f0b90b','MY LEVEL',0));
+ const lw=liveBook();if(lw){pl(lw.buy[0].p,'#00d9a388','BUY WALL',3);pl(lw.sell[0].p,'#ff4d6d88','SELL WALL',3)}
  if(view==='core'){
   K=coreRun();[S.bu,S.bl,S.vw].forEach(q=>q.setData([]));S.c.setMarkers([]);
   if(!K){S.e20.setData([]);S.e50.setData([]);corePanel();return}
@@ -354,7 +363,6 @@ function dots(px){
 }
 let said='';
 function corePanel(){
- if(view!=='core')return;
  const blank=m=>{$('bias').textContent='–';$('cAct').textContent='WAIT';$('cAct').className='';$('cText').textContent=m;$('cLv').replaceChildren();$('cRec').textContent=''};
  if(!TRIG.includes(tf))return blank('Hourly boxes need a short chart. Tap 1m, 3m, 5m or 15m.');
  if(!K)return blank('Loading candles.');
@@ -383,6 +391,34 @@ function corePanel(){
  const w=trades.filter(t=>t.r>0).length,net=trades.reduce((q,t)=>q*(1+t.r),1)-1,hours=Math.round(c.length*(c[1][0]-c[0][0])/HR_MS);
  $('cRec').textContent=`These rules on the last ${hours} hours of ${tf}: ${trades.length} trades, ${w} won, ${trades.length-w} lost, net ${pct(net)} after fees. Past results do not predict future ones.`;
 }
+/* live order book */
+let book=null;
+function walls(d){
+ const side=q=>q.map(x=>[+x[0],+x[1]]),bids=side(d.bids),asks=side(d.asks);if(!bids.length||!asks.length)return null;
+ const mid=(bids[0][0]+asks[0][0])/2,step=mid*.0002,range=Math.min(mid-bids.at(-1)[0],asks.at(-1)[0]-mid);
+ const total=q=>q.filter(x=>Math.abs(x[0]-mid)<=range).reduce((s,x)=>s+x[0]*x[1],0);
+ const top=q=>{const m=new Map();q.forEach(([p,v])=>{const k=Math.round(p/step);const w=m.get(k)||{usd:0,best:0,p};w.usd+=p*v;if(p*v>w.best){w.best=p*v;w.p=p}m.set(k,w)});return[...m.values()].sort((x,y)=>y.usd-x.usd).slice(0,3)};
+ const b=total(bids),s=total(asks);return{mid,share:b+s?b/(b+s):.5,range:range/mid,buy:top(bids),sell:top(asks)};
+}
+async function depth(){const k=a;try{const r=await fetch(`https://fapi.binance.com/fapi/v1/depth?symbol=${SYM[k]}&limit=1000`);if(!r.ok)return;const w=walls(await r.json());if(w&&k===a)book={...w,k,at:Date.now()}}catch(e){}}
+const liveBook=()=>book&&book.k===a&&Date.now()-book.at<10000?book:null;
+function bookPanel(){
+ const w=liveBook();
+ if(!w){$('walls').replaceChildren();$('barText').textContent='Order book not available right now.';$('barB').style.width=$('barS').style.width='50%';return}
+ const b=Math.round(w.share*100);$('barB').style.width=b+'%';$('barS').style.width=100-b+'%';
+ $('barText').textContent=`Buy orders ${b}% · sell orders ${100-b}% (within ${(w.range*100).toFixed(2)}% of price)`;
+ const line=(q,buy)=>tr([buy?'Buy':'Sell',usd(q.p),money(q.usd),((q.p/w.mid-1)*100).toFixed(2)+'%'],{0:buy?'up':'down'});
+ $('walls').replaceChildren(...[...w.sell].sort((x,y)=>y.p-x.p).map(q=>line(q,false)),...[...w.buy].sort((x,y)=>y.p-x.p).map(q=>line(q,true)));
+}
+/* the summary card */
+function nowCard(){
+ for(const [id,from] of [['nCoreAct','cAct'],['nMineAct','action']]){$(id).textContent=$(from).textContent;$(id).className=$(from).className}
+ const short=t=>{const m=t.match(/(\d+) trades, (\d+) won.*?net (\S+)/);return m?`past ${tf}: ${m[2]} of ${m[1]} won, ${m[3]}`:''};
+ $('nCoreRec').textContent=TRIG.includes(tf)?short($('cRec').textContent):'needs a 1m to 15m chart';
+ $('nMineRec').textContent=short($('record').textContent);
+ const w=liveBook();$('nLiqAct').textContent=!w?'–':w.share>.58?'MORE BUYERS':w.share<.42?'MORE SELLERS':'BALANCED';$('nLiqAct').className=!w?'':tone(w.share>.58?1:w.share<.42?-1:0);
+}
+$('nCore').onclick=()=>show('core');$('nMine').onclick=()=>show('mine');$('nLiq').onclick=()=>$('liqbook').scrollIntoView({behavior:'smooth'});
 /* liquidation centre */
 let mkt={};
 async function market(){
@@ -416,13 +452,13 @@ function tvDraw(){
  sc.onerror=()=>{tvKey='';inner.textContent='TradingView did not load. Use the Levels & FVG chart.'};
  box.append(inner,sc);$('tv').replaceChildren(box);
 }
-function show(v){view=v;if(v==='core'){try{audio=audio||new AudioContext()}catch(e){}if(!TRIG.includes(tf)){tf='5m';setTimeout(load,0)}}$('tv').hidden=v!=='tv';$('mine').hidden=v==='tv';$('core').hidden=$('lc').hidden=v!=='core';$('bb').hidden=v==='core';$('inds').hidden=v==='core';press($('vTV'),v==='tv');press($('vMine'),v==='mine');press($('vCore'),v==='core');K=null;
+function show(v){view=v;if(v==='core'){try{audio=audio||new AudioContext()}catch(e){}if(!TRIG.includes(tf)){tf='5m';setTimeout(load,0)}}$('tv').hidden=v!=='tv';$('mine').hidden=v==='tv';$('core').hidden=$('lc').hidden=v!=='core';$('bb').hidden=v==='core';$('inds').hidden=v==='core';press($('vTV'),v==='tv');press($('vMine'),v==='mine');press($('vCore'),v==='core');
  if(v==='core')setTimeout(()=>{market().then(liqPanel);heat()},100);
  if(v==='tv')tvDraw();else{autoFit();paint();setTimeout(()=>{if(C.length)main.timeScale().setVisibleLogicalRange({from:C.length-(view==='core'?60:110),to:C.length+(view==='core'?14:8)})},80)}}
 // fingers on the chart belong to the chart, not to the page
 for(const t of ['touchmove','gesturestart','gesturechange'])$('chartwrap').addEventListener(t,e=>e.preventDefault(),{passive:false});
 $('vTV').onclick=()=>show('tv');$('vMine').onclick=()=>show('mine');$('vCore').onclick=()=>show('core');
-async function load(){K=null;mkt={};setTimeout(()=>market().then(liqPanel),1500);autoFit();tvDraw();
+async function load(){K=null;mkt={};book=null;$('cRec').textContent=$('record').textContent='';setTimeout(depth,300);setTimeout(()=>market().then(liqPanel),1500);autoFit();tvDraw();
  const g=++gen;if(ws){ws.close();ws=null}C=[];D=[];HR=[];HT={W:[],M:[],H4:[]};M={};A=null;tick=null;fail='';flow=[];lastMsg=0;$('price').textContent='–';$('chg').textContent='';
  S.c.setData([]);S.c.setMarkers([]);[S.vol,S.e20,S.e50,S.bu,S.bl,S.vw,P.h,P.a,P.b].forEach(s=>s.setData([]));lines.forEach(l=>S.c.removePriceLine(l));lines=[];panels();
  try{const sym=SYM[a],extra=(i,n)=>klines(sym,i,n).catch(()=>[]);const [c,d,h,h4,w,mo]=await Promise.all([klines(sym,tf,1500),klines(sym,'1d',120),klines(sym,'1h',500),extra('4h',200),extra('1w',60),extra('1M',36)]);if(g!==gen)return;C=c;D=d;HR=h;HT={H4:h4,W:w,M:mo};analyse();paint();header();main.timeScale().setVisibleLogicalRange({from:C.length-110,to:C.length+8});connect(g);higher(g)}
@@ -439,5 +475,5 @@ $('setAl').onclick=()=>{const p=+$('al').value,px=tick||C.at(-1)?.[4];if(!(p>0)|
 $('banner').onclick=()=>$('banner').hidden=true;
 $('log').onclick=()=>{const o=A?.e.o;if(!o||stale())return;store.journal.push({time:Date.now(),name:(o.d>0?'Buy ':'Sell ')+a+' '+tf,entry:o.entry,stop:o.stop,t1:o.t1,out:'Open'});save();lists()};
 setInterval(panels,500);setInterval(corePanel,500);setInterval(liqPanel,2000);setInterval(()=>market(),60000);setInterval(()=>higher(gen),60000);setInterval(()=>{if(C.length){analyse();paint()}},15000);
-lists();show('tv');load();overlay();frame();
+lists();show('tv');load();depth();setInterval(depth,3000);setInterval(bookPanel,1000);setInterval(nowCard,500);overlay();frame();
 </script></body></html>
