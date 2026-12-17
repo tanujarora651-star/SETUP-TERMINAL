@@ -29,7 +29,7 @@ nav{position:fixed;left:0;right:0;bottom:0;z-index:5;background:var(--panel);bor
 #chartwrap,#chartwrap *{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}#main{height:56vh;min-height:360px}#tv{overscroll-behavior:contain;touch-action:none}
 .line{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;text-align:left;margin-top:6px}.line small{display:block;color:var(--mute);font-weight:400}.line>b{text-align:right}summary{margin-top:8px}
 #mkts{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px}#mkts div{border:1px solid var(--line);border-radius:8px;padding:6px 8px;background:var(--panel);min-width:0}#mkts div.open{border-color:var(--up)}#mkts small{display:block;color:var(--mute)}#mktNote{font-size:11px;margin:4px 0 8px}@media(min-width:900px){#mkts{grid-template-columns:repeat(4,1fr)}}
-.plan{border:1px solid var(--line);border-left:4px solid var(--mute);border-radius:8px;padding:10px;margin-top:8px}.plan.up{border-left-color:var(--up)}.plan.down{border-left-color:var(--down)}.plan .head{display:flex;justify-content:space-between;gap:8px;font-weight:800;color:var(--fg)}.plan p{margin:8px 0 0;color:var(--fg)}.plan .mute{color:var(--mute);font-size:12px}.plan button{margin-top:8px;width:100%}#pendBox .plan{border-style:dashed;border-left-style:solid}
+.plan{border:1px solid var(--line);border-left:4px solid var(--mute);border-radius:8px;padding:10px;margin-top:8px}.plan.up{border-left-color:var(--up)}.plan.down{border-left-color:var(--down)}.plan .head{display:flex;justify-content:space-between;gap:8px;font-weight:800;color:var(--fg)}.plan p{margin:8px 0 0;color:var(--fg)}.plan .mute{color:var(--mute);font-size:12px}.plan button{margin-top:8px;width:100%}#pendBox .plan,#nextBox .plan{border-style:dashed;border-left-style:solid}#nextBox .grid b{font-size:13px;overflow-wrap:anywhere}
 /* phone layout: slim sticky header, one page per tab, bottom bar */
 .app{padding-block:0 calc(76px + env(safe-area-inset-bottom,0px));padding-inline:10px}
 body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:#0a1024;z-index:20}
@@ -78,6 +78,7 @@ body.full.p-Chart .app{padding-top:env(safe-area-inset-top,0px);padding-bottom:e
   <details><summary class="mute">How to read this</summary><p class="mute"><b>WAIT</b> means do nothing. <b>ENTER BUY / SELL</b> is a new signal: place the stop first. <b>HOLD</b> means the signal has passed, do not chase. <b>EXIT NOW</b> or <b>TAKE PROFIT</b> means close. The two setups use different rules and can disagree. When they do, waiting is the safer choice.</p><p class="mute"><b>ENTRY</b> start price. <b>STOP</b> exit here to limit the loss. <b>TP1 / TP2</b> take profit. <b>Y-HIGH / Y-LOW</b> yesterday's high and low. <b>Hour box</b> the Core Setup's zone for this hour. <b>Busy zone</b> where most trading happened. <b>Wall</b> a large waiting order. <b>FVG</b> a price gap left by a fast move. <b>Score setup</b> the one that counts seven chart signals. <b>Breakout</b> a candle closing past the last 20 candles. Sound works after you tap the screen once, and only while this page is open.</p></details></section>
  <section class="box" id="actBox"><b>Active trades</b><div id="actList"></div></section>
  <section class="box" id="pendBox"><b>Pending setups</b><div class="mute">not a signal yet, levels are estimates</div><div id="pendList"></div></section>
+ <section class="box" id="nextBox"><b>Next possible setup</b><div class="mute">where the next signal could come. Not a signal yet.</div><div id="nextList"></div></section>
  <div class="mute" id="regime" style="margin-top:6px"></div>
  <div class="row" style="margin-top:6px"><button id="vTV">TradingView</button><button id="vMine">Levels &amp; FVG</button><button id="vCore">★ Core Setup</button></div>
  <div class="strip" id="tfs"></div>
@@ -244,7 +245,7 @@ function paint(){
  S.e20.setData(ser(I.e20,on.EMA));S.e50.setData(ser(I.e50,on.EMA));S.bu.setData(ser(I.bb.map(b=>b[0]),on.Bollinger));S.bl.setData(ser(I.bb.map(b=>b[1]),on.Bollinger));S.vw.setData(ser(I.vwap,on.VWAP));
  if(sub==='rsi'){P.h.setData([]);P.a.setData(ser(I.rsi,true));P.b.setData(ser(I.rsi.map(()=>50),true))}else{P.h.setData(I.hist.map((x,i)=>({time:t[i],value:x,color:x>=0?'#0ecb8188':'#f6465d88'})));P.a.setData(ser(I.macd,true));P.b.setData(ser(I.sig,true))}
  lines.forEach(l=>S.c.removePriceLine(l));lines=[];
- const pl=(price,color,title,style=2)=>(clean&&!/ENTRY|STOP|TP|Y-|MY LEVEL/.test(title))||lines.push(S.c.createPriceLine({price,color,title,lineStyle:style,lineWidth:1,axisLabelVisible:true}));
+ const pl=(price,color,title,style=2)=>(clean&&!/ENTRY|STOP|TP|Y-|MY LEVEL|above|below/.test(title))||lines.push(S.c.createPriceLine({price,color,title,lineStyle:style,lineWidth:1,axisLabelVisible:true}));
  store.levels[a].forEach(p=>pl(p,'#f0b90b','MY LEVEL',0));
  const lw=liveBook();if(lw){pl(lw.buy[0].p,'#00d9a388','BUY WALL',3);pl(lw.sell[0].p,'#ff4d6d88','SELL WALL',3)}
  if(view==='core'){
@@ -624,8 +625,30 @@ function breakPlan(px,act,pend,notes){
  if(o){act.push({name:'Breakout',d:o.d,status,first:o.first,entry:o.entry,stop:o.stop,t1:o.half?null:o.t1,t2:o.t2,time:A.done[o.i][0],why:`A ${tf} candle closed ${o.d>0?'above':'below'} ${usd(o.level)}, the ${o.d>0?'highest high':'lowest low'} of the 20 before it.${status.startsWith('HOLD')?' Not in yet? Do not chase.':''}`});return}
  if(status==='EXIT NOW')notes.push('Breakout: the trade just ended. Close it if you are still in.');
  const d=B.up-px<=px-B.down?1:-1,level=d>0?B.up:B.down,R=Math.max(.5*atr,.0012*level),broke=d*(px-level)>0;
- pend.push({name:'Breakout',d,status:broke?'BROKE, WAIT FOR CLOSE':'WAITING FOR BREAK',entry:level,stop:level-d*R,t1:level+d*1.5*R,t2:level+d*3*R,time:C.at(-1)[0],why:`BUY if a ${tf} candle closes above ${usd(B.up)}. SELL if one closes below ${usd(B.down)}. ${broke?'Price is through the level now; wait for the candle to close.':''}`});
+ if(broke)pend.push({name:'Breakout',d,status:broke?'BROKE, WAIT FOR CLOSE':'WAITING FOR BREAK',entry:level,stop:level-d*R,t1:level+d*1.5*R,t2:level+d*3*R,time:C.at(-1)[0],why:`BUY if a ${tf} candle closes above ${usd(B.up)}. SELL if one closes below ${usd(B.down)}. ${broke?'Price is through the level now; wait for the candle to close.':''}`});
 }
+/* next possible setups: what would trigger each one next */
+function nextSetups(){
+ const out=[];if(!A||stale()||!C.length)return out;const n=A.n,atr=A.X.I.atr[n],B=A.brk;
+ const side=(d,level,R)=>({d,entry:level,stop:level-d*R,t1:level+d*1.5*R,t2:level+d*3*R});
+ out.push({name:'Breakout',when:B.o?'Only after the open Breakout trade ends.':`Needs a ${tf} candle to close past the level.`,sides:[side(1,B.up,Math.max(.5*atr,.0012*B.up)),side(-1,B.down,Math.max(.5*atr,.0012*B.down))]});
+ const h=HR.at(-1),now=C.at(-1)[0];
+ if(TRIG.includes(tf)&&h&&h[0]===hourOf(now)&&HR.length>30){const mid=(h[2]+h[3]+h[4])/3,half=Math.max(Math.abs(mid-(h[2]+h[3])/2),.08*ind(HR.slice(-60)).atr.at(-1));
+  out.push({name:'Core',when:`Next hour box starts at ${clock(h[0]+HR_MS)}. Its levels are still forming and can change until then.`,box:{top:mid+half,mid,bot:mid-half}})}
+ else if(!TRIG.includes(tf))out.push({name:'Core',when:'Core Setup needs a 1m to 15m chart.'});
+ const sc=A.f.reduce((q,v)=>q+v,0);
+ out.push({name:'Score',when:`${A.e.o?'In a trade now; a new signal comes after it ends. ':''}Score is ${sc>0?'+':''}${sc}. A buy needs +4, a sell needs −4.`});
+ return out;
+}
+let nextShown='';
+function nextPanel(){
+ const q=nextSetups(),key=JSON.stringify([q,a,tf]);if(key===nextShown)return;nextShown=key;
+ $('nextList').replaceChildren(...(q.length?q.map(x=>{const d=el('div',null,'plan'),head=el('div',null,'head');head.append(el('span',names[x.name]));d.append(head,el('p',x.when,'mute'));
+  for(const v of x.sides||[]){const g=el('div',null,'grid');g.append(cell(v.d>0?'BUY if above':'SELL if below',usd(v.entry)),cell('Stop',usd(v.stop)),cell('TP1 / TP2',`${usd(v.t1)} / ${usd(v.t2)}`));g.children[0].querySelector('b').className=v.d>0?'num up':'num down';d.append(g)}
+  if(x.box){const g=el('div',null,'grid');g.append(cell('Box top',usd(x.box.top)),cell('Middle',usd(x.box.mid)),cell('Box bottom',usd(x.box.bot)));d.append(g)}
+  return d}):[el('p','Waiting for live data.','mute')]));
+}
+setInterval(nextPanel,1000);
 /* one alert for each new signal or fresh break, from any setup */
 const told=new Set();
 function announce(){
@@ -662,6 +685,7 @@ function plansPanel(){
 }
 function current(){return drawn?chosen(makePlans()):null}
 function planLines(pl){
+ if(A&&!A.brk.o){pl(A.brk.up,'#38d6ff','BUY above',3);pl(A.brk.down,'#ff9f43','SELL below',3)}
  const q=current();if(!q)return;const open=makePlans().act.some(x=>x.name===q.name),st=open?0:2,tag=open?'':'plan ';
  pl(q.entry,'#eef3ff',tag+'ENTRY',st);pl(q.stop,'#ff4d6d',tag+'STOP',st);if(q.t1!=null)pl(q.t1,'#00d9a3',tag+'TP1',st);pl(q.t2,'#00d9a3',tag+'TP2',st);
 }
@@ -681,7 +705,7 @@ const PAGES={Chart:$('pChart'),Setups:$('pSetups'),Liq:$('pLiq'),News:$('pNews')
  const line=el('button');line.id='planLine';
  PAGES.Chart.append(views,$('tfs'),line,$('tv'),$('mine'));
  const warn=el('section',null,'box');warn.append($('levWarn'),help);
- PAGES.Setups.append($('actBox'),$('pendBox'),$('regime'),warn,size,$('core'),$('bb'),log,alert,journal);
+ PAGES.Setups.append($('actBox'),$('pendBox'),$('nextBox'),$('regime'),warn,size,$('core'),$('bb'),log,alert,journal);
  PAGES.Liq.append($('nLiq'),$('liqbook'),$('lc'),real,key,far,pat,mtf);
  PAGES.News.append($('nNews'),$('mkts'),$('mktNote'),$('news'));
  if(foot)PAGES.Setups.append(foot);
@@ -703,6 +727,7 @@ function chartLine(){
   sub.textContent=`Already in. Now ${move>=0?'profit':'loss'} ${usd(Math.abs(move))} · ${c.t1==null?'TP2':'TP1'} ${usd(Math.abs(next-px))} away · Stop ${usd(Math.abs(px-c.stop))} away`;sub.className=move>=0?'up':'down'}
  if(!near&&c?.advice&&!/^(HOLD|ENTER)/.test(c.advice.act)||!near&&c?.advice?.act==='HOLD THE REST'){sub.textContent=c.advice.act+' · '+sub.textContent;sub.className=c.advice.cls}
  if(near)sub.className='down';$('planLine').replaceChildren(head,sub);
+ if(!near&&A&&!off&&!A.brk.o)$('planLine').append(el('span',`Next: buy above ${usd(A.brk.up)} · sell below ${usd(A.brk.down)}`));
  const n=q.act.length;$('bSetups').querySelector('span').textContent=n?`Setups (${n})`:'Setups';
 }
 function miniMarkets(){
