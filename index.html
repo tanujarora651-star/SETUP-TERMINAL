@@ -67,6 +67,7 @@ body.full.p-Chart .app{padding-top:env(safe-area-inset-top,0px);padding-bottom:e
 .advice{margin-top:10px;padding:9px;border:1px solid var(--acc);border-radius:8px}.advice p{margin-top:4px}
 #update{width:100%;background:#ffd166;color:#111;font-weight:800;margin-top:6px;flex:none}
 .myrow{display:grid;grid-template-columns:auto 1fr 1fr;gap:8px;margin-top:8px}.myrow label{display:block;min-width:0;font-size:11px;color:var(--mute)}.myrow input,.myrow select{display:block;width:100%;box-sizing:border-box;margin-top:3px;font:inherit;font-size:16px;color:var(--fg);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:6px}
+#mineRow{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:4px;flex:none}#mineRow button{padding:8px;font-weight:700}#mineRow button[hidden]+button{grid-column:1 / -1}#mIn{border-color:var(--up)}#mOut{border-color:var(--down)}body.full #mineRow{display:none}
 </style></head><body>
 <div class="app">
  <header id="top"></header><button id="update" hidden>New version ready. Tap to update.</button><div id="pChart"></div><div id="pSetups" hidden></div><div id="pLiq" hidden></div><div id="pNews" hidden></div>
@@ -698,6 +699,13 @@ $('myStart').onclick=()=>{
  $('myMsg').textContent='';store.mine=store.mine||{};store.mine[a]={...m,tf,setup:onChart&&onChart.d===d&&onChart.name!=='Mine'?onChart.name:null,time:C.at(-1)[0]};save();picked='Mine';shown='';plansPanel();paint();
  $('myEntry').value=$('myStop').value='';$('banner').textContent=`Tracking your ${d>0?'buy':'sell'} at ${usd(entry)}. Stop ${usd(stop)}. Put the same stop on your exchange.`;$('banner').hidden=false;
 };
+function toast(t){$('banner').textContent=t;$('banner').hidden=false}
+/* the two buttons on the chart */
+function bindMineRow(){
+ $('mIn').onclick=()=>{const q=onChart&&onChart.name!=='Mine'?onChart:null;if(!tick)return toast('Wait until it says Live.');
+  if(q){$('mySide').value=String(q.d);picked=q.name}$('myEntry').value=tick.toFixed(1);const st=q?(q.first??q.stop):0;$('myStop').value=q&&q.d*(tick-st)>0?st.toFixed(1):'';$('myMsg').textContent='';tab('Setups');$('myBox').scrollIntoView({block:'center'});toast('Check Buy or Sell and your entry price, then tap "Track my trade".')};
+ $('mOut').onclick=()=>{const act=makePlans().act,q=act.find(x=>x.name==='Mine')||act.find(x=>x.name===onChart?.name);if(q)iExited(q);else toast('No open trade is being tracked.')};
+}
 /* fill the form from a setup card, then correct the price to your real fill */
 function fillMine(q){$('mySide').value=String(q.d);$('myEntry').value=(tick||q.entry).toFixed(1);$('myStop').value=(q.first??q.stop).toFixed(1);picked=q.name;onChart=q;tab('Setups');$('myBox').scrollIntoView({behavior:'smooth',block:'center'})}
 /* SAFE-EXIT */
@@ -763,7 +771,7 @@ function safeTick(){
   if(s!=null&&x.d*(tick-s)<=0&&x.d*(s-x.stop)>0&&x.d*(tick-x.stop)>0){const key=['safe',x.name,a,tf,x.time].join();if(!told.has(key)){told.add(key);$('banner').textContent=`${names[x.name]}: price reached the safe exit ${usd(s)}. Consider closing. Tap to close.`;$('banner').hidden=false;beep()}}}
 }
 setInterval(safeTick,1000);
-const VERSION='17.12-17';
+const VERSION='17.12-18';
 async function newer(){try{const r=await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'});if(!r.ok)return;const m=(await r.text()).match(/const VERSION='([^']+)'/);if(m&&m[1]!==VERSION)$('update').hidden=false}catch(e){}}
 $('update').onclick=()=>location.replace(location.pathname+'?v='+Date.now());
 setTimeout(newer,3000);setInterval(newer,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)newer()});
@@ -823,7 +831,8 @@ const PAGES={Chart:$('pChart'),Setups:$('pSetups'),Liq:$('pLiq'),News:$('pNews')
  const mini=el('div');mini.id='mktMini';
  $('top').append($('price').closest('.row.between'),$('status'),mini,$('banner'));
  const line=el('button');line.id='planLine';
- PAGES.Chart.append(views,$('tfs'),line,$('tv'),$('mine'));
+ const mineRow=el('div');mineRow.id='mineRow';const inB=el('button','✚ I entered');inB.id='mIn';const outB=el('button','✓ I exited');outB.id='mOut';mineRow.append(inB,outB);
+ PAGES.Chart.append(views,$('tfs'),line,mineRow,$('tv'),$('mine'));
  const warn=el('section',null,'box');warn.append($('levWarn'),help);
  PAGES.Setups.append($('actBox'),$('myBox'),$('pendBox'),$('nextBox'),$('regime'),warn,size,$('core'),$('bb'),log,alert,journal);
  PAGES.Liq.append($('nLiq'),$('liqbook'),$('lc'),real,key,far,pat,mtf);
@@ -838,6 +847,7 @@ function tab(name){
 }
 for(const k in PAGES)$('b'+k).onclick=()=>tab(k);
 $('planLine').onclick=()=>tab('Setups');
+bindMineRow();
 function chartLine(){
  const q=makePlans(),c=chosen(q),soon=upcoming(Date.now())[0],near=soon&&soon.t-Date.now()<=QUIET,waiting=c&&q.pend.some(x=>x.name===c.name);
  const off=stale(),head=el('b',c?`${names[c.name]} · ${c.d>0?'BUY':'SELL'} · ${c.status}`:off?'Waiting for live data':'No open or pending setup',c?tone(c.d):'');
@@ -849,7 +859,7 @@ function chartLine(){
  const safe=!near&&c&&q.act.some(x=>x.name===c.name)?safeFor(c):null;if(safe!=null){sub.textContent+=` · Safe exit ${usd(safe)}`}
  if(near)sub.className='down';$('planLine').replaceChildren(head,sub);
  if(!near&&A&&!off&&!A.brk.o)$('planLine').append(el('span',`Next: buy above ${usd(A.brk.up)} · sell below ${usd(A.brk.down)}`));
- $('fOut').hidden=!(c&&q.act.some(x=>x.name===c.name));
+ $('mIn').hidden=!!store.mine?.[a];
  const n=q.act.length;$('bSetups').querySelector('span').textContent=n?`Setups (${n})`:'Setups';
 }
 function miniMarkets(){
@@ -868,7 +878,6 @@ function miniMarkets(){
  flip('All levels',()=>{clean=!clean;paint();return!clean}).id='fAll';
  flip('RSI',()=>$('mine').classList.toggle('rsi')).id='fRsi';
  flip('Tools',()=>$('mine').classList.toggle('more')).id='fMore';
- const out=el('button','I exited');out.id='fOut';out.hidden=true;out.onclick=()=>{const q=onChart&&makePlans().act.find(x=>x.name===onChart.name);if(q)iExited(q)};float.append(out);
  const reset=el('button','Reset');reset.onclick=()=>$('fit').click();float.append(reset);
  $('chartwrap').append(float);
 })();
