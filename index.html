@@ -841,7 +841,7 @@ function marketStrip(){
 /* trade plans: what is open, what is forming, and which one is drawn on the chart */
 let picked=null,drawn=null,shown='',onChart=null;
 // keep the whole trade, stop to last target, inside the price scale
-S.c.applyOptions({autoscaleInfoProvider:original=>{const r=original(),q=onChart;if(!r?.priceRange||!q)return r;const v=[q.entry,q.stop,q.t1,q.t2].filter(x=>x!=null);return{...r,priceRange:{minValue:Math.min(r.priceRange.minValue,...v),maxValue:Math.max(r.priceRange.maxValue,...v)}}}});
+S.c.applyOptions({autoscaleInfoProvider:original=>{const r=original(),q=alertedNow()||onChart;if(!r?.priceRange||!q)return r;const v=[q.entry,q.stop,q.t1,q.t2].filter(x=>x!=null);return{...r,priceRange:{minValue:Math.min(r.priceRange.minValue,...v),maxValue:Math.max(r.priceRange.maxValue,...v)}}}});
 /* ADVICE-ENGINE */
 /* Managing an open trade. Each rule is used only where it helped, or did no harm, in tests on past BTC prices. */
 const COST_OK={Core:['5m','15m'],Score:['15m'],Breakout:['5m','15m']};
@@ -1254,7 +1254,7 @@ async function otherPrice(){
 setInterval(otherPrice,2000);
 function bindMineRow(){
  $('mIn').onclick=()=>{if(!tick||stale())return toast('Wait until it says Live.');choosing=true;drawBoard()};
- $('mOut').onclick=()=>{const act=makePlans().act,q=act.find(x=>x.name==='Mine')||act.find(x=>x.name===onChart?.name);if(q)iExited(q);else toast('No open trade is being tracked.')};
+ $('mOut').onclick=()=>{const act=makePlans().act,q=act.find(x=>x.name==='Mine')||act.find(x=>x.name===onChart?.name);if(q)iExited(q);else if(alertedNow()){delete store.alerted[a];save();shown='';plansPanel();paint();toast('Alerted setup removed from the chart.')}else toast('No open trade is being tracked.')};
 }
 /* fill the form from a setup card, then correct the price to your real fill */
 function fillMine(q){$('mySide').value=String(q.d);$('myEntry').value=(tick||q.entry).toFixed(1);$('myStop').value=(q.first??q.stop).toFixed(1);picked=q.name;onChart=q;tab('Setups');$('myBox').scrollIntoView({behavior:'smooth',block:'center'})}
@@ -1321,7 +1321,7 @@ function safeTick(){
   if(x.name!=='Mine'&&view!=='mine'&&!muted(x.name)&&s!=null&&x.d*(tick-s)<=0&&x.d*(s-x.stop)>0&&x.d*(tick-x.stop)>0){const key=['safe',x.name,a,tf,x.time].join();if(!told.has(key)){told.add(key);$('banner').textContent=`${names[x.name]}: price reached the safe exit ${usd(s)}. Consider closing. Tap to close.`;$('banner').hidden=false;ring()}}}
 }
 setInterval(safeTick,1000);
-const VERSION='17.12-53';
+const VERSION='17.12-54';
 async function newer(){try{const r=await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'});if(!r.ok)return;const m=(await r.text()).match(/const VERSION='([^']+)'/);if(m&&m[1]!==VERSION)$('update').hidden=false}catch(e){}}
 $('update').onclick=()=>location.replace(location.pathname+'?v='+Date.now());
 setTimeout(newer,3000);setInterval(newer,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)newer()});
@@ -1374,7 +1374,7 @@ function enterShow(q,key,test){
  const extra=el('div',null,'acts');extra.append(...[mine,open].filter(Boolean));
  const shown=alarm(1,key,q.d>0?'buy':'sell',`ENTER NOW · ${q.d>0?'BUY':'SELL'}`,`${a} · ${names[q.name]||q.name} · ${q.tfr||tf}`,[`Entry ${usd(q.entry)}`,`Stop ${usd(q.stop)}`,`${q.t1==null?'':'TP1 '+usd(q.t1)+' · '}TP2 ${usd(q.t2)}`],
   (stopped()&&!test?'You have 2 losses today. Skipping this is fine. ':'')+(far?'At 100x you would be liquidated before this stop. Use 10x or less.':'Set the stop on your exchange first.'),extra,test);
- if(shown&&!test)markTerm(q.name);return shown;
+ if(shown&&!test){markTerm(q.name);remember(a,q.tfr||tf,q)}return shown;
 }
 function enterWatch(px){
  const soon=upcoming(Date.now())[0],quiet=soon&&soon.t-Date.now()<=QUIET,acts=view==='mine'?[]:makePlans().act.filter(q=>!muted(q.name)&&q.status.startsWith('ENTER'));
@@ -1570,7 +1570,7 @@ function zoneWatch(){
 }
 setInterval(zoneWatch,1000);
 function zoneDraw(g,Y,right,H){
- const px=tick||C.at(-1)?.[4];if(store.mine?.[a]||!px)return;const z=nextZone(px);if(!z)return;
+ const px=tick||C.at(-1)?.[4];if(store.mine?.[a]||!px||alertedNow())return;const z=nextZone(px);if(!z)return;
  const y1=Y(z.hi),y2=Y(z.lo);if(y1==null||y2==null)return;
  g.save();g.fillStyle='rgba(255,176,0,.16)';g.fillRect(0,y1,right,Math.max(3,y2-y1));
  g.strokeStyle='#e09600';g.lineWidth=1.2;g.setLineDash([5,3]);g.strokeRect(.5,y1,right-1,Math.max(3,y2-y1));
@@ -1645,6 +1645,35 @@ function anaPanel(){
 }
 setInterval(anaPanel,1000);
 /* END-ANALYSIS */
+/* ALERTED */
+/* A Claude setup you were alerted to stays on the Claude chart, whatever chart length is open, until its stop or TP2 is reached. */
+function remember(k,tfr,q){if(q.name!=='Claude')return;store.alerted=store.alerted||{};store.alerted[k]={name:'Claude',d:q.d,entry:q.entry,first:q.stop,stop:q.stop,t1:q.t1,t2:q.t2,time:q.time,tfr,at:Date.now()};save()}
+function alertedAt(k){
+ const r=store.alerted?.[k];if(!r)return null;
+ let over=Date.now()-r.at>432e5||Object.entries(store.exits||{}).some(([key,t])=>key.startsWith(['Claude',k,r.tfr,r.time].join()));
+ if(!over&&k===a&&tick&&!stale())for(const[,,h,l]of[...C.filter(c=>c[0]>=r.at),[0,0,tick,tick]]){
+  if(r.d>0?l<=r.stop:h>=r.stop){over=true;break}
+  if(r.t1!=null&&(r.d>0?h>=r.t1:l<=r.t1)){r.t1=null;r.stop=r.entry;save();continue}
+  if(r.d>0?h>=r.t2:l<=r.t2){over=true;break}}
+ if(over){delete store.alerted[k];save();return null}
+ return r;
+}
+/* the alerted setup to draw: only on the Claude terminal, and only if this chart does not already show it */
+function alertedNow(){
+ if(view!=='ai'||store.mine?.[a])return null;const r=alertedAt(a);
+ return r&&!(r.tfr===tf&&A?.ai.o&&A.done[A.ai.o.i]?.[0]===r.time)?r:null;
+}
+function alertedLine(px){
+ if(view!=='ai'||store.mine?.[a])return false;
+ const k=alertedNow()?a:!store.alerted?.[a]&&alertedAt(a==='BTC'?'XAU':'BTC')?(a==='BTC'?'XAU':'BTC'):null;if(!k)return false;
+ const r=store.alerted[k],late=k===a&&r.d*(px-r.entry)>.5*Math.abs(r.entry-r.first);
+ $('planLine').classList.add('story');
+ $('planLine').replaceChildren(el('b',`◆ ${r.d>0?'BUY':'SELL'} setup · ${k==='XAU'?'Gold':'BTC'} ${r.tfr}`,tone(r.d)),
+  el('span',`Entry ${usd(r.entry)} · Stop ${usd(r.stop)} · TP ${r.t1==null?'':usd(r.t1)+' / '}${usd(r.t2)}`),
+  el('span',late?'Price has already run from the entry. Do not join late.':`Alerted ${new Date(r.at).toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'})}.${k!==a||r.tfr!==tf?` Tap to open the ${r.tfr} chart.`:''}`));
+ return k;
+}
+/* END-ALERTED */
 /* SCANNER */
 /* While you have no trade, look at BTC and gold on 15m and 1h, whatever chart is open, and alarm when a setup fires. */
 const SCAN_TF=['15m','30m','1h'];
@@ -1693,7 +1722,7 @@ async function scan(){
     const key=[q.name,k,tfr,q.time].join();if(told.has(key)||inTrade()||ringing&&!ringing.done)continue;
     const soon=upcoming(Date.now())[0];
     if(soon&&soon.t-Date.now()<=QUIET){told.add(key);$('banner').textContent=`${names[q.name]} signalled on ${k} ${tfr}, but ${soon.name} is close. Do not enter. Tap to close.`;$('banner').hidden=false;continue}
-    const go=el('button',`📈 Open ${TERM[q.name][0]} terminal`);go.id='eOpen';go.onclick=()=>openSetup(k,tfr,q.name);
+    remember(k,tfr,q);const go=el('button',`📈 Open ${TERM[q.name][0]} terminal`);go.id='eOpen';go.onclick=()=>openSetup(k,tfr,q.name);
     const far=Math.abs(q.entry-q.stop)/q.entry>.006;
     if(alarm(1,key,q.d>0?'buy':'sell',`SETUP READY · ${q.d>0?'BUY':'SELL'}`,`${k==='XAU'?'Gold':'BTC'} · ${tfr} · ${names[q.name]}`,[`Entry ${usd(q.entry)}`,`Stop ${usd(q.stop)}`,`TP1 ${usd(q.t1)} · TP2 ${usd(q.t2)}`],
      (stopped()?'You have 2 losses today. Skipping this is fine. ':'')+(far?'At 100x you would be liquidated before this stop. Use 10x or less.':'A rule signal, not a sure win. Set the stop first.'),go)){markTerm(q.name);told.add(key);ringing.scan=true;ringing.from=k+tfr}
@@ -1769,7 +1798,7 @@ function plansPanel(){
 function current(){return drawn?chosen(makePlans()):null}
 function planLines(pl){
  if(!newView()&&A&&!A.brk.o){pl(A.brk.up,'#38d6ff','BUY above',3);pl(A.brk.down,'#ff9f43','SELL below',3)}
- const q=current();if(!q)return;const open=makePlans().act.some(x=>x.name===q.name),st=open?0:2,tag=open?'':'plan ';
+ const r=alertedNow(),q=r||current();if(!q)return;const open=!!r||makePlans().act.some(x=>x.name===q.name),st=open?0:2,tag=r?r.tfr+' ':open?'':'plan ';
  pl(q.entry,'#eef3ff',tag+'ENTRY',st);pl(q.stop,'#ff4d6d',tag+'STOP',st);if(q.t1!=null)pl(q.t1,'#00d9a3',tag+'TP1',st);pl(q.t2,'#00d9a3',tag+'TP2',st);
 }
 function shade(g,Y,X,right){
@@ -1810,7 +1839,7 @@ function tab(name){
  scrollTo(0,0);if(name==='Chart')show(view);if(name==='Liq')requestAnimationFrame(()=>{heat();bookPanel()});
 }
 for(const k in PAGES)$('b'+k).onclick=()=>tab(k);
-$('planLine').onclick=()=>tab('Setups');
+$('planLine').onclick=()=>{if(view==='ai'&&!store.mine?.[a])for(const k of [a,a==='BTC'?'XAU':'BTC']){const r=store.alerted?.[k];if(r&&(k!==a||r.tfr!==tf))return openSetup(k,r.tfr,'Claude')}tab('Setups')};
 bindMineRow();
 bxPanel();
 function chartLine(){
@@ -1831,6 +1860,7 @@ function chartLine(){
  if(!newView()&&!near&&!off&&!c&&weak('Breakout',tf))$('planLine').replaceChildren(el('b',`WAIT · ${tf} chart`),el('span','Only ★ Core Setup gives entries here. Use 15m for more.'));
  if(view!=='snipe'&&view!=='tv'&&!store.mine?.[a]&&!near&&!off&&A&&!q.act.some(x=>x.status.startsWith('ENTER'))){const z=nextZone(px);if(z){$('planLine').classList.add('story');
   $('planLine').replaceChildren(el('b',`⏳ NEXT ${z.d>0?'BUY':'SELL'} ZONE ${usd(z.lo)} – ${usd(z.hi)}`,tone(z.d)),el('span',z.need),...z.running?[el('span',z.running)]:[])}}
+ if(!near&&!off&&A&&px)alertedLine(px);
  if(view==='mine'&&!store.mine?.[a]&&!off&&A){const x=anaNow();if(x){const m=studies();$('planLine').classList.add('story');
   $('planLine').replaceChildren(el('b',`📐 ${tf} · ${x.trend} · ${x.shape}`,tone(x.dir)),el('span',`Following ${lineText(x.follow)}.`),el('span',`${x.chart?x.chart.name:x.candle?x.candle.name:'No clear pattern'} · ${ANA_TF.filter(t=>m[t]).map(t=>t+' '+arrow(m[t].dir)).join('  ')}`))}}
  if(stopped()&&!store.mine?.[a])$('planLine').prepend(el('span',DONE_TEXT,'down'));
