@@ -65,7 +65,7 @@ body.full #top,body.full #tabbar,body.full #planLine{display:none}
 body.full.p-Chart .app{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 #enter{position:fixed;left:12px;right:12px;top:calc(60px + env(safe-area-inset-top,0px));z-index:50;border-radius:14px;padding:18px;background:#0d1117;color:#fff;border:4px solid #26a69a;box-shadow:0 10px 40px #000c;text-align:center}
 #eTake{background:#178a70;color:#fff;border:0;font-weight:800}#enter.sell{border-color:#ef5350}#enter h2{margin:0 0 6px;font-size:30px;color:#26a69a}#enter.sell h2{color:#ef5350}#enter p{margin:6px 0;font-size:22px;font-weight:700}#enter small{display:block;margin:10px 0;color:#ffd166}#enter button{margin-top:8px;width:100%;padding:14px;font-size:18px}
-#seeLead{width:100%;margin-top:10px;padding:12px;font-size:16px;font-weight:800;border-color:var(--acc)}#leadBox>b{display:block;font-size:20px;margin:4px 0}#leadBox .grid{grid-template-columns:1fr 1fr}#leadBox .grid b{font-size:19px}
+.vote{padding:5px 0;border-bottom:1px solid var(--line)}#tools .v{white-space:nowrap}#seeLead{width:100%;margin-top:10px;padding:12px;font-size:16px;font-weight:800;border-color:var(--acc)}#leadBox>b{display:block;font-size:20px;margin:4px 0}#leadBox .grid{grid-template-columns:1fr 1fr}#leadBox .grid b{font-size:19px}
 #board{flex:none;max-height:40dvh;overflow:auto;margin-top:4px;font-size:12px}body.full #board{display:none}
 .trade{background:#0e1630;border:1px solid var(--line);border-radius:10px;margin-top:3px;padding:0 4px}.tline{display:flex;align-items:center;gap:4px}
 .tline .tmain{flex:1;display:flex;align-items:center;gap:8px;min-width:0;min-height:34px;padding:0 6px;border:0;background:none;font-weight:800;font-size:13px}.tmain small{color:#8b93b0;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tmain small.down{color:var(--down)}.tmain small.up{color:var(--up)}.tmain b{margin-left:auto;font-size:15px;white-space:nowrap}
@@ -124,7 +124,7 @@ body.p-Chart #mineRow button{min-height:40px;font-size:13.5px;font-weight:700;bo
  <section class="box" id="pendBox"><b>Pending setups</b><div class="mute">not a signal yet, levels are estimates</div><div id="pendList"></div></section>
  <section class="box" id="nextBox"><b>Next possible setup</b><div class="mute">where the next signal could come. Not a signal yet.</div><div id="nextList"></div></section>
  <div class="mute" id="regime" style="margin-top:6px"></div>
- <div class="row" style="margin-top:6px"><button id="vTV">TradingView</button><button id="vMine">Levels &amp; FVG</button><button id="vCore">★ Core Setup</button></div>
+ <div class="row" style="margin-top:6px"><button id="vTV">TradingView</button><button id="vMine">Levels &amp; FVG</button><button id="vCore">★ Core Setup</button><button id="vAI">◆ Claude</button></div>
  <div class="strip" id="tfs"></div>
  <div id="tv" style="height:70vh;min-height:460px;margin-top:6px"></div>
  <div id="mine" hidden>
@@ -270,7 +270,7 @@ function liqZones(c){
 function analyse(){
  const done=C.slice(0,-1);if(done.length<120)return;
  const X=context(done),e=engine(done,X),n=done.length-1;
- A={done,X,e,n,f:factors(done,X,n),odds:odds(done,X.I),pats:patterns(done),per:periods(D),lv:levels(done),liq:liqZones(done),brk:breakRun(done,X.I.atr)};
+ A={done,X,e,n,f:factors(done,X,n),odds:odds(done,X.I),pats:patterns(done),per:periods(D),lv:levels(done),liq:liqZones(done),brk:breakRun(done,X.I.atr),ai:aiRun(done,X.I)};
  K=coreRun();
 }
 
@@ -334,6 +334,9 @@ function paint(){
  const pl=(price,color,title,style=2)=>(clean&&!/ENTRY|STOP|TP|Y-|MY LEVEL|above|below/.test(title))||lines.push(S.c.createPriceLine({price,color,title,lineStyle:style,lineWidth:1,axisLabelVisible:true}));
  store.levels[a].forEach(p=>pl(p,'#f0b90b','MY LEVEL',0));
  liqLines();
+ if(view==='ai'){[S.bu,S.bl,S.vw].forEach(q=>q.setData([]));S.e20.setData(ser(I.e20,true));S.e50.setData(ser(I.e50,true));S.e20.applyOptions({color:'#38d6ff'});S.e50.applyOptions({color:'#b07cff'});
+  const o=A?.ai.o;S.c.setMarkers((A?A.ai.trades.slice(-8).concat(o?[o]:[]):[]).map(q=>({time:t[q.i],position:q.d>0?'belowBar':'aboveBar',shape:q.d>0?'arrowUp':'arrowDown',color:q.d>0?'#00d9a3':'#ff4d6d',text:q.d>0?'Buy':'Sell'})));
+  planLines(pl);return}
  if(view==='core'){
   K=coreRun();[S.bu,S.bl,S.vw].forEach(q=>q.setData([]));S.c.setMarkers([]);
   if(!K){ // no hour boxes on this chart length: still draw the trade lines and key levels
@@ -366,6 +369,7 @@ function overlay(){
  const ts=main.timeScale(),X=i=>ts.logicalToCoordinate(i),Y=p=>S.c.priceToCoordinate(p),right=ts.width();
  g.save();g.beginPath();g.rect(0,0,right,Hh-28);g.clip();g.font='9px system-ui,sans-serif';
  shade(g,Y,X,right);
+ if(view==='ai'){liqTags(g,Y);priceTags(g,Y,right);g.restore();return}
  if(view==='core'){if(K){
   const area=(i0,i1,lo,hi,fill,line,label,mid)=>{let x1=X(i0),x2=X(i1);const y1=Y(hi),y2=Y(lo);if(y1==null||y2==null)return;if(x1==null)x1=0;if(x2==null)x2=right;g.fillStyle=fill;g.fillRect(x1,y1,x2-x1,y2-y1);if(line){g.strokeStyle=line;g.lineWidth=1;g.strokeRect(x1,y1,x2-x1,y2-y1)}
    if(mid!=null){const ym=Y(mid);g.setLineDash([4,3]);g.beginPath();g.moveTo(x1,ym);g.lineTo(x2,ym);g.stroke();g.setLineDash([])}
@@ -465,6 +469,42 @@ function breakRun(c,atr){
  return{trades,o,up:Math.max(...w.map(k=>k[2])),down:Math.min(...w.map(k=>k[3]))};
 }
 /* END-BREAKOUT-ENGINE */
+/* AI-ENGINE */
+/* Claude setup: ten well-known methods vote on each closed candle. +1 buy, -1 sell, 0 neither. A trade starts only when
+   the total first reaches +6 or -6. Stop is 2 ATR, half off at 1.5 times the risk (stop to entry), the rest at 3 times. */
+const AI_NEED=6,AI_NAMES=['EMA 20/50 trend','200 EMA trend','MACD','Turtle 20-candle breakout','SuperTrend','48-candle momentum','VWAP','ADX direction','RSI(2) pullback','Bollinger bounce'];
+function aiVotes(c,I){
+ const cl=I.cl,n=c.length,e200=ema(cl,200),out=[];let turtle=0,st=1,up=0,dn=0,tr=0,pdm=0,mdm=0,adx=0,g=0,l=0;
+ for(let i=0;i<n;i++){
+  const[,,h,lo,x]=c[i],p=i?c[i-1]:c[i],atr=I.atr[i];
+  if(i>=20){let hi=-1e18,low=1e18;for(let k=i-20;k<i;k++){hi=Math.max(hi,c[k][2]);low=Math.min(low,c[k][3])}if(x>hi)turtle=1;else if(x<low)turtle=-1}
+  const mid=(h+lo)/2,bu=mid+3*atr,bl=mid-3*atr;up=!i||bu<up||p[4]>up?bu:up;const was=dn;dn=!i||bl>dn||p[4]<dn?bl:dn;
+  if(i)st=st>0?(x<was?-1:1):(x>up?1:-1);
+  const a1=h-p[2],b1=p[3]-lo,range=Math.max(h-lo,Math.abs(h-p[4]),Math.abs(lo-p[4]));
+  tr+=(range-tr)/14;pdm+=((i&&a1>b1&&a1>0?a1:0)-pdm)/14;mdm+=((i&&b1>a1&&b1>0?b1:0)-mdm)/14;
+  const pdi=tr?pdm/tr:0,mdi=tr?mdm/tr:0;adx+=((pdi+mdi?100*Math.abs(pdi-mdi)/(pdi+mdi):0)-adx)/14;
+  const d1=i?x-p[4]:0;g+=(Math.max(d1,0)-g)/2;l+=(Math.max(-d1,0)-l)/2;const r2=l?100-100/(1+g/l):g?100:50;
+  let m=0,sq=0;const from=Math.max(0,i-19);for(let k=from;k<=i;k++)m+=cl[k];m/=i-from+1;for(let k=from;k<=i;k++)sq+=(cl[k]-m)**2;const sd=Math.sqrt(sq/(i-from+1));
+  out.push([Math.sign(I.e20[i]-I.e50[i]),Math.sign(x-e200[i]),Math.sign(I.macd[i]-I.sig[i]),turtle,st,i>=48?Math.sign(x-cl[i-48]):0,
+   Math.sign(x-I.vwap[i]),adx>20?Math.sign(pdi-mdi):0,x>e200[i]&&r2<10?1:x<e200[i]&&r2>90?-1:0,x<m-2*sd?1:x>m+2*sd?-1:0]);
+ }
+ return out;
+}
+function aiRun(c,I){
+ const V=aiVotes(c,I),score=V.map(v=>v.reduce((s,x)=>s+x,0)),trades=[];let o=null;
+ const close=(i,x,why)=>{const r=(o.half?.5*o.d*(o.t1-o.entry)/o.entry:0)+(o.half?.5:1)*o.d*(x-o.entry)/o.entry-2*FEE;trades.push({...o,j:i,why,r});o=null};
+ for(let i=200;i<c.length;i++){const[,op,h,l,cl]=c[i];
+  if(o){if(o.d>0?l<=o.stop:h>=o.stop)close(i,o.d>0?Math.min(op,o.stop):Math.max(op,o.stop),'stop');
+   else{if(!o.half&&(o.d>0?h>=o.t1:l<=o.t1)){o.half=true;o.stop=o.entry}if(o.d>0?h>=o.t2:l<=o.t2)close(i,o.t2,'target 2')}}
+  if(o&&typeof userOut==='function'&&userOut('Claude',c,o.i,i))close(i,cl,'you exited');
+  if(o)continue;
+  const d=score[i]>=AI_NEED&&score[i-1]<AI_NEED?1:score[i]<=-AI_NEED&&score[i-1]>-AI_NEED?-1:0;if(!d)continue;
+  const R=2*I.atr[i];if(!(R>.0012*cl))continue;
+  o={d,i,entry:cl,first:cl-d*R,stop:cl-d*R,t1:cl+d*1.5*R,t2:cl+d*3*R,half:false};
+ }
+ return{trades,o,votes:V.at(-1)||[],score:score.at(-1)||0};
+}
+/* END-AI-ENGINE */
 /* CORE-ENGINE */
 const HR_MS=3600000,TRIG=['1m','3m','5m','15m'],hourOf=t=>Math.floor(t/HR_MS)*HR_MS;
 let HR=[],HT={W:[],M:[],H4:[]};
@@ -579,7 +619,7 @@ function plan(o,px,cap,risk,lev){
  return{u,value:u*px,margin:u*px/lev,loss:u*per,fees:2*u*px*FEE,liq,unsafe:o.d>0?liq>=o.stop:liq<=o.stop,safe:Math.max(1,Math.floor(1/(gap+MMR+.002)))};
 }
 const num=(id,lo,hi)=>Math.min(hi,Math.max(lo,+$(id).value||lo));
-function calls(){return[['Core',K&&K.o&&K.o.i===K.n?K.o:null,K&&K.c],['Score',A&&A.e.o&&A.e.o.i===A.n?A.e.o:null,A&&A.done],['Breakout',A&&A.brk.o&&A.brk.o.i===A.n?A.brk.o:null,A&&A.done]]}
+function calls(){return[['Core',K&&K.o&&K.o.i===K.n?K.o:null,K&&K.c],['Score',A&&A.e.o&&A.e.o.i===A.n?A.e.o:null,A&&A.done],['Breakout',A&&A.brk.o&&A.brk.o.i===A.n?A.brk.o:null,A&&A.done],['Claude',A&&A.ai.o&&A.ai.o.i===A.n?A.ai.o:null,A&&A.done]]}
 function sizePanel(){
  const px=tick||C.at(-1)?.[4],lev=num('lev',1,125),text=[],warn=[],soon=upcoming(Date.now())[0];
  if(soon&&soon.t-Date.now()<=QUIET)warn.push(`${soon.name} ${soon.t>Date.now()?'is due within 30 minutes':'has just been released'}. Do not open a new trade.`);
@@ -679,6 +719,7 @@ function advise(q,tfr,px,closes,score){
 /* END-ADVICE-ENGINE */
 function makePlans(){
  const px=tick||C.at(-1)?.[4],act=[],pend=[],notes=[];if(!px||stale()||!A)return{act,pend,notes:['Waiting for live data.']};
+ if(view==='ai')return aiPlans(px);
  if(!TRIG.includes(tf))notes.push('Core Setup works on 1m, 3m, 5m and 15m charts only.');
  else if(K){const o=K.o,b=K.box,status=$('cAct').textContent;
   if(o)act.push({name:'Core',d:o.d,status,first:o.first,entry:o.entry,stop:o.stop,t1:o.half?null:o.t1,t2:o.t2,time:K.c[o.i][0],why:$('cText').textContent});
@@ -700,9 +741,19 @@ function makePlans(){
  const own=mineTrade(px);if(own)act.unshift(own);
  return{act,pend,notes};
 }
-const names={Mine:'My trade',Core:'★ Core Setup',Score:'Score setup',Breakout:'Breakout'};
+/* Claude view: only the Claude setup, plus a trade you are tracking */
+function aiPlans(px){
+ const act=[],o=A.ai.o;
+ if(o){const d=o.d,fresh=o.i===A.n&&Math.abs(px-o.entry)<=.5*Math.abs(o.entry-o.first),status=d*(px-o.stop)<=0?'EXIT NOW':d*(px-o.t2)>=0?'TAKE PROFIT':(fresh?'ENTER ':'HOLD ')+(d>0?'BUY':'SELL'),time=A.done[o.i][0];
+  if(store.exits?.[exitKey('Claude',time)]==null)act.push({name:'Claude',d,status,first:o.first,entry:o.entry,stop:o.stop,t1:o.half?null:o.t1,t2:o.t2,time,why:`${Math.abs(A.ai.score)} of 10 methods ${A.ai.score>0?'say buy':'say sell'} now. It entered when 6 agreed.`})}
+ const own=mineTrade(px);if(own)act.unshift(own);
+ return{act,pend:[],notes:o?[]:[aiText()]};
+}
+const aiText=()=>`Score ${A.ai.score>0?'+':''}${A.ai.score} of 10. Buy when it reaches +6, sell at −6.`;
+const names={Claude:'◆ Claude setup',Mine:'My trade',Core:'★ Core Setup',Score:'Score setup',Breakout:'Breakout'};
 function recordOf(name){
  if(name==='Mine')return null;
+ if(name==='Claude'){const t=A?.ai.trades;return t?[0,t.length,t.filter(x=>x.r>0).length,pct(t.reduce((q,x)=>q*(1+x.r),1)-1)]:null}
  if(name!=='Breakout')return(name==='Core'?$('cRec'):$('record')).textContent.match(/(\d+) trades, (\d+) won.*?net (\S+)/);
  const t=A?.brk.trades;return t?[0,t.length,t.filter(x=>x.r>0).length,pct(t.reduce((q,x)=>q*(1+x.r),1)-1)]:null;
 }
@@ -721,7 +772,7 @@ function breakPlan(px,act,pend,notes){
 }
 /* next possible setups: what would trigger each one next */
 function nextSetups(){
- const out=[];if(!A||stale()||!C.length)return out;const n=A.n,atr=A.X.I.atr[n],B=A.brk;
+ const out=[];if(!A||stale()||!C.length)return out;if(view==='ai')return[{name:'Claude',when:aiText()}];const n=A.n,atr=A.X.I.atr[n],B=A.brk;
  const side=(d,level,R)=>({d,entry:level,stop:level-d*R,t1:level+d*1.5*R,t2:level+d*3*R});
  out.push({name:'Breakout',when:B.o?'Only after the open Breakout trade ends.':`Needs a ${tf} candle to close past the level.`,sides:[side(1,B.up,Math.max(.5*atr,.0012*B.up)),side(-1,B.down,Math.max(.5*atr,.0012*B.down))]});
  const h=HR.at(-1),now=C.at(-1)[0];
@@ -753,15 +804,23 @@ function leadPanel(){
   how=x===now?'The rule is met. Set the stop first.':x!==wait?(x.status.startsWith('SKIP')?'Weak in testing on this chart. Do not take it.':'This trade is already running. Do not join late.'):x.next?`${side} only if a ${tf} candle closes ${where} the entry price.`:`${side} only if price taps the entry and a ${tf} candle confirms.`;
   rows=[cell('Entry',usd(x.entry)),cell('Exit if wrong (stop)',usd(x.stop)),cell('Exit 1: sell half',x.t1==null?'done':usd(x.t1)),cell('Exit 2: close all',usd(x.t2))];
   if(x.d<0)rows[2].firstChild.textContent='Exit 1: buy back half'}
- else if(!off){title='NO SETUP YET';how='Tap a timeframe on the Chart tab, or wait for the next candle.'}
+ else if(!off){title=view==='ai'&&A?'WAIT':'NO SETUP YET';how=view==='ai'&&A?aiText():'Tap a timeframe on the Chart tab, or wait for the next candle.'}
  const want=x?(x===wait&&x.next?'Next':x.name):null;
  const key=JSON.stringify([title,how,rows.map(r=>r.textContent),a,tf,want]);if(key===leadShown)return;leadShown=key;
  if(stopped())how=`${DONE_TEXT} ${how}`;
  const head=el('b',`${a} · ${tf} · ${title}`,!off&&!quiet&&x?tone(x.d):''),grid=el('div',null,'grid');grid.append(...rows);
- const see=el('button','📈 See on chart');see.id='seeLead';see.onclick=()=>{picked=want;view=want==='Core'||want==='Mine'?'core':'mine';tab('Chart')};
+ const see=el('button','📈 See on chart');see.id='seeLead';see.onclick=()=>{picked=want;view=view==='ai'?'ai':want==='Core'||want==='Mine'?'core':'mine';tab('Chart')};
  $('leadBox').replaceChildren(el('div','Your entry and exit','mute'),head,el('p',how),grid,...want&&!off?[see]:[]);
 }
 setInterval(leadPanel,500);
+let voteShown='';
+function votePanel(){
+ const box=$('aiBox');box.hidden=view!=='ai';if(box.hidden||!A)return;
+ const t=A.ai.trades,won=t.filter(x=>x.r>0).length,key=JSON.stringify([A.ai.votes,a,tf,t.length]);if(key===voteShown)return;voteShown=key;
+ const rows=A.ai.votes.map((v,i)=>{const r=el('div',null,'row between vote');r.append(el('span',AI_NAMES[i]),el('b',v>0?'BUY':v<0?'SELL':'–',v?tone(v):'mute'));return r});
+ box.replaceChildren(el('b','◆ Claude setup: 10 methods vote'),el('div',aiText(),'mute'),...rows,el('p',`On the ${tf} candles loaded now: ${t.length} trades, ${won} won, ${pct(t.reduce((q,x)=>q*(1+x.r),1)-1)} after fees, no leverage. Past results do not predict future ones.`,'mute'),el('p','Stops are 2 ATR, often wider than 100x leverage can survive. Use low leverage.','down'));
+}
+setInterval(votePanel,500);
 /* trades you closed yourself: the setup drops them and looks for its next entry */
 const exitKey=(name,time)=>[name,a,tf,time].join();
 function userOut(name,c,oi,i){const at=store.exits?.[exitKey(name,c[oi][0])];return at!=null&&i>oi&&c[i][0]+(c[1][0]-c[0][0])>=at}
@@ -1115,7 +1174,7 @@ function safeTick(){
   if(x.name!=='Mine'&&s!=null&&x.d*(tick-s)<=0&&x.d*(s-x.stop)>0&&x.d*(tick-x.stop)>0){const key=['safe',x.name,a,tf,x.time].join();if(!told.has(key)){told.add(key);$('banner').textContent=`${names[x.name]}: price reached the safe exit ${usd(s)}. Consider closing. Tap to close.`;$('banner').hidden=false;ring()}}}
 }
 setInterval(safeTick,1000);
-const VERSION='17.12-35';
+const VERSION='17.12-36';
 async function newer(){try{const r=await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'});if(!r.ok)return;const m=(await r.text()).match(/const VERSION='([^']+)'/);if(m&&m[1]!==VERSION)$('update').hidden=false}catch(e){}}
 $('update').onclick=()=>location.replace(location.pathname+'?v='+Date.now());
 setTimeout(newer,3000);setInterval(newer,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)newer()});
@@ -1126,7 +1185,7 @@ function announce(){
  const say=(key,text)=>{if(told.has(key))return;told.add(key);$('banner').textContent=text+' Tap to close.';$('banner').hidden=false;ring()};
  enterWatch(px);
  for(const q of makePlans().act)if(!(q.name==='Mine'&&q.advice?.act==='EXIT EARLY')&&q.advice&&(q.advice.act==='MOVE STOP TO COST'||q.advice.act==='EXIT EARLY'))say([q.advice.act,q.name,a,tf,q.time].join(),`${names[q.name]}: ${q.advice.act} on ${a}.`);
- const up=px>A.brk.up,dn=px<A.brk.down;if(!A.brk.o&&(up||dn))say(['break',a,tf,C.at(-1)[0]].join(),`${a} broke ${up?'above '+usd(A.brk.up):'below '+usd(A.brk.down)}. Wait for the ${tf} candle to close before entering.`);
+ const up=px>A.brk.up,dn=px<A.brk.down;if(view!=='ai'&&!A.brk.o&&(up||dn))say(['break',a,tf,C.at(-1)[0]].join(),`${a} broke ${up?'above '+usd(A.brk.up):'below '+usd(A.brk.down)}. Wait for the ${tf} candle to close before entering.`);
 }
 for(const e of ['touchend','click'])addEventListener(e,()=>{try{audio=audio||new AudioContext();audio.resume()}catch(x){}keepAwake()},{passive:true});
 /* ENTER NOW: full screen, repeating sound, stays until closed */
@@ -1195,7 +1254,7 @@ function leanPlan(B,atr,px,lean){
 }
 /* END-NEXT-PLAN */
 function nextPlan(){
- if(!A||stale()||!tick||A.brk.o||weak('Breakout',tf))return null;
+ if(!A||view==='ai'||stale()||!tick||A.brk.o||weak('Breakout',tf))return null;
  return{...leanPlan(A.brk,A.X.I.atr[A.n],tick,trendOf(HR,tick)+trendOf(HT.H4,tick)),time:C.at(-1)[0]};
 }
 /* what to say above the chart while there is nothing to hold */
@@ -1214,7 +1273,7 @@ function planCard(q,pending){
  if(rec)d.append(el('p',`Recent record on ${tf}: ${rec[2]} of ${rec[1]} won, ${rec[3]} after fees, no leverage.`,'mute'));
  if(q.name!=='Mine'){const inn=el('button','I entered this trade');inn.onclick=()=>fillMine(q);d.append(inn)}
  if(!pending){const out=el('button','I exited this trade');out.onclick=()=>iExited(q);d.append(out)}
- const b=el('button',drawn===q.name?'Shown on chart':'Show on chart');b.onclick=()=>{picked=q.name;view=q.name==='Core'||q.name==='Mine'?'core':'mine';tab('Chart')};d.append(b);return d;
+ const b=el('button',drawn===q.name?'Shown on chart':'Show on chart');b.onclick=()=>{picked=q.name;view=view==='ai'?'ai':q.name==='Core'||q.name==='Mine'?'core':'mine';tab('Chart')};d.append(b);return d;
 }
 function regime(){
  if(C.length<60)return'';const q=C.slice(-41,-1).map(k=>k[4]),moved=q.slice(1).reduce((t,v,i)=>t+Math.abs(v-q[i]),0),er=moved?Math.abs(q.at(-1)-q[0])/moved:0;
@@ -1231,7 +1290,7 @@ function plansPanel(){
 }
 function current(){return drawn?chosen(makePlans()):null}
 function planLines(pl){
- if(A&&!A.brk.o){pl(A.brk.up,'#38d6ff','BUY above',3);pl(A.brk.down,'#ff9f43','SELL below',3)}
+ if(view!=='ai'&&A&&!A.brk.o){pl(A.brk.up,'#38d6ff','BUY above',3);pl(A.brk.down,'#ff9f43','SELL below',3)}
  const q=current();if(!q)return;const open=makePlans().act.some(x=>x.name===q.name),st=open?0:2,tag=open?'':'plan ';
  pl(q.entry,'#eef3ff',tag+'ENTRY',st);pl(q.stop,'#ff4d6d',tag+'STOP',st);if(q.t1!=null)pl(q.t1,'#00d9a3',tag+'TP1',st);pl(q.t2,'#00d9a3',tag+'TP2',st);
 }
@@ -1255,7 +1314,8 @@ const PAGES={Chart:$('pChart'),Setups:$('pSetups'),Liq:$('pLiq'),News:$('pNews')
  const warn=el('section',null,'box');warn.append($('levWarn'),help);
  const lead=el('section',null,'box');lead.id='leadBox';
  const bxb=el('section',null,'box');bxb.id='bxBox';
- PAGES.Setups.append(lead,bxb,$('actBox'),$('myBox'),$('pendBox'),$('nextBox'),$('regime'),warn,size,$('core'),$('bb'),log,alert,journal);
+ const aib=el('section',null,'box');aib.id='aiBox';aib.hidden=true;
+ PAGES.Setups.append(lead,aib,bxb,$('actBox'),$('myBox'),$('pendBox'),$('nextBox'),$('regime'),warn,size,$('core'),$('bb'),log,alert,journal);
  PAGES.Liq.append($('nLiq'),$('liqbook'),$('lc'),real,key,far,pat,mtf);
  PAGES.News.append($('nNews'),$('mkts'),$('mktNote'),$('news'));
  if(foot)PAGES.Setups.append(foot);
@@ -1280,9 +1340,10 @@ function chartLine(){
  if(!near&&c?.advice&&!/^(HOLD|ENTER)/.test(c.advice.act)||!near&&c?.advice?.act==='HOLD THE REST'){sub.textContent=c.advice.act+' · '+sub.textContent;sub.className=c.advice.cls}
  const safe=!near&&c&&q.act.some(x=>x.name===c.name)?safeFor(c):null;if(safe!=null){sub.textContent+=` · Safe exit ${usd(safe)}`}
  if(near)sub.className='down';$('planLine').replaceChildren(head,sub);
- if(!near&&A&&!off&&!A.brk.o)$('planLine').append(el('span',`Next: buy above ${usd(A.brk.up)} · sell below ${usd(A.brk.down)}`));
+ if(view!=='ai'&&!near&&A&&!off&&!A.brk.o)$('planLine').append(el('span',`Next: buy above ${usd(A.brk.up)} · sell below ${usd(A.brk.down)}`));
  if(!near&&q.act.length&&!store.mine?.[a]&&q.act.every(x=>x.status.startsWith('HOLD')))$('planLine').append(el('span','Not in this trade? Do not join late. Wait for the next ENTER.'));
- if(!near&&!off&&!c&&weak('Breakout',tf))$('planLine').replaceChildren(el('b',`WAIT · ${tf} chart`),el('span','Only ★ Core Setup gives entries here. Use 15m for more.'));
+ if(view==='ai'&&!near&&!off&&!c&&A)$('planLine').replaceChildren(el('b','◆ Claude · WAIT'),el('span',aiText()),el('span','Tap to see the 10 votes'));
+ if(view!=='ai'&&!near&&!off&&!c&&weak('Breakout',tf))$('planLine').replaceChildren(el('b',`WAIT · ${tf} chart`),el('span','Only ★ Core Setup gives entries here. Use 15m for more.'));
  if(stopped()&&!store.mine?.[a])$('planLine').prepend(el('span',DONE_TEXT,'down'));
  $('mIn').hidden=!!store.mine?.[a];
  if(!$('mTest')){const b=el('button','🔔');b.id='mTest';b.setAttribute('aria-label','Test alert');b.onclick=()=>{try{audio=audio||new AudioContext();audio.resume()}catch(e){}const px=tick||C.at(-1)?.[4];if(px)enterShow({name:'Sample',d:1,entry:px,stop:px*.996,t1:px*1.006,t2:px*1.012},'test',true)};$('mineRow').append(b)}
@@ -1296,7 +1357,7 @@ function miniMarkets(){
 /* chart toolbar: view, timeframe, full screen; small buttons sit on the chart */
 (()=>{
  const bar=el('div');bar.id='tools';
- for(const [id,label] of [['vCore','★ Setup'],['vMine','Levels'],['vTV','TradingView']]){const b=$(id);b.textContent=label;b.className='v';bar.append(b)}
+ for(const [id,label] of [['vCore','★ Setup'],['vAI','◆ Claude'],['vMine','Levels'],['vTV','Chart TV']]){const b=$(id);b.textContent=label;b.className='v';bar.append(b)}
  const sel=el('select');sel.id='tfSel';sel.setAttribute('aria-label','Timeframe');TF.forEach(([v,l])=>{const o=el('option',l);o.value=v;sel.append(o)});sel.value=tf;sel.onchange=()=>{tf=sel.value;load()};
  const full=el('button','⛶');full.id='full';full.setAttribute('aria-label','Full screen chart');full.onclick=()=>{const on=document.body.classList.toggle('full');full.textContent=on?'✕':'⛶'};
  bar.append(sel,full);$('vrow').replaceWith(bar);
@@ -1351,12 +1412,12 @@ function tvDraw(){
  sc.onerror=()=>{tvKey='';inner.textContent='TradingView did not load. Use the Levels & FVG chart.'};
  box.append(inner,sc);$('tv').replaceChildren(box);
 }
-function show(v){view=v;if(v==='core'){try{audio=audio||new AudioContext()}catch(e){}if(!TRIG.includes(tf)){tf='5m';setTimeout(load,0)}}$('tv').hidden=v!=='tv';$('mine').hidden=v==='tv';$('core').hidden=$('lc').hidden=v!=='core';$('bb').hidden=v==='core';$('inds').hidden=v==='core';press($('vTV'),v==='tv');press($('vMine'),v==='mine');press($('vCore'),v==='core');
+function show(v){view=v;if(v==='core'){try{audio=audio||new AudioContext()}catch(e){}if(!TRIG.includes(tf)){tf='5m';setTimeout(load,0)}}$('tv').hidden=v!=='tv';$('mine').hidden=v==='tv';$('core').hidden=$('lc').hidden=v!=='core';$('bb').hidden=v==='core'||v==='ai';$('inds').hidden=v==='core'||v==='ai';press($('vAI'),v==='ai');press($('vTV'),v==='tv');press($('vMine'),v==='mine');press($('vCore'),v==='core');
  if(v==='core')setTimeout(()=>{market().then(liqPanel);heat()},100);
  if(v==='tv')tvDraw();else{autoFit();paint();setTimeout(()=>{if(C.length)main.timeScale().setVisibleLogicalRange(range())},80)}}
 // fingers on the chart belong to the chart, not to the page
 for(const t of ['touchmove','gesturestart','gesturechange'])$('chartwrap').addEventListener(t,e=>e.preventDefault(),{passive:false});
-$('vTV').onclick=()=>show('tv');$('vMine').onclick=()=>show('mine');$('vCore').onclick=()=>show('core');
+$('vTV').onclick=()=>show('tv');$('vMine').onclick=()=>show('mine');$('vCore').onclick=()=>show('core');$('vAI').onclick=()=>show('ai');
 async function load(){$('banner').hidden=true;onChart=null;if(newsSeen)newsWidgets();K=null;mkt={};book=null;$('cRec').textContent=$('record').textContent='';setTimeout(depth,300);setTimeout(()=>market().then(liqPanel),1500);autoFit();tvDraw();
  const g=++gen;if(ws){ws.close();ws=null}C=[];D=[];HR=[];HT={W:[],M:[],H4:[]};M={};A=null;tick=null;fail='';flow=[];lastMsg=0;$('price').textContent='–';$('chg').textContent='';
  S.c.setData([]);S.c.setMarkers([]);[S.vol,S.e20,S.e50,S.bu,S.bl,S.vw,P.h,P.a,P.b].forEach(s=>s.setData([]));lines.forEach(l=>S.c.removePriceLine(l));lines=[];panels();
