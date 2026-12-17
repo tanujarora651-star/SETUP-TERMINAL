@@ -65,7 +65,7 @@ body.full #top,body.full #tabbar,body.full #planLine{display:none}
 body.full.p-Chart .app{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 #enter{position:fixed;left:12px;right:12px;top:calc(60px + env(safe-area-inset-top,0px));z-index:50;border-radius:14px;padding:18px;background:#0d1117;color:#fff;border:4px solid #26a69a;box-shadow:0 10px 40px #000c;text-align:center}
 #eTake{background:#178a70;color:#fff;border:0;font-weight:800}#enter.sell{border-color:#ef5350}#enter h2{margin:0 0 6px;font-size:30px;color:#26a69a}#enter.sell h2{color:#ef5350}#enter p{margin:6px 0;font-size:22px;font-weight:700}#enter small{display:block;margin:10px 0;color:#ffd166}#enter button{margin-top:8px;width:100%;padding:14px;font-size:18px}
-.votes{display:grid;grid-template-columns:1fr 1fr;column-gap:12px;font-size:11.5px;margin-top:6px}.votes .vote{flex-wrap:nowrap;gap:6px}.votes .vote span{min-width:0}.vote{padding:5px 0;border-bottom:1px solid var(--line)}#tools .v{white-space:nowrap}@media(max-width:600px){#tools{gap:3px}#tools .v{padding-left:3px!important;padding-right:3px!important;font-size:11px!important;min-width:0}#tools select{padding-left:2px;padding-right:2px;font-size:11px}#tools #full{padding-left:5px;padding-right:5px}}#seeLead{width:100%;margin-top:10px;padding:12px;font-size:16px;font-weight:800;border-color:var(--acc)}#leadBox>b{display:block;font-size:20px;margin:4px 0}#leadBox .grid{grid-template-columns:1fr 1fr}#leadBox .grid b{font-size:19px}
+.votes{display:grid;grid-template-columns:1fr 1fr;column-gap:12px;font-size:11.5px;margin-top:6px}.votes .vote{flex-wrap:nowrap;gap:6px}.votes .vote span{min-width:0}.vote{padding:5px 0;border-bottom:1px solid var(--line)}#tools .v{white-space:nowrap}#planLine.story>*{white-space:normal!important;overflow:visible!important;text-overflow:clip!important;max-width:100%}#planLine.story{height:auto!important;max-height:none!important;flex-shrink:0}#planLine.story span{font-size:11.5px}@media(max-width:600px){#tools{gap:3px}#tools .v{padding-left:3px!important;padding-right:3px!important;font-size:11px!important;min-width:0}#tools select{padding-left:2px;padding-right:2px;font-size:11px}#tools #full{padding-left:5px;padding-right:5px}}#seeLead{width:100%;margin-top:10px;padding:12px;font-size:16px;font-weight:800;border-color:var(--acc)}#leadBox>b{display:block;font-size:20px;margin:4px 0}#leadBox .grid{grid-template-columns:1fr 1fr}#leadBox .grid b{font-size:19px}
 #board{flex:none;max-height:40dvh;overflow:auto;margin-top:4px;font-size:12px}body.full #board{display:none}
 .trade{background:#0e1630;border:1px solid var(--line);border-radius:10px;margin-top:3px;padding:0 4px}.tline{display:flex;align-items:center;gap:4px}
 .tline .tmain{flex:1;display:flex;align-items:center;gap:8px;min-width:0;min-height:34px;padding:0 6px;border:0;background:none;font-weight:800;font-size:13px}.tmain small{color:#8b93b0;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tmain small.down{color:var(--down)}.tmain small.up{color:var(--up)}.tmain b{margin-left:auto;font-size:15px;white-space:nowrap}
@@ -584,6 +584,13 @@ function sniperRun(c,coin){
  const n=c.length,bar=n>1?c[1][0]-c[0][0]:1,atr=[],traps=[],open=new Map(),trades=[];
  let a=0,day=0,dh=-1e18,dl=1e18,pd=null,ah=-1e18,al=1e18;const piv=[];
  const step=ROUND[coin]||500,sweeps=[];
+ /* levels known before the next candle. side 1: stops rest above it, side -1: below */
+ const levelsAt=(hr,last0,A)=>{const levels=[];
+  if(pd)levels.push(['day',pd.h,1],['day',pd.l,-1]);
+  if(hr>=7&&ah>al)levels.push(['asia',ah,1],['asia',al,-1]);
+  for(const side of[1,-1]){const list=piv.filter(q=>!!q.h===side>0);const last=list.at(-1);if(last)levels.push([list.some(q=>q!==last&&Math.abs(q.p-last.p)<.15*A)?'equal':'swing',last.p,side])}
+  const r=side=>side>0?Math.ceil(last0/step)*step:Math.floor(last0/step)*step;levels.push(['round',r(1),1],['round',r(-1),-1]);
+  return levels};
  for(let i=0;i<n;i++){
   const[t,o,h,l,x]=c[i],p=i?c[i-1]:c[i],tr=Math.max(h-l,Math.abs(h-p[4]),Math.abs(l-p[4]));a+=(tr-a)/Math.min(i+1,14);atr[i]=a;
   const d0=Math.floor(t/864e5),hr=(t%864e5)/36e5;
@@ -593,12 +600,7 @@ function sniperRun(c,coin){
   while(piv.length&&i-piv[0].i>Math.max(96,864e5/bar))piv.shift();
   if(i>30){
    const A=atr[i-1];
-   /* levels known before this candle. side 1: stops rest above it, side -1: below */
-   const levels=[];
-   if(pd)levels.push(['day',pd.h,1],['day',pd.l,-1]);
-   if(hr>=7&&ah>al)levels.push(['asia',ah,1],['asia',al,-1]);
-   for(const side of[1,-1]){const list=piv.filter(q=>!!q.h===side>0);const last=list.at(-1);if(last)levels.push([list.some(q=>q!==last&&Math.abs(q.p-last.p)<.15*A)?'equal':'swing',last.p,side])}
-   const r=side=>side>0?Math.ceil(p[4]/step)*step:Math.floor(p[4]/step)*step;levels.push(['round',r(1),1],['round',r(-1),-1]);
+   const levels=levelsAt(hr,p[4],A);
    let best=null;
    for(const[kind,L,side]of levels){
     const key=kind+side+L.toFixed(2),over=side>0?h-L:L-l,back=side>0?x<L:x>L,before=side>0?p[4]<=L:p[4]>=L;
@@ -606,7 +608,7 @@ function sniperRun(c,coin){
     if(w&&i-w.i>3){open.delete(key);w=null}
     let trap=null;
     if(w){w.tip=side>0?Math.max(w.tip,h):Math.min(w.tip,l);if(back){trap={type:'fake breakout',tip:w.tip};open.delete(key)}}
-    else if(before&&over>.5*A){if(back&&(side>0?x<o:x>o))trap={type:'stop grab',tip:side>0?h:l};else if(!back)open.set(key,{i,tip:side>0?h:l})}
+    else if(before&&over>.5*A){if(back&&(side>0?x<o:x>o))trap={type:'stop grab',tip:side>0?h:l};else if(!back)open.set(key,{i,tip:side>0?h:l,kind,L,side})}
     if(!trap)continue;
     const d=-side,stop=trap.tip+side*.2*A,R=d*(x-stop),s={i,kind,d,level:L,type:trap.type,beyond:Math.abs(trap.tip-L)/A,hr};
     traps.push(s);
@@ -628,7 +630,9 @@ function sniperRun(c,coin){
    if(d>0?h>=q.t2:l<=q.t2){end(q.t2,'target 2');break}}
   trades.push(q);
  }
- return{traps,trades,atr};
+ const last=c[n-1],next=n>31?{levels:levelsAt((last[0]+bar)%864e5/36e5,last[4],atr[n-1]).map(([kind,L,side])=>({kind,L,side})),atr:atr[n-1],trend:Math.sign(last[4]-c[Math.max(0,n-1-Math.round(864e5/bar))][4]),
+  pending:[...open.values()].filter(w=>n-1-w.i<3)}:null;
+ return{traps,trades,atr,next};
 }
 /* what has been working in the last four weeks. Armed means it made money in both halves of them */
 function sniperStudy(c,run){
@@ -958,7 +962,7 @@ function votePanel(){
 }
 setInterval(votePanel,500);
 /* trades you closed yourself: the setup drops them and looks for its next entry */
-const exitKey=(name,time)=>[name,a,tf,time].join();
+const exitKey=(name,time)=>[name,a,name==='Sniper'?'any':tf,time].join();
 function userOut(name,c,oi,i){const at=store.exits?.[exitKey(name,c[oi][0])];return at!=null&&i>oi&&c[i][0]+(c[1][0]-c[0][0])>=at}
 let asked=0;
 function iExited(q){
@@ -1310,7 +1314,7 @@ function safeTick(){
   if(x.name!=='Mine'&&s!=null&&x.d*(tick-s)<=0&&x.d*(s-x.stop)>0&&x.d*(tick-x.stop)>0){const key=['safe',x.name,a,tf,x.time].join();if(!told.has(key)){told.add(key);$('banner').textContent=`${names[x.name]}: price reached the safe exit ${usd(s)}. Consider closing. Tap to close.`;$('banner').hidden=false;ring()}}}
 }
 setInterval(safeTick,1000);
-const VERSION='17.12-43';
+const VERSION='17.12-44';
 async function newer(){try{const r=await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'});if(!r.ok)return;const m=(await r.text()).match(/const VERSION='([^']+)'/);if(m&&m[1]!==VERSION)$('update').hidden=false}catch(e){}}
 $('update').onclick=()=>location.replace(location.pathname+'?v='+Date.now());
 setTimeout(newer,3000);setInterval(newer,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)newer()});
@@ -1352,21 +1356,21 @@ function takeIt(q){
 function enterShow(q,key,test){
  const far=Math.abs(q.entry-q.stop)/q.entry>.006;let mine=null;
  if(!test&&!store.mine?.[a]){mine=el('button',store.bx?.apiKey&&!practising()&&!stopped()?'▶ Place REAL order':'✚ I entered, watch my exit');mine.id='eTake';mine.onclick=()=>takeIt(q)}
- return alarm(1,key,q.d>0?'buy':'sell',`ENTER NOW · ${q.d>0?'BUY':'SELL'}`,`${a} · ${names[q.name]||q.name} · ${tf}`,[`Entry ${usd(q.entry)}`,`Stop ${usd(q.stop)}`,`${q.t1==null?'':'TP1 '+usd(q.t1)+' · '}TP2 ${usd(q.t2)}`],
+ return alarm(1,key,q.d>0?'buy':'sell',`ENTER NOW · ${q.d>0?'BUY':'SELL'}`,`${a} · ${names[q.name]||q.name} · ${q.tfr||tf}`,[`Entry ${usd(q.entry)}`,`Stop ${usd(q.stop)}`,`${q.t1==null?'':'TP1 '+usd(q.t1)+' · '}TP2 ${usd(q.t2)}`],
   (stopped()&&!test?'You have 2 losses today. Skipping this is fine. ':'')+(far?'At 100x you would be liquidated before this stop. Use 10x or less.':'Set the stop on your exchange first.'),mine,test);
 }
 function enterWatch(px){
  const soon=upcoming(Date.now())[0],quiet=soon&&soon.t-Date.now()<=QUIET,acts=makePlans().act.filter(q=>q.status.startsWith('ENTER'));
- for(const q of acts){const key=[q.name,a,tf,q.time].join();if(told.has(key))continue;
+ for(const q of acts){const key=[q.name,a,q.tfr||tf,q.time].join();if(told.has(key))continue;
   if(quiet){told.add(key);$('banner').textContent=`${names[q.name]} signalled, but ${soon.name} is close. Do not enter. Tap to close.`;$('banner').hidden=false}else if(enterShow(q,key))told.add(key)}
- if(ringing&&ringing.rank===1&&ringing.key!=='test'&&!ringing.scan&&!ringing.done&&!acts.some(q=>[q.name,a,tf,q.time].join()===ringing.key)){clearInterval(ringing.timer);ringing.head.textContent='ENTRY PASSED · do not chase'}
+ if(ringing&&ringing.rank===1&&ringing.key!=='test'&&!ringing.scan&&!ringing.done&&!acts.some(q=>[q.name,a,q.tfr||tf,q.time].join()===ringing.key)){clearInterval(ringing.timer);ringing.head.textContent='ENTRY PASSED · do not chase'}
 }
 /* trapped candles on the chart: an arrow where each trap sprang, and the latest trapped levels */
 function drawTraps(t,pl){
  const d=snap();keyLevels().forEach(([title,price,color])=>lines.push(S.c.createPriceLine({price,color,title,lineStyle:2,lineWidth:1,axisLabelVisible:true})));
  if(!d){S.c.setMarkers([]);return}
- const at=new Map(C.map((k,i)=>[k[0],i])),ok=armedSet(d),mk=new Map();
- for(const x of d.run.traps.slice(-60)){const i=at.get(d.c[x.i][0]);if(i==null)continue;mk.set(i,{time:t[i],position:x.d>0?'belowBar':'aboveBar',shape:x.d>0?'arrowUp':'arrowDown',color:ok.has(x.kind+' · '+x.type)?(x.d>0?'#00d9a3':'#ff4d6d'):'#8d9bc4',text:ok.has(x.kind+' · '+x.type)?(x.d>0?'Buy':'Sell'):'trap'})}
+ const bar=C.length>1?C[1][0]-C[0][0]:1,at=new Map(C.map((k,i)=>[k[0],i])),ok=armedSet(d),mk=new Map();
+ for(const x of d.run.traps.slice(-60)){const i=at.get(Math.floor(d.c[x.i][0]/bar)*bar);if(i==null)continue;mk.set(i,{time:t[i],position:x.d>0?'belowBar':'aboveBar',shape:x.d>0?'arrowUp':'arrowDown',color:ok.has(x.kind+' · '+x.type)?(x.d>0?'#00d9a3':'#ff4d6d'):'#8d9bc4',text:ok.has(x.kind+' · '+x.type)?(x.d>0?'Buy':'Sell'):'trap'})}
  S.c.setMarkers([...mk].sort((x,y)=>x[0]-y[0]).map(x=>x[1]).slice(-14));
 }
 /* Sniper terminal: four weeks of candles for each coin and chart length */
@@ -1378,26 +1382,61 @@ function sniperLoad(k,tfr){
   let c=await klines(SYM[k],tfr,1500);const want=Math.round(28*864e5/BAR[tfr])+1;
   if(c.length&&c.length<want){const r=await fetch(`${REST}?symbol=${SYM[k]}&interval=${tfr}&limit=${Math.min(1500,want-c.length+5)}&endTime=${c[0][0]-1}`);if(!r.ok)throw Error('history');const first=c[0][0];c=(await r.json()).map(row).filter(x=>x[0]<first).concat(c)}
   const done=c.slice(0,-1).slice(1-want),run=sniperRun(done,k);
-  return snaps[id]={c:done,run,study:sniperStudy(done,run),px:c.at(-1)[4],at:Date.now(),next:Math.max(Date.now()+5000,c.at(-1)[0]+BAR[tfr]+2000)};
+  return snaps[id]={tfr,c:done,run,study:sniperStudy(done,run),px:c.at(-1)[4],at:Date.now(),next:Math.max(Date.now()+5000,c.at(-1)[0]+BAR[tfr]+2000)};
  }finally{delete pending[id]}})());
 }
-const snap=()=>snaps[a+tf];
+const snap=()=>snaps[a+tf]||snaps[a+'15m']||snaps[a+'30m'];
 const armedSet=d=>new Set(d.study.filter(x=>x.armed).map(x=>x.name));
-const sniperText=()=>{const d=snap();if(!d)return SNIPE_TF.includes(tf)?'Loading 4 weeks of candles…':'Sniper works on 15m and 30m.';const n=armedSet(d).size;return n?`${n} kind${n>1?'s':''} of trap paid in the last 4 weeks. Wait for one to spring.`:'No kind of trap has paid in both halves of the last 4 weeks. Stand aside.'};
+const sniperText=()=>{const d=snap();if(!d)return 'Loading 4 weeks of candles…';const n=armedSet(d).size;return n?`${n} kind${n>1?'s':''} of trap paid in the last 4 weeks. Wait for one to spring.`:'No kind of trap has paid in both halves of the last 4 weeks. Stand aside.'};
+/* the newest running trade of a paying kind, on either chart length */
+function sniperOpen(){
+ let best=null;
+ for(const tfr of SNIPE_TF){const d=snaps[a+tfr];if(!d)continue;const ok=armedSet(d);
+  for(const q of d.run.trades)if(q.j==null&&ok.has(q.key2)){const time=d.c[q.i][0];if(store.exits?.[exitKey('Sniper',time)]!=null)continue;if(!best||time+BAR[tfr]>best.time+BAR[best.tfr])best={q,d,tfr,time}}}
+ return best;
+}
 function snipePlans(px){
- const d=snap(),act=[];let q=null;
- if(d){const ok=armedSet(d);q=d.run.trades.filter(x=>x.j==null&&ok.has(x.key2)).sort((x,y)=>y.i-x.i)[0]}
- if(q){const time=d.c[q.i][0],fresh=q.i===d.c.length-1&&Math.abs(px-q.entry)<=.5*q.R,stop=q.half?q.entry:q.first,status=q.d*(px-stop)<=0?'EXIT NOW':q.d*(px-q.t2)>=0?'TAKE PROFIT':(fresh?'ENTER ':'HOLD ')+(q.d>0?'BUY':'SELL');
-  if(store.exits?.[exitKey('Sniper',time)]==null)act.push({name:'Sniper',d:q.d,status,first:q.first,entry:q.entry,stop,t1:q.half?null:q.t1,t2:q.t2,time,why:`Trap: ${q.key2} at ${usd(q.level)}.`})}
+ const act=[],b=sniperOpen();
+ if(b){const{q,d,tfr,time}=b,fresh=q.i===d.c.length-1&&Math.abs(px-q.entry)<=.5*q.R,stop=q.half?q.entry:q.first,status=q.d*(px-stop)<=0?'EXIT NOW':q.d*(px-q.t2)>=0?'TAKE PROFIT':(fresh?'ENTER ':'HOLD ')+(q.d>0?'BUY':'SELL');
+  act.push({name:'Sniper',tfr,d:q.d,status,first:q.first,entry:q.entry,stop,t1:q.half?null:q.t1,t2:q.t2,time,why:`Trap on ${tfr}: ${q.key2} at ${usd(q.level)}.`})}
  const own=mineTrade(px);if(own)act.unshift(own);
- return{act,pend:[],notes:q?[]:[sniperText()]};
+ return{act,pend:[],notes:b?[]:[sniperText()]};
+}
+const trapTime=t=>{const o={hour:'2-digit',minute:'2-digit'},d=new Date(t);return d.toDateString()===new Date().toDateString()?d.toLocaleTimeString('en-IN',o):d.toLocaleString('en-IN',{day:'numeric',month:'short',...o})};
+/* the running commentary: where Sniper stands now, what to watch next, and the last trap */
+function sniperStory(px){
+ const have=SNIPE_TF.filter(t=>snaps[a+t]);if(!have.length)return{title:'🎯 Sniper · LOADING',dir:0,lines:['Reading 4 weeks of candles…']};
+ let title,dir=0;const lines=[],b=sniperOpen();
+ if(b){const{q,tfr}=b,p=snipePlans(px).act.find(x=>x.name==='Sniper');dir=q.d;
+  const word=q.d>0?'BUY':'SELL';
+  title=p.status.startsWith('ENTER')?`🟢 READY TO GO · ${word} NOW · ${tfr}`:p.status.startsWith('HOLD')?`🔵 ACTIVE TRADE · ${word} · ${tfr}`:`🔴 ${p.status} · ${tfr}`;
+  lines.push(`Entry ${usd(q.entry)} · Stop ${usd(p.stop)} · TP ${p.t1==null?'':usd(p.t1)+' / '}${usd(p.t2)}`);
+  if(p.status.startsWith('HOLD'))lines.push(`Started ${trapTime(b.time+BAR[tfr])}. Not in it? Do not join late.`);
+ }else{
+  let ready=null,watch=null;
+  for(const tfr of have){const d=snaps[a+tfr],nx=d.run.next;if(!nx)continue;const ok=armedSet(d),on=k=>ok.has(k+' · stop grab')||ok.has(k+' · fake breakout');
+   for(const w of nx.pending){const want=-w.side;if(want===nx.trend&&ok.has(w.kind+' · fake breakout')&&!ready)ready={...w,tfr,want}}
+   const want=nx.trend;if(!want)continue;
+   for(const v of nx.levels){if(v.side!==-want||v.side*(v.L-px)<0||!on(v.kind))continue;const gap=Math.abs(v.L-px);if(!watch||gap<watch.gap)watch={...v,gap,tfr,want,over:.5*nx.atr}}}
+  if(ready){dir=ready.want;const word=dir>0?'BUY':'SELL';title=`🟡 GET READY · ${word} · ${ready.tfr}`;
+   lines.push(`Price broke through ${usd(ready.L)} (${TRAP_KINDS[ready.kind]}). ${word} only if a ${ready.tfr} candle closes back ${dir>0?'above':'below'} it.`)}
+  else if(watch){title='⏳ WAIT · next trap to watch';dir=0;
+   lines.push(`${watch.want>0?'BUY':'SELL'} if price ${watch.want>0?'dips below':'spikes above'} ${usd(watch.L)} by about ${usd(watch.over)}, then a ${watch.tfr} candle closes back ${watch.want>0?'above':'below'} it.`)}
+  else{title='⏳ WAIT · stand aside';lines.push(have.some(t=>armedSet(snaps[a+t]).size)?'No paying trap level in the trend direction near price.':'No kind of trap is paying in the last 4 weeks.')}
+ }
+ let last=null;
+ for(const tfr of have){const d=snaps[a+tfr],x=d.run.traps.at(-1);if(!x)continue;const at=d.c[x.i][0]+BAR[tfr];if(!last||at>last.at)last={x,d,tfr,at}}
+ if(last){const{x,d,tfr,at}=last,q=d.run.trades.find(q=>q.i===x.i&&q.kind===x.kind),on=armedSet(d).has(x.kind+' · '+x.type);
+  const out=!q?'no trade':q.j==null?(on?'still running':'running, skipped'):`${q.r>0?'worked':'failed'} (${q.r>0?'+':''}${q.r.toFixed(1)}R)${on?'':', skipped kind'}`;
+  lines.push(`Last trap ${trapTime(at)}: ${x.d>0?'sellers':'buyers'} trapped at ${usd(x.level)} (${TRAP_KINDS[x.kind]}, ${tfr}) · ${out}`)}
+ return{title,dir,lines};
 }
 /* what the last four weeks of traps look like */
 let sniperShown='';
 function sniperPanel(){
  const box=$('snipeBox');if(!box)return;box.hidden=view!=='snipe';if(box.hidden)return;
- if(SNIPE_TF.includes(tf))sniperLoad(a,tf).catch(()=>{});
- const d=snap(),key=d?a+tf+d.at:a+tf+'-';if(key===sniperShown)return;sniperShown=key;
+ SNIPE_TF.forEach(t=>sniperLoad(a,t).catch(()=>{}));
+ const d=snap(),px=tick||C.at(-1)?.[4],story=px?sniperStory(px):null,key=(d?a+d.tfr+d.at:a+'-')+JSON.stringify(story);if(key===sniperShown)return;sniperShown=key;
  const head=el('b','🎯 Sniper: how traders are getting trapped');
  if(!d){box.replaceChildren(head,el('p',sniperText(),'mute'));return}
  const tr=d.run.traps,most=f=>{const m=new Map();tr.forEach(x=>m.set(f(x),(m.get(f(x))||0)+1));return[...m].sort((x,y)=>y[1]-x[1])[0]};
@@ -1405,7 +1444,8 @@ function sniperPanel(){
  const days=Math.round((d.c.at(-1)[0]-d.c[0][0])/864e5);
  const facts=tr.length?[['Traps found',`${tr.length} in ${days} days`],['Buyers trapped',`${up} times`],['Sellers trapped',`${tr.length-up} times`],['Most trapped level',`${kind[0]} (${kind[1]})`],['Busiest hour (IST)',`${String(hour[0]).padStart(2,'0')}:00 (${hour[1]})`],['Usual overshoot',usd(far[far.length>>1])],['Deep hunts (1 in 5)',usd(far[Math.floor(far.length*.8)])]]:[['Traps found','none']];
  const row=(n,v,cls)=>{const r=el('div',null,'row between vote');r.append(el('span',n),el('b',v,cls));return r};
- box.replaceChildren(head,el('div',sniperText(),'mute'),...facts.map(([n,v])=>row(n,v)),el('b','Each trap, traded on these candles'),
+ const now=story?[el('b',story.title,tone(story.dir)),...story.lines.map(t=>el('div',t))]:[];
+ box.replaceChildren(head,...now,el('div',`${d.tfr} report. ${sniperText()}`,'mute'),...facts.map(([n,v])=>row(n,v)),el('b','Each trap, traded on these candles'),
   ...d.study.map(x=>row(x.name,`${x.won}/${x.n} won · ${x.R>0?'+':''}${x.R.toFixed(1)}R · ${x.armed?'ON':'skip'}`,x.armed?'up':'mute')),
   el('p','R is the amount risked: +2R means twice the risk was made, fees included. Only traps marked ON send alerts. Four weeks is a small sample, and a trap that paid can stop paying.','mute'));
 }
@@ -1589,7 +1629,8 @@ function chartLine(){
  if(!newView()&&!near&&A&&!off&&!A.brk.o)$('planLine').append(el('span',`Next: buy above ${usd(A.brk.up)} · sell below ${usd(A.brk.down)}`));
  if(!near&&q.act.length&&!store.mine?.[a]&&q.act.every(x=>x.status.startsWith('HOLD')))$('planLine').append(el('span','Not in this trade? Do not join late. Wait for the next ENTER.'));
  if(view==='ai'&&!near&&!off&&!c&&A)$('planLine').replaceChildren(el('b','◆ Claude · WAIT'),el('span',aiText()),el('span','Tap to see the 10 votes'));
- if(view==='snipe'&&!near&&!off&&!c&&A)$('planLine').replaceChildren(el('b','🎯 Sniper · WAIT'),el('span',sniperText()),el('span','Tap for the trap report'));
+ $('planLine').classList.toggle('story',view==='snipe');
+ if(view==='snipe'&&!near&&!off&&A&&px&&c?.name!=='Mine'){const st=sniperStory(px);$('planLine').replaceChildren(el('b',st.title,tone(st.dir)),...st.lines.map(t=>el('span',t)))}
  if(!newView()&&!near&&!off&&!c&&weak('Breakout',tf))$('planLine').replaceChildren(el('b',`WAIT · ${tf} chart`),el('span','Only ★ Core Setup gives entries here. Use 15m for more.'));
  if(stopped()&&!store.mine?.[a])$('planLine').prepend(el('span',DONE_TEXT,'down'));
  $('mIn').hidden=!!store.mine?.[a];
@@ -1664,7 +1705,7 @@ function theme(on){
  const o={layout:{background:{color:on?'#ffffff':'#080d1f'},textColor:on?'#374151':'#7f8bb0'},grid:{vertLines:{color:on?'rgba(15,23,42,.05)':'rgba(148,163,210,.05)'},horzLines:{color:on?'rgba(15,23,42,.07)':'rgba(148,163,210,.07)'}}};
  main.applyOptions(o);low.applyOptions(o);S.c.applyOptions(on?{upColor:'#089981',downColor:'#e5384f',wickUpColor:'#089981',wickDownColor:'#e5384f'}:{upColor:'#00d9a3',downColor:'#ff4d6d',wickUpColor:'#00d9a3',wickDownColor:'#ff4d6d'});
 }
-function show(v){view=v;theme(v==='ai');press($('vSnipe'),v==='snipe');if(v==='snipe'){if(!SNIPE_TF.includes(tf)){tf='15m';setTimeout(load,0)}sniperLoad(a,tf).then(()=>{if(view==='snipe'){shown='';paint()}}).catch(()=>{})}if(v==='core'){try{audio=audio||new AudioContext()}catch(e){}if(!TRIG.includes(tf)){tf='5m';setTimeout(load,0)}}$('tv').hidden=v!=='tv';$('mine').hidden=v==='tv';$('core').hidden=$('lc').hidden=v!=='core';$('bb').hidden=v==='core'||v==='ai'||v==='snipe';$('inds').hidden=v==='core'||v==='ai'||v==='snipe';press($('vAI'),v==='ai');press($('vTV'),v==='tv');press($('vMine'),v==='mine');press($('vCore'),v==='core');
+function show(v){view=v;theme(v==='ai');press($('vSnipe'),v==='snipe');if(v==='snipe'){if(!SNIPE_TF.includes(tf)){tf='15m';setTimeout(load,0)}Promise.all(SNIPE_TF.map(t=>sniperLoad(a,t))).then(()=>{if(view==='snipe'){shown='';paint()}}).catch(()=>{})}if(v==='core'){try{audio=audio||new AudioContext()}catch(e){}if(!TRIG.includes(tf)){tf='5m';setTimeout(load,0)}}$('tv').hidden=v!=='tv';$('mine').hidden=v==='tv';$('core').hidden=$('lc').hidden=v!=='core';$('bb').hidden=v==='core'||v==='ai'||v==='snipe';$('inds').hidden=v==='core'||v==='ai'||v==='snipe';press($('vAI'),v==='ai');press($('vTV'),v==='tv');press($('vMine'),v==='mine');press($('vCore'),v==='core');
  if(v==='core')setTimeout(()=>{market().then(liqPanel);heat()},100);
  if(v==='tv')tvDraw();else{autoFit();paint();setTimeout(()=>{if(C.length)main.timeScale().setVisibleLogicalRange(range())},80)}}
 // fingers on the chart belong to the chart, not to the page
