@@ -65,7 +65,7 @@ body.full #top,body.full #tabbar,body.full #planLine{display:none}
 body.full.p-Chart .app{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 #enter{position:fixed;left:12px;right:12px;top:calc(60px + env(safe-area-inset-top,0px));z-index:50;border-radius:14px;padding:18px;background:#0d1117;color:#fff;border:4px solid #26a69a;box-shadow:0 10px 40px #000c;text-align:center}
 #eTake{background:#178a70;color:#fff;border:0;font-weight:800}#enter.sell{border-color:#ef5350}#enter h2{margin:0 0 6px;font-size:30px;color:#26a69a}#enter.sell h2{color:#ef5350}#enter p{margin:6px 0;font-size:22px;font-weight:700}#enter small{display:block;margin:10px 0;color:#ffd166}#enter button{margin-top:8px;width:100%;padding:14px;font-size:18px}
-#leadBox>b{display:block;font-size:20px;margin:4px 0}#leadBox .grid{grid-template-columns:1fr 1fr}#leadBox .grid b{font-size:19px}
+#seeLead{width:100%;margin-top:10px;padding:12px;font-size:16px;font-weight:800;border-color:var(--acc)}#leadBox>b{display:block;font-size:20px;margin:4px 0}#leadBox .grid{grid-template-columns:1fr 1fr}#leadBox .grid b{font-size:19px}
 #board{flex:none;max-height:40dvh;overflow:auto;margin-top:4px;font-size:12px}body.full #board{display:none}
 .trade{background:#0e1630;border:1px solid var(--line);border-radius:10px;margin-top:3px;padding:0 4px}.tline{display:flex;align-items:center;gap:4px}
 .tline .tmain{flex:1;display:flex;align-items:center;gap:8px;min-width:0;min-height:34px;padding:0 6px;border:0;background:none;font-weight:800;font-size:13px}.tmain small{color:#8b93b0;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tmain small.down{color:var(--down)}.tmain small.up{color:var(--up)}.tmain b{margin-left:auto;font-size:15px;white-space:nowrap}
@@ -713,10 +713,12 @@ function leadPanel(){
   rows=[cell('Entry',usd(x.entry)),cell('Exit if wrong (stop)',usd(x.stop)),cell('Exit 1: sell half',x.t1==null?'done':usd(x.t1)),cell('Exit 2: close all',usd(x.t2))];
   if(x.d<0)rows[2].firstChild.textContent='Exit 1: buy back half'}
  else if(!off){title='NO SETUP YET';how='Tap a timeframe on the Chart tab, or wait for the next candle.'}
- const key=JSON.stringify([title,how,rows.map(r=>r.textContent),a,tf]);if(key===leadShown)return;leadShown=key;
+ const want=x?(x===wait&&x.next?'Next':x.name):null;
+ const key=JSON.stringify([title,how,rows.map(r=>r.textContent),a,tf,want]);if(key===leadShown)return;leadShown=key;
  if(stopped())how=`${DONE_TEXT} ${how}`;
  const head=el('b',`${a} · ${tf} · ${title}`,!off&&!quiet&&x?tone(x.d):''),grid=el('div',null,'grid');grid.append(...rows);
- $('leadBox').replaceChildren(el('div','Your entry and exit','mute'),head,el('p',how),grid);
+ const see=el('button','📈 See on chart');see.id='seeLead';see.onclick=()=>{picked=want;view=want==='Core'||want==='Mine'?'core':'mine';tab('Chart')};
+ $('leadBox').replaceChildren(el('div','Your entry and exit','mute'),head,el('p',how),grid,...want&&!off?[see]:[]);
 }
 setInterval(leadPanel,500);
 /* trades you closed yourself: the setup drops them and looks for its next entry */
@@ -1072,7 +1074,7 @@ function safeTick(){
   if(x.name!=='Mine'&&s!=null&&x.d*(tick-s)<=0&&x.d*(s-x.stop)>0&&x.d*(tick-x.stop)>0){const key=['safe',x.name,a,tf,x.time].join();if(!told.has(key)){told.add(key);$('banner').textContent=`${names[x.name]}: price reached the safe exit ${usd(s)}. Consider closing. Tap to close.`;$('banner').hidden=false;ring()}}}
 }
 setInterval(safeTick,1000);
-const VERSION='17.12-32';
+const VERSION='17.12-33';
 async function newer(){try{const r=await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'});if(!r.ok)return;const m=(await r.text()).match(/const VERSION='([^']+)'/);if(m&&m[1]!==VERSION)$('update').hidden=false}catch(e){}}
 $('update').onclick=()=>location.replace(location.pathname+'?v='+Date.now());
 setTimeout(newer,3000);setInterval(newer,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)newer()});
@@ -1143,7 +1145,7 @@ function mineWatch(){
 }
 setInterval(mineWatch,500);
 setInterval(announce,500);
-const chosen=q=>[...q.act,...q.pend.filter(x=>!x.moving)].find(x=>x.name===picked)||q.act[0]||q.pend.find(x=>!x.moving)||nextPlan();
+const chosen=q=>picked==='Next'&&nextPlan()||[...q.act,...q.pend.filter(x=>!x.moving)].find(x=>x.name===picked)||q.act[0]||q.pend.find(x=>!x.moving)||nextPlan();
 /* NEXT-PLAN */
 /* The one entry to watch: a fixed price, on the side the 1H and 4H trends lean */
 function leanPlan(B,atr,px,lean){
