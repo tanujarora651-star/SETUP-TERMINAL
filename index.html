@@ -106,6 +106,17 @@ body.p-Chart #mineRow button{min-height:40px;font-size:13.5px;font-weight:700;bo
 #mIn{background:rgba(0,217,163,.14);border-color:rgba(0,217,163,.35)!important}#mineRow #mIn{color:var(--up)}#mOut{background:rgba(255,77,109,.13);border-color:rgba(255,77,109,.34)!important}#mineRow #mOut{color:var(--down)}#mineRow #mTest{background:var(--panel)}
 #tabbar{background:rgba(9,14,32,.86);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border-top:1px solid var(--line)}#tabbar button{background:none;color:var(--mute);border-radius:12px}#tabbar button[aria-pressed=true]{background:rgba(56,214,255,.09);color:var(--acc);border-color:transparent}
 .trade{border-radius:14px}
+/* white, clear theme for the Claude view */
+body.light{color-scheme:light;--bg:#ffffff;--panel:#f3f5f9;--line:#dde2ec;--fg:#0f172a;--mute:#566079;--up:#00875f;--down:#d6213f;--acc:#0369a1;background:#fff}
+body.light input,body.light select,body.light textarea{color-scheme:light}
+body.light #top,body.light::before{background:#fff}
+body.light #chartwrap{background:#fff;border:1px solid var(--line)}
+body.light #float button{background:rgba(243,245,249,.92);color:#475569}
+body.light button[aria-pressed=true],body.light #float button[aria-pressed=true],body.light #tools button[aria-pressed=true],body.light #tabbar button[aria-pressed=true]{background:#e0f0fb;color:#0369a1;border-color:#b6dcf3}
+body.light #tabbar{background:rgba(255,255,255,.94)}
+body.light .box,body.light .plan,body.light .trade,body.light .choose{background:#fff;border-color:var(--line)}body.light .plan.up{border-left-color:var(--up)}body.light .plan.down{border-left-color:var(--down)}
+body.light #pChart #planLine{background:#f6f8fb}
+body.light #mIn{background:#e3f5ee}body.light #mOut{background:#fdeaed}body.light .tmain small{color:#566079}
 </style></head><body>
 <div class="app">
  <header id="top"></header><button id="update" hidden>New version ready. Tap to update.</button><div id="pChart"></div><div id="pSetups" hidden></div><div id="pLiq" hidden></div><div id="pNews" hidden></div>
@@ -280,7 +291,9 @@ const main=L.createChart($('main'),base),low=L.createChart($('sub'),base),T=t=>M
 const S={c:main.addCandlestickSeries({upColor:'#00d9a3',downColor:'#ff4d6d',wickUpColor:'#00d9a3',wickDownColor:'#ff4d6d',borderVisible:false}),vol:main.addHistogramSeries({priceScaleId:'v',priceFormat:{type:'volume'},lastValueVisible:false,priceLineVisible:false})};
 main.priceScale('v').applyOptions({scaleMargins:{top:.84,bottom:0}});
 /* no boxed labels on the chart: every price line is remembered here and named in small plain text by priceTags() */
-const TAGS=new Map(),bare=o=>({...o,title:'',axisLabelVisible:false});
+const INK={'#eef3ff':'#111827','#00d9a3':'#00875f','#ff4d6d':'#d6213f','#ffd166':'#a86a00','#c77dff':'#7c2fd0','#d58cff':'#8b2fc9','#3fe0b5':'#00875f','#ff7d93':'#d6213f','#c9d1e8':'#4b5563','#38d6ff':'#0277a8','#ff9f43':'#b85c00','#8d9bc4':'#4b5563'};
+let lightOn=false;const ink=c=>lightOn&&c&&INK[c.slice(0,7).toLowerCase()]?INK[c.slice(0,7).toLowerCase()]+c.slice(7):c,HALO=()=>lightOn?'rgba(255,255,255,.95)':'rgba(8,13,31,.9)';
+const TAGS=new Map(),bare=o=>({...o,...o.color?{color:ink(o.color)}:{},title:'',axisLabelVisible:false});
 {const make=S.c.createPriceLine.bind(S.c),drop=S.c.removePriceLine.bind(S.c);
  S.c.createPriceLine=o=>{const l=make(bare(o)),set=l.applyOptions.bind(l);TAGS.set(l,{...o});l.applyOptions=n=>{Object.assign(TAGS.get(l),n);set(bare(n))};return l};
  S.c.removePriceLine=l=>{TAGS.delete(l);drop(l)};
@@ -289,12 +302,12 @@ function priceTags(g,Y,right){
  const rows=[],put=(price,color,name)=>{const y=Y(price);if(y!=null)rows.push({y,color:color.slice(0,7),text:`${name?name+' ':''}${price.toFixed(price<10000?2:0)}`})};
  for(const o of TAGS.values())if(o.title)put(o.price,o.color,o.title);
  const last=tick||C.at(-1)?.[4];if(last)put(last,'#eef3ff','');
- g.save();g.font='600 9px system-ui,sans-serif';g.lineJoin='round';g.lineWidth=2.5;g.strokeStyle='rgba(8,13,31,.9)';
+ g.save();g.font='600 9px system-ui,sans-serif';g.lineJoin='round';g.lineWidth=2.5;g.strokeStyle=HALO();
  const done=[];
  for(const r of rows){const w=g.measureText(r.text).width;let x=right-w-3;
   /* lines close together: sit side by side */
   for(let i=0;i<done.length;i++){const d=done[i];if(Math.abs(d.y-r.y)<9&&x<d.x+d.w+6&&x+w+6>d.x){x=d.x-w-7;i=-1}}
-  done.push({x,y:r.y,w});g.strokeText(r.text,x,r.y-2);g.fillStyle=r.color;g.fillText(r.text,x,r.y-2)}
+  done.push({x,y:r.y,w});g.strokeText(r.text,x,r.y-2);g.fillStyle=ink(r.color);g.fillText(r.text,x,r.y-2)}
  g.restore();
 }
 const lns=color=>main.addLineSeries({color,lineWidth:1,lastValueVisible:false,priceLineVisible:false,crosshairMarkerVisible:false});
@@ -319,7 +332,7 @@ function liqLines(){
 let liqMarks=[];
 function liqTags(g,Y){
  g.save();g.font='500 9px system-ui,sans-serif';let used=[];
- for(const m of liqMarks){const y=Y(m.price);if(y==null||y<46||used.some(u=>Math.abs(u-y)<11))continue;used.push(y);g.lineWidth=2.5;g.strokeStyle='rgba(8,13,31,.9)';g.strokeText(m.tag,5,y-2.5);g.fillStyle=m.color;g.fillText(m.tag,5,y-2.5)}
+ for(const m of liqMarks){const y=Y(m.price);if(y==null||y<46||used.some(u=>Math.abs(u-y)<11))continue;used.push(y);g.lineWidth=2.5;g.strokeStyle=HALO();g.strokeText(m.tag,5,y-2.5);g.fillStyle=ink(m.color);g.fillText(m.tag,5,y-2.5)}
  g.restore();
 }
 /* keep the reported liquidations over reloads */
@@ -1174,7 +1187,7 @@ function safeTick(){
   if(x.name!=='Mine'&&s!=null&&x.d*(tick-s)<=0&&x.d*(s-x.stop)>0&&x.d*(tick-x.stop)>0){const key=['safe',x.name,a,tf,x.time].join();if(!told.has(key)){told.add(key);$('banner').textContent=`${names[x.name]}: price reached the safe exit ${usd(s)}. Consider closing. Tap to close.`;$('banner').hidden=false;ring()}}}
 }
 setInterval(safeTick,1000);
-const VERSION='17.12-36';
+const VERSION='17.12-37';
 async function newer(){try{const r=await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'});if(!r.ok)return;const m=(await r.text()).match(/const VERSION='([^']+)'/);if(m&&m[1]!==VERSION)$('update').hidden=false}catch(e){}}
 $('update').onclick=()=>location.replace(location.pathname+'?v='+Date.now());
 setTimeout(newer,3000);setInterval(newer,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)newer()});
@@ -1412,7 +1425,12 @@ function tvDraw(){
  sc.onerror=()=>{tvKey='';inner.textContent='TradingView did not load. Use the Levels & FVG chart.'};
  box.append(inner,sc);$('tv').replaceChildren(box);
 }
-function show(v){view=v;if(v==='core'){try{audio=audio||new AudioContext()}catch(e){}if(!TRIG.includes(tf)){tf='5m';setTimeout(load,0)}}$('tv').hidden=v!=='tv';$('mine').hidden=v==='tv';$('core').hidden=$('lc').hidden=v!=='core';$('bb').hidden=v==='core'||v==='ai';$('inds').hidden=v==='core'||v==='ai';press($('vAI'),v==='ai');press($('vTV'),v==='tv');press($('vMine'),v==='mine');press($('vCore'),v==='core');
+function theme(on){
+ if(on===lightOn)return;lightOn=on;document.body.classList.toggle('light',on);
+ const o={layout:{background:{color:on?'#ffffff':'#080d1f'},textColor:on?'#374151':'#7f8bb0'},grid:{vertLines:{color:on?'rgba(15,23,42,.05)':'rgba(148,163,210,.05)'},horzLines:{color:on?'rgba(15,23,42,.07)':'rgba(148,163,210,.07)'}}};
+ main.applyOptions(o);low.applyOptions(o);S.c.applyOptions(on?{upColor:'#089981',downColor:'#e5384f',wickUpColor:'#089981',wickDownColor:'#e5384f'}:{upColor:'#00d9a3',downColor:'#ff4d6d',wickUpColor:'#00d9a3',wickDownColor:'#ff4d6d'});
+}
+function show(v){view=v;theme(v==='ai');if(v==='core'){try{audio=audio||new AudioContext()}catch(e){}if(!TRIG.includes(tf)){tf='5m';setTimeout(load,0)}}$('tv').hidden=v!=='tv';$('mine').hidden=v==='tv';$('core').hidden=$('lc').hidden=v!=='core';$('bb').hidden=v==='core'||v==='ai';$('inds').hidden=v==='core'||v==='ai';press($('vAI'),v==='ai');press($('vTV'),v==='tv');press($('vMine'),v==='mine');press($('vCore'),v==='core');
  if(v==='core')setTimeout(()=>{market().then(liqPanel);heat()},100);
  if(v==='tv')tvDraw();else{autoFit();paint();setTimeout(()=>{if(C.length)main.timeScale().setVisibleLogicalRange(range())},80)}}
 // fingers on the chart belong to the chart, not to the page
