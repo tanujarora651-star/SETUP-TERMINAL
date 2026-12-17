@@ -66,6 +66,11 @@ body.full.p-Chart .app{padding-top:env(safe-area-inset-top,0px);padding-bottom:e
 #enter{position:fixed;left:12px;right:12px;top:calc(60px + env(safe-area-inset-top,0px));z-index:50;border-radius:14px;padding:18px;background:#0d1117;color:#fff;border:4px solid #26a69a;box-shadow:0 10px 40px #000c;text-align:center}
 #eTake{background:#178a70;color:#fff;border:0;font-weight:800}#enter.sell{border-color:#ef5350}#enter h2{margin:0 0 6px;font-size:30px;color:#26a69a}#enter.sell h2{color:#ef5350}#enter p{margin:6px 0;font-size:22px;font-weight:700}#enter small{display:block;margin:10px 0;color:#ffd166}#enter button{margin-top:8px;width:100%;padding:14px;font-size:18px}
 #leadBox>b{display:block;font-size:20px;margin:4px 0}#leadBox .grid{grid-template-columns:1fr 1fr}#leadBox .grid b{font-size:19px}
+#board{flex:none;max-height:36dvh;overflow:auto;margin-top:6px;font-size:13px}body.full #board{display:none}
+.trade{background:#0e1630;border:1px solid var(--line);border-radius:14px;padding:8px 10px;margin-top:4px}.thead{display:flex;justify-content:space-between;align-items:center}.thead button{border:0;background:none;padding:0;font-weight:800;font-size:14px}
+.pnl{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}.pnl b{font-size:24px}.tgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}.tgrid span{display:block;font-size:11px}.tgrid b{font-size:12px}.trade small{display:block;color:#8b93b0;margin:4px 0}
+.tbtns{display:flex;gap:6px}.tbtns button{flex:1;padding:7px;border-radius:9px}.tbtns .x{border-color:var(--down)}.tform{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:6px}.tform input{width:100%;font-size:16px}
+.choose{display:flex;flex-wrap:wrap;gap:6px;background:#0e1630;border:1px solid var(--acc);border-radius:14px;padding:8px}.choose span{width:100%;font-weight:700}.choose button{flex:1;min-height:44px;border:0;border-radius:10px;font-weight:800;color:#fff}.choose .buy{background:#0f7a60}.choose .sell{background:#a63040}.choose .no{flex:0 0 44px;background:#1b2547}
 #banner{position:fixed;left:8px;right:8px;bottom:calc(70px + env(safe-area-inset-bottom,0px));z-index:30;margin:0}
 .advice{margin-top:10px;padding:9px;border:1px solid var(--acc);border-radius:8px}.advice p{margin-top:4px}
 #update{width:100%;background:#ffd166;color:#111;font-weight:800;margin-top:6px;flex:none}
@@ -692,7 +697,7 @@ function userOut(name,c,oi,i){const at=store.exits?.[exitKey(name,c[oi][0])];ret
 let asked=0;
 function iExited(q){
  if(Date.now()-asked>4000){asked=Date.now();$('banner').textContent=`Tap "I exited" again to remove the ${names[q.name]} trade.`;$('banner').hidden=false;return}
- asked=0;if(q.name==='Mine'){delete store.mine[a];save();picked=null;shown='';plansPanel();paint();$('banner').textContent='Your trade is no longer tracked.';$('banner').hidden=false;return}
+ asked=0;if(q.name==='Mine')return closeMine(a);
  store.exits=store.exits||{};store.exits[exitKey(q.name,q.time)]=Date.now();save();
  if(picked===q.name)picked=null;analyse();shown='';nextShown='';plansPanel();paint();
  $('banner').textContent='Removed. Wait for the next ENTER before trading again.';$('banner').hidden=false;
@@ -726,9 +731,82 @@ $('myStart').onclick=()=>{
 };
 function toast(t){$('banner').textContent=t;$('banner').hidden=false}
 /* the two buttons on the chart */
+/* MY-PNL */
+/* move in your favour, less 0.05% fee each side, times leverage = result on the money you put in */
+function myPnl(d,entry,px,lev,margin){
+ const move=d*(px-entry)/entry,net=(move-.001*(px+entry)/(2*entry))*lev;
+ return{points:d*(px-entry),roe:net,usd:margin>0?Math.max(net,-1)*margin:null,liq:entry*(1-d*(1/lev-.004))};
+}
+/* END-MY-PNL */
+/* MY TRADES: the block above the buttons, one card per coin you are in */
+const COIN={BTC:'BTC',XAU:'GOLD'},other={};
+let choosing=false,editing=null,closing=null,boardKey='';
+const priceOf=k=>k===a?(stale()?null:tick):other[k]&&Date.now()-other[k].at<15000?other[k].p:null;
+const signed=(n,f)=>(n<0?'−':'+')+f(Math.abs(n));
+function openMine(d){
+ choosing=false;const atr=A?.X.I.atr[A.n],q=onChart&&onChart.d===d&&onChart.name!=='Mine'?onChart:null,st=q?.first??q?.stop;
+ if(!tick||!atr||stale())return toast('Wait until it says Live.');
+ const stop=st&&d*(tick-st)>0?st:+(tick-d*1.5*atr).toFixed(1),m=newMine(d,tick,stop);if(!m)return;
+ store.mine=store.mine||{};store.mine[a]={...m,tf,setup:q?.name??null,time:C.at(-1)[0],lev:store.lastLev||100,margin:store.lastMargin||null};
+ save();picked='Mine';shown='';plansPanel();paint();drawBoard();
+ toast(`Tracking your ${d>0?'buy':'sell'} at ${usd(tick)}. Stop ${usd(stop)}. Put the same stop on your exchange. Tap Edit if your price was different.`);
+}
+function closeMine(k){
+ const m=store.mine?.[k];if(!m)return;const px=priceOf(k);
+ if(px){const r=myPnl(m.d,m.entry,px,m.lev||100,m.margin);r.roe=Math.max(r.roe,-1);store.closed=[...(store.closed||[]),{k,d:m.d,at:Date.now(),roe:r.roe,usd:r.usd}].slice(-50)}
+ delete store.mine[k];save();picked=null;shown='';editing=closing=null;plansPanel();paint();drawBoard();toast(`${COIN[k]} trade closed. Make sure it is closed on your exchange too.`);
+}
+function editMine(k,entry,margin,lev){
+ const m=store.mine[k],gap=Math.abs(m.entry-m.first);
+ if(entry>0&&entry!==m.entry){const stop=m.d*(entry-m.first)>0?m.first:entry-m.d*gap;Object.assign(m,newMine(m.d,entry,+stop.toFixed(1)))}
+ m.margin=margin>0?margin:null;m.lev=lev>=1&&lev<=125?lev:m.lev||100;store.lastMargin=m.margin;store.lastLev=m.lev;
+ save();editing=null;shown='';plansPanel();paint();drawBoard();
+}
+function tradeCard(k,m){
+ const c=el('div',null,'trade');c.dataset.k=k;
+ const head=el('div',null,'thead'),name=el('button',`${COIN[k]} · ${m.d>0?'BUY':'SELL'} · ${m.lev||100}x`,tone(m.d)),state=el('b');state.dataset.f='state';
+ name.onclick=()=>{if(k!==a)$(k==='BTC'?'wBTC':'wXAU').click()};head.append(name,state);
+ const big=el('div',null,'pnl'),main=el('b');main.dataset.f='pnl';const sub=el('span');sub.dataset.f='sub';big.append(main,sub);
+ const grid=el('div',null,'tgrid');for(const [f,l] of [['entry','Entry'],['now','Now'],['stop','Stop'],['tp','Target']]){const x=cell(l,'–');x.querySelector('b').dataset.f=f;grid.append(x)}
+ const note=el('small');note.dataset.f='note';c.append(head,big,grid,note);
+ const row=el('div',null,'tbtns');
+ if(editing===k){const form=el('div',null,'tform'),box=(l,v)=>{const w=el('label',l),i=el('input');i.type='number';i.inputMode='decimal';i.value=v??'';w.append(i);form.append(w);return i};
+  const e=box('My entry',m.entry),mg=box('Money in ($)',m.margin),lv=box('Leverage',m.lev||100),ok=el('button','Save');ok.onclick=()=>editMine(k,+e.value,+mg.value,+lv.value);row.append(ok);c.append(form)}
+ else{const ed=el('button',m.margin?'Edit':'Edit · add money for $ P&L');ed.onclick=()=>{editing=k;drawBoard()};row.append(ed)}
+ const x=el('button',closing===k?'Tap again to close':'Close trade','x');x.onclick=()=>{if(closing===k)return closeMine(k);closing=k;drawBoard();setTimeout(()=>{if(closing===k){closing=null;drawBoard()}},4000)};
+ row.append(x);c.append(row);return c;
+}
+function drawBoard(){
+ const box=$('board');if(!box)return;
+ const list=Object.entries(store.mine||{}),day=new Date().toDateString(),done=(store.closed||[]).filter(t=>new Date(t.at).toDateString()===day);
+ const key=JSON.stringify([choosing,editing,closing,a,done.length,list.map(([k,m])=>[k,m.d,m.entry,m.margin,m.lev])]);
+ if(key!==boardKey){boardKey=key;const kids=[];
+  if(choosing){const pick=el('div',null,'choose'),b=el('button','BUY','buy'),sl=el('button','SELL','sell'),no=el('button','✕','no');b.onclick=()=>openMine(1);sl.onclick=()=>openMine(-1);no.onclick=()=>{choosing=false;drawBoard()};pick.append(el('span',`${COIN[a]}: which way did you enter?`),b,sl,no);kids.push(pick)}
+  if(list.length)kids.push(el('div',`Active trades (${list.length})`,'mute'),...list.map(([k,m])=>tradeCard(k,m)));
+  if(done.length){const u=done.filter(t=>t.usd!=null),sum=u.reduce((q,t)=>q+t.usd,0),won=done.filter(t=>t.roe>0).length;kids.push(el('div',`Closed today: ${done.length} · ${won} in profit`+(u.length?` · ${signed(sum,v=>'$'+v.toFixed(2))}`:''),'mute'))}
+  box.replaceChildren(...kids);box.hidden=!kids.length}
+ for(const [k,m] of list){const c=box.querySelector(`.trade[data-k="${k}"]`);if(!c)continue;const f=n=>c.querySelector(`[data-f="${n}"]`),px=priceOf(k);
+  const j=px?judgeMine({...m},px,[],[]):null,q=k===a?makePlans().act.find(x=>x.name==='Mine'):null,state=q?.status||j?.out||(px?'HOLD':'NO PRICE');
+  f('state').textContent=state;f('state').className=/EXIT|STOP/.test(state)?'down':/PROFIT/.test(state)?'up':'';
+  f('entry').textContent=usd(m.entry);f('now').textContent=px?usd(px):'–';f('stop').textContent=usd(q?.stop??j?.stop??m.first);f('tp').textContent=usd(m.hit1?m.t2:m.t1);
+  if(!px){f('pnl').textContent='–';f('sub').textContent='';f('note').textContent='';continue}
+  const r=myPnl(m.d,m.entry,px,m.lev||100,m.margin),gone=r.roe<=-1;r.roe=Math.max(r.roe,-1);
+  f('pnl').textContent=r.usd!=null?signed(r.usd,v=>'$'+v.toFixed(2)):signed(r.roe*100,v=>v.toFixed(1)+'%');f('pnl').className=r.roe>=0?'up':'down';
+  f('sub').textContent=(r.usd!=null?signed(r.roe*100,v=>v.toFixed(1)+'%')+' · ':'')+`${signed(r.points,usd)} price`;
+  f('note').textContent=gone?`Price is past the liquidation level (about ${usd(r.liq)}). Check your exchange now.`:`P&L after fees. Liquidation about ${usd(r.liq)}.`}
+}
+setInterval(drawBoard,500);
+/* the coin that is not on screen: keep its price so its P&L and stop stay watched */
+async function otherPrice(){
+ for(const [k,m] of Object.entries(store.mine||{})){if(k===a)continue;
+  try{const r=await fetch(`https://fapi.binance.com/fapi/v1/ticker/price?symbol=${SYM[k]}`,{cache:'no-store'});if(!r.ok)continue;const px=+(await r.json()).price;if(!(px>0))continue;other[k]={p:px,at:Date.now()};
+   if(!store.mine[k]||k===a)continue;const j=judgeMine(m,px,[],[]);save();
+   const hit=j.out||(m.hit1?'TP1':null);if(!hit)continue;const key=['other',hit,k,m.entry].join();
+   if(!told.has(key)&&alarm(hit==='TP1'?2:3,key,hit==='EXIT NOW'?'sell':'buy',`${COIN[k]} · ${hit==='TP1'?'BOOK PROFIT · HALF':hit==='TAKE PROFIT'?'BOOK PROFIT · ALL':hit}`,`Your ${m.d>0?'buy':'sell'} at ${usd(m.entry)}`,[`Price ${usd(px)}`],j.why||'TP1 reached. Take half and move the stop to your entry.'))told.add(key)}catch(e){}}
+}
+setInterval(otherPrice,2000);
 function bindMineRow(){
- $('mIn').onclick=()=>{const q=onChart&&onChart.name!=='Mine'?onChart:null;if(!tick)return toast('Wait until it says Live.');
-  if(q){$('mySide').value=String(q.d);picked=q.name}$('myEntry').value=tick.toFixed(1);const st=q?(q.first??q.stop):0;$('myStop').value=q&&q.d*(tick-st)>0?st.toFixed(1):'';$('myMsg').textContent='';tab('Setups');$('myBox').scrollIntoView({block:'center'});toast('Check Buy or Sell and your entry price, then tap "Track my trade".')};
+ $('mIn').onclick=()=>{if(!tick||stale())return toast('Wait until it says Live.');choosing=true;drawBoard()};
  $('mOut').onclick=()=>{const act=makePlans().act,q=act.find(x=>x.name==='Mine')||act.find(x=>x.name===onChart?.name);if(q)iExited(q);else toast('No open trade is being tracked.')};
 }
 /* fill the form from a setup card, then correct the price to your real fill */
@@ -796,7 +874,7 @@ function safeTick(){
   if(x.name!=='Mine'&&s!=null&&x.d*(tick-s)<=0&&x.d*(s-x.stop)>0&&x.d*(tick-x.stop)>0){const key=['safe',x.name,a,tf,x.time].join();if(!told.has(key)){told.add(key);$('banner').textContent=`${names[x.name]}: price reached the safe exit ${usd(s)}. Consider closing. Tap to close.`;$('banner').hidden=false;ring()}}}
 }
 setInterval(safeTick,1000);
-const VERSION='17.12-22';
+const VERSION='17.12-23';
 async function newer(){try{const r=await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'});if(!r.ok)return;const m=(await r.text()).match(/const VERSION='([^']+)'/);if(m&&m[1]!==VERSION)$('update').hidden=false}catch(e){}}
 $('update').onclick=()=>location.replace(location.pathname+'?v='+Date.now());
 setTimeout(newer,3000);setInterval(newer,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)newer()});
@@ -930,7 +1008,8 @@ const PAGES={Chart:$('pChart'),Setups:$('pSetups'),Liq:$('pLiq'),News:$('pNews')
  $('top').append($('price').closest('.row.between'),$('status'),mini,$('banner'));
  const line=el('button');line.id='planLine';
  const mineRow=el('div');mineRow.id='mineRow';const inB=el('button','✚ I entered');inB.id='mIn';const outB=el('button','✓ I exited');outB.id='mOut';mineRow.append(inB,outB);
- PAGES.Chart.append(views,$('tfs'),line,$('tv'),$('mine'),mineRow);
+ const board=el('div');board.id='board';board.hidden=true;
+ PAGES.Chart.append(views,$('tfs'),line,$('tv'),$('mine'),board,mineRow);
  const warn=el('section',null,'box');warn.append($('levWarn'),help);
  const lead=el('section',null,'box');lead.id='leadBox';
  PAGES.Setups.append(lead,$('actBox'),$('myBox'),$('pendBox'),$('nextBox'),$('regime'),warn,size,$('core'),$('bb'),log,alert,journal);
