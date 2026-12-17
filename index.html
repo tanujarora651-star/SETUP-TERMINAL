@@ -249,7 +249,11 @@ function paint(){
  const lw=liveBook();if(lw){pl(lw.buy[0].p,'#00d9a388','BUY WALL',3);pl(lw.sell[0].p,'#ff4d6d88','SELL WALL',3)}
  if(view==='core'){
   K=coreRun();[S.bu,S.bl,S.vw].forEach(q=>q.setData([]));S.c.setMarkers([]);
-  if(!K){S.e20.setData([]);S.e50.setData([]);corePanel();return}
+  if(!K){ // no hour boxes on this chart length: still draw the trade lines and key levels
+   S.e20.setData(ser(I.e9,true));S.e50.setData(ser(I.e21,true));S.e20.applyOptions({color:'#ffa31a'});S.e50.applyOptions({color:'#e0334c'});
+   const {d,w}=periods(D);if(d){pl(d.h,'#c9d1e8','Y-HIGH');pl(d.l,'#c9d1e8','Y-LOW')}if(w){pl(w.h,'#ff8a3d','Wk high');pl(w.l,'#ff8a3d','Wk low')}
+   if(A){A.lv.res.forEach((l,i)=>pl(l.p,'#f6465d99','R'+(i+1),1));A.lv.sup.forEach((l,i)=>pl(l.p,'#0ecb8199','S'+(i+1),1))}
+   planLines(pl);corePanel();heat();return}
   S.e20.setData(ser(I.e9,true));S.e50.setData(ser(I.e21,true));S.e20.applyOptions({color:'#ffa31a'});S.e50.applyOptions({color:'#e0334c'});
   const d=K.per.d;if(d){pl(d.h,'#c9d1e8','Y-HIGH');pl(d.l,'#c9d1e8','Y-LOW')}
   if(K.upper)pl(K.upper,'#4a90e2','Upper node',1);if(K.lower)pl(K.lower,'#4a90e2','Lower node',1);
@@ -564,7 +568,9 @@ function marketStrip(){
   d.append(el('b',name),el('span',s.open?' ● OPEN':' ○ closed',s.open?'up':'mute'),el('small',s.open?`closes in ${inTime(s.to-now)} (${clock(s.to)})`:`opens in ${inTime(s.from-now)} (${clock(s.from)})`));return d}));
 }
 /* trade plans: what is open, what is forming, and which one is drawn on the chart */
-let picked=null,drawn=null,shown='';
+let picked=null,drawn=null,shown='',onChart=null;
+// keep the whole trade, stop to last target, inside the price scale
+S.c.applyOptions({autoscaleInfoProvider:original=>{const r=original(),q=onChart;if(!r?.priceRange||!q)return r;const v=[q.entry,q.stop,q.t1,q.t2].filter(x=>x!=null);return{...r,priceRange:{minValue:Math.min(r.priceRange.minValue,...v),maxValue:Math.max(r.priceRange.maxValue,...v)}}}});
 /* ADVICE-ENGINE */
 /* Managing an open trade. Each rule is used only where it helped, or did no harm, in tests on past BTC prices. */
 const COST_OK={Core:['5m','15m'],Score:['15m'],Breakout:['5m','15m']};
@@ -646,7 +652,7 @@ function regime(){
  return er>.35?`Market now (${tf}): trending ${q.at(-1)>q[0]?'up':'down'}. Both setups are built to trade with a trend.`:er<.18?`Market now (${tf}): choppy and sideways. Neither setup is built for this, so waiting is reasonable.`:`Market now (${tf}): mixed, no clear trend.`;
 }
 function plansPanel(){
- const q=makePlans(),c=chosen(q);drawn=c?.name??null;
+ const q=makePlans(),c=chosen(q);drawn=c?.name??null;onChart=c;
  const key=JSON.stringify([q.act,q.pend.map(x=>x.moving?{...x,entry:0,stop:0,t1:0,t2:0,time:Math.floor(Date.now()/15000)}:x),q.notes.map(n=>n.replace(/\d+ min/,'')),drawn,a,tf,$('lev').value,$('cap').value,$('risk').value]);
  if(key!==shown){shown=key;const none=t=>el('p',t,'mute');
   $('actList').replaceChildren(...(q.act.length?q.act.map(x=>planCard(x,false)):[none('No open trade.')]));
@@ -764,7 +770,7 @@ function show(v){view=v;if(v==='core'){try{audio=audio||new AudioContext()}catch
 // fingers on the chart belong to the chart, not to the page
 for(const t of ['touchmove','gesturestart','gesturechange'])$('chartwrap').addEventListener(t,e=>e.preventDefault(),{passive:false});
 $('vTV').onclick=()=>show('tv');$('vMine').onclick=()=>show('mine');$('vCore').onclick=()=>show('core');
-async function load(){if(newsSeen)newsWidgets();K=null;mkt={};book=null;$('cRec').textContent=$('record').textContent='';setTimeout(depth,300);setTimeout(()=>market().then(liqPanel),1500);autoFit();tvDraw();
+async function load(){$('banner').hidden=true;onChart=null;if(newsSeen)newsWidgets();K=null;mkt={};book=null;$('cRec').textContent=$('record').textContent='';setTimeout(depth,300);setTimeout(()=>market().then(liqPanel),1500);autoFit();tvDraw();
  const g=++gen;if(ws){ws.close();ws=null}C=[];D=[];HR=[];HT={W:[],M:[],H4:[]};M={};A=null;tick=null;fail='';flow=[];lastMsg=0;$('price').textContent='–';$('chg').textContent='';
  S.c.setData([]);S.c.setMarkers([]);[S.vol,S.e20,S.e50,S.bu,S.bl,S.vw,P.h,P.a,P.b].forEach(s=>s.setData([]));lines.forEach(l=>S.c.removePriceLine(l));lines=[];panels();
  try{const sym=SYM[a],extra=(i,n)=>klines(sym,i,n).catch(()=>[]);const [c,d,h,h4,w,mo]=await Promise.all([klines(sym,tf,1500),klines(sym,'1d',120),klines(sym,'1h',500),extra('4h',200),extra('1w',60),extra('1M',36)]);if(g!==gen)return;C=c;D=d;HR=h;HT={H4:h4,W:w,M:mo};analyse();paint();header();main.timeScale().setVisibleLogicalRange(range());connect(g);higher(g)}
