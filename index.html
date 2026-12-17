@@ -227,7 +227,7 @@ function zonesDraw(g,Y,right,H){
   const y1=Y(z.hi),y2=Y(z.lo);if(y1==null||y2==null)continue;const text=`${name} ${usd(z.lo)} – ${usd(z.hi)}`,off=y2<0?' ↑':y1>H-28?' ↓':'';
   g.fillStyle=`rgba(${rgb},.2)`;g.fillRect(0,y1,right,Math.max(3,y2-y1));
   g.fillStyle=`rgb(${rgb})`;g.fillRect(0,y1,right,1);g.fillRect(0,y2,right,1);
-  g.font='bold 9px system-ui,sans-serif';const tx=Math.max(6,right*.24),ty=Math.max(11,Math.min(H-34,(y1+y2)/2+3));g.lineWidth=3;g.strokeStyle='#fff';g.strokeText(text+off,tx,ty);g.fillText(text+off,tx,ty)}
+  g.font='bold 9px system-ui,sans-serif';const tx=Math.max(6,right*.4),ty=Math.max(11,Math.min(H-34,(y1+y2)/2+3));g.lineWidth=3;g.strokeStyle='#fff';g.strokeText(text+off,tx,ty);g.fillText(text+off,tx,ty)}
  g.font='9px system-ui,sans-serif';
 }
 function pivots(c,w=4){const p=[];for(let i=w;i<c.length-w;i++){const s=c.slice(i-w,i+w+1);if(c[i][2]===Math.max(...s.map(k=>k[2])))p.push({i,p:c[i][2],h:1});else if(c[i][3]===Math.min(...s.map(k=>k[3])))p.push({i,p:c[i][3],h:0})}return p}
@@ -347,9 +347,12 @@ function liqLines(){
  for(const q of liqClusters(liqs.filter(x=>x.k===a),px,Date.now()))line(q.p,'#d58cff',`${q.long?'longs':'shorts'} liquidated ${money(q.usd)}`,1);
 }
 let liqMarks=[];
+/* drawn last, as solid tags on the left, so nothing covers them; close levels stack instead of hiding */
 function liqTags(g,Y){
- g.save();g.font='500 9px system-ui,sans-serif';let used=[];
- for(const m of liqMarks){const y=Y(m.price);if(y==null||y<46||used.some(u=>Math.abs(u-y)<11))continue;used.push(y);g.lineWidth=2.5;g.strokeStyle=HALO();g.strokeText(m.tag,5,y-2.5);g.fillStyle=ink(m.color);g.fillText(m.tag,5,y-2.5)}
+ g.save();g.font='700 9.5px system-ui,sans-serif';let next=46;
+ for(const{m,y}of liqMarks.map(m=>({m,y:Y(m.price)})).filter(x=>x.y!=null&&x.y>=30&&x.y<g.canvas.clientHeight-30).sort((p,q)=>p.y-q.y)){
+  const at=Math.max(next,y-6),w=g.measureText(m.tag).width+8;next=at+13;
+  g.fillStyle=HALO();g.fillRect(2,at,w,12);g.strokeStyle=ink(m.color);g.lineWidth=1;g.strokeRect(2,at,w,12);g.fillStyle=ink(m.color);g.fillText(m.tag,6,at+9)}
  g.restore();
 }
 /* keep the reported liquidations over reloads */
@@ -423,8 +426,8 @@ function overlay(){
  const ts=main.timeScale(),X=i=>ts.logicalToCoordinate(i),Y=p=>S.c.priceToCoordinate(p),right=ts.width();
  g.save();g.beginPath();g.rect(0,0,right,Hh-28);g.clip();g.font='9px system-ui,sans-serif';
  shade(g,Y,X,right);
- if(view==='snipe'){liqTags(g,Y);priceTags(g,Y,right);zoneDraw(g,Y,right,Hh);g.restore();return}
- if(view==='ai'){blackBoxes(g,Y,X,right);liqTags(g,Y);priceTags(g,Y,right);zonesDraw(g,Y,right,Hh);zoneDraw(g,Y,right,Hh);g.restore();return}
+ if(view==='snipe'){priceTags(g,Y,right);zoneDraw(g,Y,right,Hh);liqTags(g,Y);g.restore();return}
+ if(view==='ai'){blackBoxes(g,Y,X,right);priceTags(g,Y,right);zonesDraw(g,Y,right,Hh);zoneDraw(g,Y,right,Hh);liqTags(g,Y);g.restore();return}
  if(view==='core'){if(K){
   const area=(i0,i1,lo,hi,fill,line,label,mid)=>{let x1=X(i0),x2=X(i1);const y1=Y(hi),y2=Y(lo);if(y1==null||y2==null)return;if(x1==null)x1=0;if(x2==null)x2=right;g.fillStyle=fill;g.fillRect(x1,y1,x2-x1,y2-y1);if(line){g.strokeStyle=line;g.lineWidth=1;g.strokeRect(x1,y1,x2-x1,y2-y1)}
    if(mid!=null){const ym=Y(mid);g.setLineDash([4,3]);g.beginPath();g.moveTo(x1,ym);g.lineTo(x2,ym);g.stroke();g.setLineDash([])}
@@ -436,11 +439,11 @@ function overlay(){
   if(K.supply)area(K.supply.i,end,K.supply.lo,K.supply.hi,'rgba(255,77,109,.12)','rgba(255,77,109,.6)','SUPPLY ZONE');
   if(K.ob)area(K.ob.i,end,K.ob.lo,K.ob.hi,'rgba(74,144,226,.10)',K.ob.d>0?'#00d9a3':'#ff4d6d',K.ob.d>0?'Bullish OB':'Bearish OB');}
   const per=HR_MS/(C.at(-1)[0]-C.at(-2)[0]);K.boxes.slice(-9).forEach(b=>area(b.i,b.i+per,b.bot,b.top,'rgba(255,209,102,.20)','#ffd166',b===K.box?'hour box':null,b.mid));
- }liqTags(g,Y);priceTags(g,Y,right);zoneDraw(g,Y,right,Hh);g.restore();return}
+ }priceTags(g,Y,right);zoneDraw(g,Y,right,Hh);liqTags(g,Y);g.restore();return}
  if(on.FVG)A.X.z.filter(z=>z.end==null).slice(-8).forEach(z=>{const x=X(z.i),y1=Y(z.hi),y2=Y(z.lo);if(x==null||y1==null||y2==null)return;g.fillStyle=z.d>0?'rgba(14,203,129,.17)':'rgba(246,70,93,.17)';g.fillRect(x,y1,right-x,Math.max(1,y2-y1));g.fillStyle=z.d>0?'#0ecb81':'#f6465d';g.fillText('FVG',Math.max(2,x),y1+9)});
  if(on.Patterns){const p=A.pats.find(q=>q.lines.length);if(p){g.strokeStyle='#35d6ff';g.lineWidth=2;p.lines.forEach(([u,v])=>{const x1=X(u[0]),x2=X(v[0]),y1=Y(u[1]),y2=Y(v[1]);if([x1,x2,y1,y2].some(q=>q==null))return;g.beginPath();g.moveTo(x1,y1);g.lineTo(x2,y2);g.stroke()});g.fillStyle='#35d6ff';g.fillText(p.name,8,52)}}
  if(on.Liquidations)liqs.filter(q=>q.k===a).forEach(q=>{let i=C.length-1;while(i>0&&C[i][0]>q.t)i--;const x=X(i),y=Y(q.p);if(x==null||y==null)return;g.fillStyle=q.long?'rgba(246,70,93,.7)':'rgba(14,203,129,.7)';g.beginPath();g.arc(x,y,Math.min(14,2+Math.sqrt(q.usd)/80),0,7);g.fill()});
- liqTags(g,Y);priceTags(g,Y,right);zoneDraw(g,Y,right,Hh);g.restore();
+ priceTags(g,Y,right);zoneDraw(g,Y,right,Hh);liqTags(g,Y);g.restore();
 }
 
 /* panels */
@@ -1160,7 +1163,7 @@ const weak=(name,tfr)=>['1m','3m','5m'].includes(tfr)&&(name==='Score'||name==='
 const dayStop=(closed,now)=>closed.filter(t=>t.roe<0&&new Date(t.at).toDateString()===new Date(now).toDateString()).length>=2;
 const safeLev=(gap,px)=>Math.floor(1/(gap/px+.005));
 /* END-GUARD */
-const stopped=()=>dayStop(store.closed||[],Date.now()),practising=()=>store.practice!==false;
+const stopped=()=>false /* no daily limit, at the owner's request */,practising=()=>store.practice!==false;
 const DONE_TEXT='2 losses today. Real orders from here are off.';
 /* MY-PNL */
 /* move in your favour, less 0.05% fee each side, times leverage = result on the money you put in */
@@ -1314,7 +1317,7 @@ function safeTick(){
   if(x.name!=='Mine'&&s!=null&&x.d*(tick-s)<=0&&x.d*(s-x.stop)>0&&x.d*(tick-x.stop)>0){const key=['safe',x.name,a,tf,x.time].join();if(!told.has(key)){told.add(key);$('banner').textContent=`${names[x.name]}: price reached the safe exit ${usd(s)}. Consider closing. Tap to close.`;$('banner').hidden=false;ring()}}}
 }
 setInterval(safeTick,1000);
-const VERSION='17.12-50';
+const VERSION='17.12-52';
 async function newer(){try{const r=await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'});if(!r.ok)return;const m=(await r.text()).match(/const VERSION='([^']+)'/);if(m&&m[1]!==VERSION)$('update').hidden=false}catch(e){}}
 $('update').onclick=()=>location.replace(location.pathname+'?v='+Date.now());
 setTimeout(newer,3000);setInterval(newer,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)newer()});
@@ -1569,7 +1572,7 @@ function zoneDraw(g,Y,right,H){
  g.save();g.fillStyle='rgba(255,176,0,.16)';g.fillRect(0,y1,right,Math.max(3,y2-y1));
  g.strokeStyle='#e09600';g.lineWidth=1.2;g.setLineDash([5,3]);g.strokeRect(.5,y1,right-1,Math.max(3,y2-y1));
  const text=`NEXT ${z.d>0?'BUY':'SELL'} ZONE${y2<0?' ↑':y1>H-28?' ↓':''}`,y=Math.max(11,Math.min(H-34,y1-3));
- g.setLineDash([]);g.font='bold 9px system-ui,sans-serif';g.lineWidth=3;g.strokeStyle=HALO();g.strokeText(text,6,y);g.fillStyle=lightOn?'#8a5a00':'#ffc14d';g.fillText(text,6,y);g.restore();
+ g.setLineDash([]);g.font='bold 9px system-ui,sans-serif';g.lineWidth=3;g.strokeStyle=HALO();g.strokeText(text,right*.45,y);g.fillStyle=lightOn?'#8a5a00':'#ffc14d';g.fillText(text,right*.45,y);g.restore();
 }
 /* END-NEXT-ZONE */
 /* SCANNER */
