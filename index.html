@@ -64,6 +64,7 @@ body.p-Chart #planLine{margin-top:4px;padding:5px 9px;line-height:1.3}
 body.full #top,body.full #tabbar,body.full #planLine{display:none}
 body.full.p-Chart .app{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 #banner{position:fixed;left:8px;right:8px;bottom:calc(70px + env(safe-area-inset-bottom,0px));z-index:30;margin:0}
+.advice{margin-top:10px;padding:9px;border:1px solid var(--acc);border-radius:8px}.advice p{margin-top:4px}
 </style></head><body>
 <div class="app">
  <header id="top"></header><div id="pChart"></div><div id="pSetups" hidden></div><div id="pLiq" hidden></div><div id="pNews" hidden></div>
@@ -564,22 +565,39 @@ function marketStrip(){
 }
 /* trade plans: what is open, what is forming, and which one is drawn on the chart */
 let picked=null,drawn=null,shown='';
+/* ADVICE-ENGINE */
+/* Managing an open trade. Each rule is used only where it helped, or did no harm, in tests on past BTC prices. */
+const COST_OK={Core:['5m','15m'],Score:['15m'],Breakout:['5m','15m']};
+function advise(q,tfr,px,closes,score){
+ const d=q.d,R=Math.abs(q.entry-q.first),oneR=q.entry+d*R,best=closes.reduce((m,c)=>Math.max(m,d*(c-q.entry)),-Infinity),lines=[];let act='HOLD',cls='';
+ if(q.t1==null){lines.push(`Target 1 is done. Keep your stop at cost (${usd(q.entry)}) and hold the rest for TP2.`);act='HOLD THE REST'}
+ else if(best>=R&&COST_OK[q.name].includes(tfr)){act='MOVE STOP TO COST';cls='up';lines.push(`A candle closed one full risk in profit. Move your stop to ${usd(q.entry)}.`);if(d*(px-q.entry)<=0)lines.push('Price is back at your entry: if you moved the stop, you are out.')}
+ else if(COST_OK[q.name].includes(tfr))lines.push(`Keep your stop at ${usd(q.stop)}. Move it to cost after a candle closes beyond ${usd(oneR)}.`);
+ else lines.push(`Keep your stop at ${usd(q.stop)} until TP1. ${tfr==='1h'?'Moving it to cost early did worse on 1H in tests.':'Moving it early has not shown a benefit here.'}`);
+ if(score*d<=-2){
+  if(tfr==='1h'){act='EXIT EARLY';cls='down';lines.push('Chart signals have turned against this trade. Leaving early did better on 1H in tests.')}
+  else lines.push('Warning: chart signals are turning against you. Leaving early did not reliably help on short charts; your stop protects you.')}
+ lines.push('At TP2, close all. Holding past it showed no reliable gain.');
+ return{act,cls,text:lines.join(' ')};
+}
+/* END-ADVICE-ENGINE */
 function makePlans(){
  const px=tick||C.at(-1)?.[4],act=[],pend=[],notes=[];if(!px||stale()||!A)return{act,pend,notes:['Waiting for live data.']};
  if(!TRIG.includes(tf))notes.push('Core Setup works on 1m, 3m, 5m and 15m charts only.');
  else if(K){const o=K.o,b=K.box,status=$('cAct').textContent;
-  if(o)act.push({name:'Core',d:o.d,status,entry:o.entry,stop:o.stop,t1:o.half?null:o.t1,t2:o.t2,time:K.c[o.i][0],why:$('cText').textContent});
+  if(o)act.push({name:'Core',d:o.d,status,first:o.first,entry:o.entry,stop:o.stop,t1:o.half?null:o.t1,t2:o.t2,time:K.c[o.i][0],why:$('cText').textContent});
   else{if(status==='EXIT NOW')notes.push('Core Setup: the trade just ended. Close it if you are still in.');
    if(b&&b.d&&!b.done){const d=b.d,edge=d>0?b.top:b.bot,far=d>0?Math.min(b.bot,b.ext??b.bot):Math.max(b.top,b.ext??b.top),stop=far-d*.1*b.atr,R=d*(edge-stop);
     pend.push({name:'Core',d,status:b.tap!=null||d*(px-edge)<=0?'TAPPED, NEEDS CANDLE':'WAITING FOR TAP',entry:edge,stop,t1:edge+d*1.5*R,t2:edge+d*3*R,time:b.t,why:`Price must tap ${usd(edge)}, then a ${tf} candle must close ${d>0?'green above':'red below'} it. The box expires when the hour ends.`})}
    else notes.push('Core Setup: nothing forming. '+$('cText').textContent)}}
  const o=A.e.o,score=A.f.reduce((q,v)=>q+v,0),status=$('action').textContent;
- if(o)act.push({name:'Score',d:o.d,status,entry:o.entry,stop:o.stop,t1:o.half?null:o.t1,t2:o.t2,time:A.done[o.i][0],why:$('advice').textContent});
+ if(o)act.push({name:'Score',d:o.d,status,first:o.first,entry:o.entry,stop:o.stop,t1:o.half?null:o.t1,t2:o.t2,time:A.done[o.i][0],why:$('advice').textContent});
  else{if(status==='EXIT NOW')notes.push('Score setup: the trade just ended. Close it if you are still in.');
   const d=Math.sign(score),n=Math.abs(score);
   if(n===2||n===3){const R=1.5*A.X.I.atr[A.n];pend.push({name:'Score',d,status:`SCORE ${n} OF 4`,entry:px,stop:px-d*R,t1:px+d*1.5*R,t2:px+d*3*R,time:C.at(-1)[0],moving:true,why:`${4-n} more factor${n===3?'':'s'} must turn ${d>0?'bullish':'bearish'} on a closed candle. Levels move with price until then.`})}
   else if(status!=='EXIT NOW')notes.push(n>=4?'Score setup: its last trade is over. It waits for the score to reset.':'Score setup: nothing forming (score under 2 of 4).')}
  breakPlan(px,act,pend,notes);
+ const sum=A.f.reduce((q,v)=>q+v,0);act.forEach(x=>{if(x.first!=null&&/^(HOLD|ENTER)/.test(x.status))x.advice=advise(x,tf,px,C.slice(0,-1).filter(c=>c[0]>x.time).map(c=>c[4]),sum);if(x.advice&&x.status.startsWith('ENTER')&&x.advice.act==='HOLD')x.advice.act='ENTER AND SET THE STOP'});
  act.sort((x,y)=>y.status.startsWith('ENTER')-x.status.startsWith('ENTER')||y.time-x.time);
  return{act,pend,notes};
 }
@@ -596,7 +614,7 @@ function breakState(px){
 }
 function breakPlan(px,act,pend,notes){
  const B=A.brk,o=B.o,n=A.n,atr=A.X.I.atr[n],status=breakState(px);
- if(o){act.push({name:'Breakout',d:o.d,status,entry:o.entry,stop:o.stop,t1:o.half?null:o.t1,t2:o.t2,time:A.done[o.i][0],why:`A ${tf} candle closed ${o.d>0?'above':'below'} ${usd(o.level)}, the ${o.d>0?'highest high':'lowest low'} of the 20 before it.${status.startsWith('HOLD')?' Not in yet? Do not chase.':''}`});return}
+ if(o){act.push({name:'Breakout',d:o.d,status,first:o.first,entry:o.entry,stop:o.stop,t1:o.half?null:o.t1,t2:o.t2,time:A.done[o.i][0],why:`A ${tf} candle closed ${o.d>0?'above':'below'} ${usd(o.level)}, the ${o.d>0?'highest high':'lowest low'} of the 20 before it.${status.startsWith('HOLD')?' Not in yet? Do not chase.':''}`});return}
  if(status==='EXIT NOW')notes.push('Breakout: the trade just ended. Close it if you are still in.');
  const d=B.up-px<=px-B.down?1:-1,level=d>0?B.up:B.down,R=Math.max(.5*atr,.0012*level),broke=d*(px-level)>0;
  pend.push({name:'Breakout',d,status:broke?'BROKE, WAIT FOR CLOSE':'WAITING FOR BREAK',entry:level,stop:level-d*R,t1:level+d*1.5*R,t2:level+d*3*R,time:C.at(-1)[0],why:`BUY if a ${tf} candle closes above ${usd(B.up)}. SELL if one closes below ${usd(B.down)}. ${broke?'Price is through the level now; wait for the candle to close.':''}`});
@@ -607,6 +625,7 @@ function announce(){
  if(!A||stale()||!C.length)return;const px=tick;if(!px)return;
  const say=(key,text)=>{if(told.has(key))return;told.add(key);$('banner').textContent=text+' Tap to close.';$('banner').hidden=false;beep()};
  for(const [name,state,o] of [['Score setup',$('action').textContent,A.e.o],['Breakout',breakState(px),A.brk.o]])if(o&&state.startsWith('ENTER'))say([name,a,tf,A.done[o.i][0]].join(),`${name}: ${state} ${a} at ${usd(o.entry)}. Stop ${usd(o.stop)}.`);
+ for(const q of makePlans().act)if(q.advice&&(q.advice.act==='MOVE STOP TO COST'||q.advice.act==='EXIT EARLY'))say([q.advice.act,q.name,a,tf,q.time].join(),`${names[q.name]}: ${q.advice.act} on ${a}.`);
  const up=px>A.brk.up,dn=px<A.brk.down;if(!A.brk.o&&(up||dn))say(['break',a,tf,C.at(-1)[0]].join(),`${a} broke ${up?'above '+usd(A.brk.up):'below '+usd(A.brk.down)}. Wait for the ${tf} candle to close before entering.`);
 }
 for(const e of ['touchend','click'])addEventListener(e,()=>{try{audio=audio||new AudioContext();audio.resume()}catch(x){}},{passive:true});
@@ -616,7 +635,7 @@ function planCard(q,pending){
  const d=el('div',null,'plan '+(q.d>0?'up':'down')),head=el('div',null,'head');head.append(el('span',`${names[q.name]} · ${q.d>0?'BUY':'SELL'}`),el('span',q.status,q.status.startsWith('EXIT')?'down':tone(q.d)));
  const g=el('div',null,'grid');g.append(cell(pending?'Entry about':'Entry',usd(q.entry)),cell('Stop loss',usd(q.stop)),cell('Price now','–'),cell('TP1: close half',q.t1==null?'done':usd(q.t1)),cell('TP2: close rest',usd(q.t2)),cell('Stop distance',q.entry===q.stop?'at entry':(Math.abs(q.entry-q.stop)/q.entry*100).toFixed(2)+'%'));g.children[2].dataset.px=1;
  const rec=recordOf(q.name),lev=num('lev',1,125);
- d.append(head,g,el('p',q.why));
+ d.append(head,g);if(q.advice){const box=el('div',null,'advice');box.append(el('b','What to do now: '+q.advice.act,q.advice.cls),el('p',q.advice.text));d.append(box)}d.append(el('p',q.why));
  if(pending||q.status.startsWith('ENTER')){const z=plan(q,q.entry,num('cap',0,1e12),num('risk',0,100)/100,lev);d.append(el('p',z.unsafe?`At ${lev}x you are liquidated before the stop. Use ${z.safe}x or less.`:`At ${lev}x liquidation is near ${usd(z.liq)}, beyond the stop.`,z.unsafe?'down':'mute'))}
  if(rec)d.append(el('p',`Recent record on ${tf}: ${rec[2]} of ${rec[1]} won, ${rec[3]} after fees, no leverage.`,'mute'));
  const b=el('button',drawn===q.name?'Shown on chart':'Show on chart');b.onclick=()=>{picked=q.name;view=q.name==='Core'?'core':'mine';tab('Chart')};d.append(b);return d;
@@ -675,6 +694,7 @@ function chartLine(){
  const px=tick||C.at(-1)?.[4];
  if(!near&&c&&px&&c.status.startsWith('HOLD')){const move=c.d*(px-c.entry),next=c.t1??c.t2;
   sub.textContent=`Already in. Now ${move>=0?'profit':'loss'} ${usd(Math.abs(move))} · ${c.t1==null?'TP2':'TP1'} ${usd(Math.abs(next-px))} away · Stop ${usd(Math.abs(px-c.stop))} away`;sub.className=move>=0?'up':'down'}
+ if(!near&&c?.advice&&!/^(HOLD|ENTER)/.test(c.advice.act)||!near&&c?.advice?.act==='HOLD THE REST'){sub.textContent=c.advice.act+' · '+sub.textContent;sub.className=c.advice.cls}
  if(near)sub.className='down';$('planLine').replaceChildren(head,sub);
  const n=q.act.length;$('bSetups').querySelector('span').textContent=n?`Setups (${n})`:'Setups';
 }
