@@ -70,7 +70,12 @@ body.full.p-Chart .app{padding-top:env(safe-area-inset-top,0px);padding-bottom:e
 .advice{margin-top:10px;padding:9px;border:1px solid var(--acc);border-radius:8px}.advice p{margin-top:4px}
 #update{width:100%;background:#ffd166;color:#111;font-weight:800;margin-top:6px;flex:none}
 .myrow{display:grid;grid-template-columns:auto 1fr 1fr;gap:8px;margin-top:8px}.myrow label{display:block;min-width:0;font-size:11px;color:var(--mute)}.myrow input,.myrow select{display:block;width:100%;box-sizing:border-box;margin-top:3px;font:inherit;font-size:16px;color:var(--fg);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:6px}
-#mineRow{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:4px;flex:none}#mineRow button{padding:8px;font-weight:700}#mineRow button[hidden]+button{grid-column:1 / -1}#mIn{border-color:var(--up)}#mOut{border-color:var(--down)}body.full #mineRow{display:none}
+#mineRow{display:flex;gap:8px;margin-top:6px;padding:6px;flex:none;background:#0e1630;border:1px solid var(--line);border-radius:16px}
+#mineRow button{flex:1;min-height:48px;border:0;border-radius:11px;font-size:16px;font-weight:800;color:#fff}
+#mIn{background:linear-gradient(180deg,#178a70,#0f6450)}#mOut{background:linear-gradient(180deg,#c13d4b,#93283a)}
+#mineRow #mTest{flex:0 0 52px;font-size:20px;background:#1b2547}#mineRow button:active{filter:brightness(1.3)}
+body.p-Chart #banner{bottom:calc(136px + env(safe-area-inset-bottom,0px))}
+body.full #mineRow{display:none}
 </style></head><body>
 <div class="app">
  <header id="top"></header><button id="update" hidden>New version ready. Tap to update.</button><div id="pChart"></div><div id="pSetups" hidden></div><div id="pLiq" hidden></div><div id="pNews" hidden></div>
@@ -791,7 +796,7 @@ function safeTick(){
   if(s!=null&&x.d*(tick-s)<=0&&x.d*(s-x.stop)>0&&x.d*(tick-x.stop)>0){const key=['safe',x.name,a,tf,x.time].join();if(!told.has(key)){told.add(key);$('banner').textContent=`${names[x.name]}: price reached the safe exit ${usd(s)}. Consider closing. Tap to close.`;$('banner').hidden=false;beep()}}}
 }
 setInterval(safeTick,1000);
-const VERSION='17.12-20';
+const VERSION='17.12-21';
 async function newer(){try{const r=await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'});if(!r.ok)return;const m=(await r.text()).match(/const VERSION='([^']+)'/);if(m&&m[1]!==VERSION)$('update').hidden=false}catch(e){}}
 $('update').onclick=()=>location.replace(location.pathname+'?v='+Date.now());
 setTimeout(newer,3000);setInterval(newer,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)newer()});
@@ -892,7 +897,7 @@ const PAGES={Chart:$('pChart'),Setups:$('pSetups'),Liq:$('pLiq'),News:$('pNews')
  $('top').append($('price').closest('.row.between'),$('status'),mini,$('banner'));
  const line=el('button');line.id='planLine';
  const mineRow=el('div');mineRow.id='mineRow';const inB=el('button','✚ I entered');inB.id='mIn';const outB=el('button','✓ I exited');outB.id='mOut';mineRow.append(inB,outB);
- PAGES.Chart.append(views,$('tfs'),line,mineRow,$('tv'),$('mine'));
+ PAGES.Chart.append(views,$('tfs'),line,$('tv'),$('mine'),mineRow);
  const warn=el('section',null,'box');warn.append($('levWarn'),help);
  const lead=el('section',null,'box');lead.id='leadBox';
  PAGES.Setups.append(lead,$('actBox'),$('myBox'),$('pendBox'),$('nextBox'),$('regime'),warn,size,$('core'),$('bb'),log,alert,journal);
@@ -922,7 +927,7 @@ function chartLine(){
  if(!near&&A&&!off&&!A.brk.o)$('planLine').append(el('span',`Next: buy above ${usd(A.brk.up)} · sell below ${usd(A.brk.down)}`));
  if(!near&&q.act.length&&!store.mine?.[a]&&q.act.every(x=>x.status.startsWith('HOLD')))$('planLine').append(el('span','Not in this trade? Do not join late. Wait for the next ENTER.'));
  $('mIn').hidden=!!store.mine?.[a];
- if(!$('mTest')){const b=el('button','🔔 Test alert');b.id='mTest';b.onclick=()=>{try{audio=audio||new AudioContext();audio.resume()}catch(e){}const px=tick||C.at(-1)?.[4];if(px)enterShow({name:'Sample',d:1,entry:px,stop:px*.996,t1:px*1.006,t2:px*1.012},'test',true)};$('mineRow').append(b)}
+ if(!$('mTest')){const b=el('button','🔔');b.id='mTest';b.setAttribute('aria-label','Test alert');b.onclick=()=>{try{audio=audio||new AudioContext();audio.resume()}catch(e){}const px=tick||C.at(-1)?.[4];if(px)enterShow({name:'Sample',d:1,entry:px,stop:px*.996,t1:px*1.006,t2:px*1.012},'test',true)};$('mineRow').append(b)}
  if(!near&&c&&!q.act.some(x=>x.name===c.name))$('planLine').replaceChildren(...waitLines(c));
  const n=q.act.length;$('bSetups').querySelector('span').textContent=n?`Setups (${n})`:'Setups';
 }
