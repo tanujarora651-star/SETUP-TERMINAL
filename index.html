@@ -706,8 +706,7 @@ function leadPanel(){
  const q=makePlans(),now=q.act.find(x=>x.status.startsWith('ENTER')),wait=nextPlan()||q.pend.find(x=>!x.moving),run=q.act[0],x=now||wait||run;
  const soon=upcoming(Date.now())[0],quiet=soon&&soon.t-Date.now()<=QUIET,off=stale();
  let title='Waiting for live data',how='Do not trade until it says Live.',rows=[];
- if(stopped()){title='DONE FOR TODAY';how=DONE_TEXT}
- else if(!off&&quiet){title='NO NEW TRADE';how=`News soon: ${soon.name}.`}
+ if(!off&&quiet){title='NO NEW TRADE';how=`News soon: ${soon.name}.`}
  else if(!off&&x){const side=x.d>0?'BUY':'SELL',where=x.d>0?'above':'below';
   title=x===now?`ENTER NOW · ${side}`:x===wait?`WAIT · next trade is a ${side}`:`${names[x.name]} · ${x.status}`;
   how=x===now?'The rule is met. Set the stop first.':x!==wait?(x.status.startsWith('SKIP')?'Weak in testing on this chart. Do not take it.':'This trade is already running. Do not join late.'):x.next?`${side} only if a ${tf} candle closes ${where} the entry price.`:`${side} only if price taps the entry and a ${tf} candle confirms.`;
@@ -715,6 +714,7 @@ function leadPanel(){
   if(x.d<0)rows[2].firstChild.textContent='Exit 1: buy back half'}
  else if(!off){title='NO SETUP YET';how='Tap a timeframe on the Chart tab, or wait for the next candle.'}
  const key=JSON.stringify([title,how,rows.map(r=>r.textContent),a,tf]);if(key===leadShown)return;leadShown=key;
+ if(stopped())how=`${DONE_TEXT} ${how}`;
  const head=el('b',`${a} · ${tf} · ${title}`,!off&&!quiet&&x?tone(x.d):''),grid=el('div',null,'grid');grid.append(...rows);
  $('leadBox').replaceChildren(el('div','Your entry and exit','mute'),head,el('p',how),grid);
 }
@@ -919,7 +919,7 @@ const dayStop=(closed,now)=>closed.filter(t=>t.roe<0&&new Date(t.at).toDateStrin
 const safeLev=(gap,px)=>Math.floor(1/(gap/px+.005));
 /* END-GUARD */
 const stopped=()=>dayStop(store.closed||[],Date.now()),practising=()=>store.practice!==false;
-const DONE_TEXT='2 losing trades today. No more ENTER alerts or orders until tomorrow.';
+const DONE_TEXT='2 losses today. Real orders from here are off.';
 /* MY-PNL */
 /* move in your favour, less 0.05% fee each side, times leverage = result on the money you put in */
 function myPnl(d,entry,px,lev,margin){
@@ -936,7 +936,7 @@ function openMine(d,recordOnly){
  choosing=false;const atr=A?.X.I.atr[A.n],q=onChart&&onChart.d===d&&onChart.name!=='Mine'?onChart:null,st=q?.first??q?.stop;
  if(!tick||!atr||stale())return toast('Wait until it says Live.');
  const stop=st&&d*(tick-st)>0?st:+(tick-d*1.5*atr).toFixed(1),m=newMine(d,tick,stop);if(!m)return;
- if(store.bx?.apiKey&&!practising()&&!recordOnly){drawBoard();return bxAsk(d,stop,q?.name??null)}
+ if(store.bx?.apiKey&&!practising()&&!stopped()&&!recordOnly){drawBoard();return bxAsk(d,stop,q?.name??null)}
  store.mine=store.mine||{};store.mine[a]={...m,tf,setup:q?.name??null,time:C.at(-1)[0],lev:store.lastLev||100,margin:store.lastMargin||null};
  save();picked='Mine';shown='';plansPanel();paint();drawBoard();
  toast(`Tracking your ${d>0?'buy':'sell'} at ${usd(tick)}. Stop ${usd(stop)}. Put the same stop on your exchange. Tap Edit if your price was different.`);
@@ -1072,7 +1072,7 @@ function safeTick(){
   if(x.name!=='Mine'&&s!=null&&x.d*(tick-s)<=0&&x.d*(s-x.stop)>0&&x.d*(tick-x.stop)>0){const key=['safe',x.name,a,tf,x.time].join();if(!told.has(key)){told.add(key);$('banner').textContent=`${names[x.name]}: price reached the safe exit ${usd(s)}. Consider closing. Tap to close.`;$('banner').hidden=false;ring()}}}
 }
 setInterval(safeTick,1000);
-const VERSION='17.12-31';
+const VERSION='17.12-32';
 async function newer(){try{const r=await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'});if(!r.ok)return;const m=(await r.text()).match(/const VERSION='([^']+)'/);if(m&&m[1]!==VERSION)$('update').hidden=false}catch(e){}}
 $('update').onclick=()=>location.replace(location.pathname+'?v='+Date.now());
 setTimeout(newer,3000);setInterval(newer,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)newer()});
@@ -1106,19 +1106,18 @@ function alarm(rank,key,cls,title,line,rows,note,extra,test){
 }
 /* one tap from the ENTER screen: track the fill so the exit alarms follow your price */
 function takeIt(q){
- if(store.bx?.apiKey&&!practising())return bxAsk(q.d,q.stop,q.name);
+ if(store.bx?.apiKey&&!practising()&&!stopped())return bxAsk(q.d,q.stop,q.name);
  const m=newMine(q.d,tick,q.stop);silence();if(!m)return toast('Price is already past the stop. Do not enter.');
  store.mine=store.mine||{};store.mine[a]={...m,tf,setup:q.name,time:C.at(-1)[0]};save();picked='Mine';shown='';plansPanel();paint();
  toast(`Tracking your ${q.d>0?'buy':'sell'} at ${usd(tick)}. You will be alerted to book or exit.`);
 }
 function enterShow(q,key,test){
  const far=Math.abs(q.entry-q.stop)/q.entry>.006;let mine=null;
- if(!test&&!store.mine?.[a]){mine=el('button',store.bx?.apiKey&&!practising()?'▶ Place REAL order':'✚ I entered, watch my exit');mine.id='eTake';mine.onclick=()=>takeIt(q)}
+ if(!test&&!store.mine?.[a]){mine=el('button',store.bx?.apiKey&&!practising()&&!stopped()?'▶ Place REAL order':'✚ I entered, watch my exit');mine.id='eTake';mine.onclick=()=>takeIt(q)}
  return alarm(1,key,q.d>0?'buy':'sell',`ENTER NOW · ${q.d>0?'BUY':'SELL'}`,`${a} · ${names[q.name]||q.name} · ${tf}`,[`Entry ${usd(q.entry)}`,`Stop ${usd(q.stop)}`,`${q.t1==null?'':'TP1 '+usd(q.t1)+' · '}TP2 ${usd(q.t2)}`],
-  far?'At 100x you would be liquidated before this stop. Use 10x or less.':'Set the stop on your exchange first.',mine,test);
+  (stopped()&&!test?'You have 2 losses today. Skipping this is fine. ':'')+(far?'At 100x you would be liquidated before this stop. Use 10x or less.':'Set the stop on your exchange first.'),mine,test);
 }
 function enterWatch(px){
- if(stopped())return;
  const soon=upcoming(Date.now())[0],quiet=soon&&soon.t-Date.now()<=QUIET,acts=makePlans().act.filter(q=>q.status.startsWith('ENTER'));
  for(const q of acts){const key=[q.name,a,tf,q.time].join();if(told.has(key))continue;
   if(quiet){told.add(key);$('banner').textContent=`${names[q.name]} signalled, but ${soon.name} is close. Do not enter. Tap to close.`;$('banner').hidden=false}else if(enterShow(q,key))told.add(key)}
@@ -1241,7 +1240,7 @@ function chartLine(){
  if(!near&&A&&!off&&!A.brk.o)$('planLine').append(el('span',`Next: buy above ${usd(A.brk.up)} · sell below ${usd(A.brk.down)}`));
  if(!near&&q.act.length&&!store.mine?.[a]&&q.act.every(x=>x.status.startsWith('HOLD')))$('planLine').append(el('span','Not in this trade? Do not join late. Wait for the next ENTER.'));
  if(!near&&!off&&!c&&weak('Breakout',tf))$('planLine').replaceChildren(el('b',`WAIT · ${tf} chart`),el('span','Only ★ Core Setup gives entries here. Use 15m for more.'));
- if(stopped()&&!store.mine?.[a])$('planLine').replaceChildren(el('b','DONE FOR TODAY','down'),el('span',DONE_TEXT));
+ if(stopped()&&!store.mine?.[a])$('planLine').prepend(el('span',DONE_TEXT,'down'));
  $('mIn').hidden=!!store.mine?.[a];
  if(!$('mTest')){const b=el('button','🔔');b.id='mTest';b.setAttribute('aria-label','Test alert');b.onclick=()=>{try{audio=audio||new AudioContext();audio.resume()}catch(e){}const px=tick||C.at(-1)?.[4];if(px)enterShow({name:'Sample',d:1,entry:px,stop:px*.996,t1:px*1.006,t2:px*1.012},'test',true)};$('mineRow').append(b)}
  if(!near&&c&&!q.act.some(x=>x.name===c.name))$('planLine').replaceChildren(...waitLines(c));
