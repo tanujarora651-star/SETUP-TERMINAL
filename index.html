@@ -30,9 +30,14 @@ body{margin:0}#main{position:relative;height:62vh;min-height:400px}#ov{position:
 <div class="app">
  <div class="row between"><div class="row"><button id="wBTC">BTCUSDT</button><button id="wXAU">Gold XAUUSDT</button></div><div style="text-align:right"><div class="num" id="price">–</div><div class="num" id="chg"></div></div></div>
  <div class="mute" id="status">Connecting to Binance…</div><div id="banner" hidden></div>
- <div class="strip" id="tfs"></div><div class="strip" id="inds"></div>
+ <div class="strip"><button id="vTV">TradingView chart</button><button id="vMine">Levels &amp; FVG chart</button></div>
+ <div class="strip" id="tfs"></div>
+ <div id="tv" style="height:70vh;min-height:460px;margin-top:6px"></div>
+ <div id="mine" hidden>
+ <div class="strip" id="inds"></div>
  <div id="chartwrap"><div id="legend"></div><div id="main"><canvas id="ov"></canvas></div><div id="sub"></div></div>
  <div class="strip"><button id="subBtn">Lower panel: RSI</button><button id="tDraw">Draw level</button><button id="clear">Clear levels</button><button id="fit">Reset view</button></div>
+ </div>
  <section class="box"><div class="mute">BLACK BOX SETUP (every factor shown)</div><div id="action">–</div><p id="advice"></p><div class="grid" id="levels"></div><div class="scroll"><table><tbody id="factors"></tbody></table></div>
   <p class="mute" id="record"></p>
   <label for="cap">Capital (USD)</label><input id="cap" type="number" value="1000" min="0"><label for="risk">Risk per trade (%)</label><input id="risk" type="number" value="1" min="0" max="100" step="0.5"><p id="size"></p><button id="log">Add to journal</button></section>
@@ -265,7 +270,21 @@ function connect(g){
 }
 function frame(){requestAnimationFrame(frame);if(!dirty||!C.length)return;dirty=false;const k=C.at(-1);S.c.update({time:T(k[0]),open:k[1],high:k[2],low:k[3],close:k[4]});header()}
 const autoFit=()=>{main.priceScale('right').applyOptions({autoScale:true});low.priceScale('right').applyOptions({autoScale:true})};
-async function load(){autoFit();
+let view='tv',tvKey='';
+const TVI={'1m':'1','5m':'5','15m':'15','1h':'60','4h':'240','1d':'D'};
+function tvDraw(){
+ const key=a+tf;if(view!=='tv'||key===tvKey)return;tvKey=key;
+ const box=document.createElement('div');box.className='tradingview-widget-container';box.style.cssText='height:100%;width:100%';
+ const inner=document.createElement('div');inner.className='tradingview-widget-container__widget';inner.style.cssText='height:100%;width:100%';
+ const sc=document.createElement('script');sc.src='https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js';sc.async=true;
+ sc.textContent=JSON.stringify({autosize:true,symbol:'BINANCE:'+SYM[a]+'.P',interval:TVI[tf],timezone:'Asia/Kolkata',theme:'dark',style:'1',locale:'en',allow_symbol_change:true,hide_side_toolbar:false,withdateranges:true,studies:['STD;EMA'],support_host:'https://www.tradingview.com'});
+ sc.onerror=()=>{tvKey='';inner.textContent='TradingView did not load. Use the Levels & FVG chart.'};
+ box.append(inner,sc);$('tv').replaceChildren(box);
+}
+function show(v){view=v;$('tv').hidden=v!=='tv';$('mine').hidden=v!=='mine';press($('vTV'),v==='tv');press($('vMine'),v==='mine');
+ if(v==='tv')tvDraw();else{autoFit();paint();if(C.length)main.timeScale().setVisibleLogicalRange({from:C.length-110,to:C.length+8})}}
+$('vTV').onclick=()=>show('tv');$('vMine').onclick=()=>show('mine');
+async function load(){autoFit();tvDraw();
  const g=++gen;if(ws){ws.close();ws=null}C=[];D=[];M={};A=null;tick=null;fail='';flow=[];lastMsg=0;$('price').textContent='–';$('chg').textContent='';
  S.c.setData([]);S.c.setMarkers([]);[S.vol,S.e20,S.e50,S.bu,S.bl,S.vw,P.h,P.a,P.b].forEach(s=>s.setData([]));lines.forEach(l=>S.c.removePriceLine(l));lines=[];panels();
  try{const [c,d]=await Promise.all([klines(SYM[a],tf,1500),klines(SYM[a],'1d',120)]);if(g!==gen)return;C=c;D=d;analyse();paint();header();main.timeScale().setVisibleLogicalRange({from:C.length-110,to:C.length+8});connect(g);higher(g)}
@@ -282,5 +301,5 @@ $('setAl').onclick=()=>{const p=+$('al').value,px=tick||C.at(-1)?.[4];if(!(p>0)|
 $('banner').onclick=()=>$('banner').hidden=true;
 $('log').onclick=()=>{const o=A?.e.o;if(!o||stale())return;store.journal.push({time:Date.now(),name:(o.d>0?'Buy ':'Sell ')+a+' '+tf,entry:o.entry,stop:o.stop,t1:o.t1,out:'Open'});save();lists()};
 setInterval(panels,500);setInterval(()=>higher(gen),60000);setInterval(()=>{if(C.length){analyse();paint()}},15000);
-lists();load();overlay();frame();
+lists();show('tv');load();overlay();frame();
 </script></body></html>
