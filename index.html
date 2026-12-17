@@ -65,6 +65,7 @@ body.full #top,body.full #tabbar,body.full #planLine{display:none}
 body.full.p-Chart .app{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 #enter{position:fixed;left:12px;right:12px;top:calc(60px + env(safe-area-inset-top,0px));z-index:50;border-radius:14px;padding:18px;background:#0d1117;color:#fff;border:4px solid #26a69a;box-shadow:0 10px 40px #000c;text-align:center}
 #enter.sell{border-color:#ef5350}#enter h2{margin:0 0 6px;font-size:30px;color:#26a69a}#enter.sell h2{color:#ef5350}#enter p{margin:6px 0;font-size:22px;font-weight:700}#enter small{display:block;margin:10px 0;color:#ffd166}#enter button{width:100%;padding:14px;font-size:18px}
+#leadBox>b{display:block;font-size:20px;margin:4px 0}#leadBox .grid{grid-template-columns:1fr 1fr}#leadBox .grid b{font-size:19px}
 #banner{position:fixed;left:8px;right:8px;bottom:calc(70px + env(safe-area-inset-bottom,0px));z-index:30;margin:0}
 .advice{margin-top:10px;padding:9px;border:1px solid var(--acc);border-radius:8px}.advice p{margin-top:4px}
 #update{width:100%;background:#ffd166;color:#111;font-weight:800;margin-top:6px;flex:none}
@@ -662,6 +663,24 @@ function nextPanel(){
   return d}):[el('p','Waiting for live data.','mute')]));
 }
 setInterval(nextPanel,1000);
+/* the terminal's own entry and exit, always first on the Setups tab */
+let leadShown='';
+function leadPanel(){
+ const q=makePlans(),now=q.act.find(x=>x.status.startsWith('ENTER')),wait=nextPlan()||q.pend.find(x=>!x.moving),run=q.act[0],x=now||wait||run;
+ const soon=upcoming(Date.now())[0],quiet=soon&&soon.t-Date.now()<=QUIET,off=stale();
+ let title='Waiting for live data',how='Do not trade until it says Live.',rows=[];
+ if(!off&&quiet){title='NO NEW TRADE';how=`News soon: ${soon.name}.`}
+ else if(!off&&x){const side=x.d>0?'BUY':'SELL',where=x.d>0?'above':'below';
+  title=x===now?`ENTER NOW · ${side}`:x===wait?`WAIT · next trade is a ${side}`:`${names[x.name]} · ${x.status}`;
+  how=x===now?'The rule is met. Set the stop first.':x!==wait?'This trade is already running. Do not join late.':x.next?`${side} only if a ${tf} candle closes ${where} the entry price.`:`${side} only if price taps the entry and a ${tf} candle confirms.`;
+  rows=[cell('Entry',usd(x.entry)),cell('Exit if wrong (stop)',usd(x.stop)),cell('Exit 1: sell half',x.t1==null?'done':usd(x.t1)),cell('Exit 2: close all',usd(x.t2))];
+  if(x.d<0)rows[2].firstChild.textContent='Exit 1: buy back half'}
+ else if(!off){title='NO SETUP YET';how='Tap a timeframe on the Chart tab, or wait for the next candle.'}
+ const key=JSON.stringify([title,how,rows.map(r=>r.textContent),a,tf]);if(key===leadShown)return;leadShown=key;
+ const head=el('b',`${a} · ${tf} · ${title}`,!off&&!quiet&&x?tone(x.d):''),grid=el('div',null,'grid');grid.append(...rows);
+ $('leadBox').replaceChildren(el('div','Your entry and exit','mute'),head,el('p',how),grid);
+}
+setInterval(leadPanel,500);
 /* trades you closed yourself: the setup drops them and looks for its next entry */
 const exitKey=(name,time)=>[name,a,tf,time].join();
 function userOut(name,c,oi,i){const at=store.exits?.[exitKey(name,c[oi][0])];return at!=null&&i>oi&&c[i][0]+(c[1][0]-c[0][0])>=at}
@@ -772,7 +791,7 @@ function safeTick(){
   if(s!=null&&x.d*(tick-s)<=0&&x.d*(s-x.stop)>0&&x.d*(tick-x.stop)>0){const key=['safe',x.name,a,tf,x.time].join();if(!told.has(key)){told.add(key);$('banner').textContent=`${names[x.name]}: price reached the safe exit ${usd(s)}. Consider closing. Tap to close.`;$('banner').hidden=false;beep()}}}
 }
 setInterval(safeTick,1000);
-const VERSION='17.12-19';
+const VERSION='17.12-20';
 async function newer(){try{const r=await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'});if(!r.ok)return;const m=(await r.text()).match(/const VERSION='([^']+)'/);if(m&&m[1]!==VERSION)$('update').hidden=false}catch(e){}}
 $('update').onclick=()=>location.replace(location.pathname+'?v='+Date.now());
 setTimeout(newer,3000);setInterval(newer,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)newer()});
@@ -875,7 +894,8 @@ const PAGES={Chart:$('pChart'),Setups:$('pSetups'),Liq:$('pLiq'),News:$('pNews')
  const mineRow=el('div');mineRow.id='mineRow';const inB=el('button','✚ I entered');inB.id='mIn';const outB=el('button','✓ I exited');outB.id='mOut';mineRow.append(inB,outB);
  PAGES.Chart.append(views,$('tfs'),line,mineRow,$('tv'),$('mine'));
  const warn=el('section',null,'box');warn.append($('levWarn'),help);
- PAGES.Setups.append($('actBox'),$('myBox'),$('pendBox'),$('nextBox'),$('regime'),warn,size,$('core'),$('bb'),log,alert,journal);
+ const lead=el('section',null,'box');lead.id='leadBox';
+ PAGES.Setups.append(lead,$('actBox'),$('myBox'),$('pendBox'),$('nextBox'),$('regime'),warn,size,$('core'),$('bb'),log,alert,journal);
  PAGES.Liq.append($('nLiq'),$('liqbook'),$('lc'),real,key,far,pat,mtf);
  PAGES.News.append($('nNews'),$('mkts'),$('mktNote'),$('news'));
  if(foot)PAGES.Setups.append(foot);
