@@ -366,7 +366,7 @@ function paint(){
  liqLines();
  if(view==='ai'){[S.bu,S.bl,S.vw].forEach(q=>q.setData([]));S.e20.setData(ser(I.e20,true));S.e50.setData(ser(I.e50,true));S.e20.applyOptions({color:'#38d6ff'});S.e50.applyOptions({color:'#b07cff'});
   const o=A?.ai.o;S.c.setMarkers((A?A.ai.trades.slice(-8).concat(o?[o]:[]):[]).map(q=>({time:t[q.i],position:q.d>0?'belowBar':'aboveBar',shape:q.d>0?'arrowUp':'arrowDown',color:q.d>0?'#00d9a3':'#ff4d6d',text:q.d>0?'Buy':'Sell'})));
-  planLines(pl);return}
+  keyLevels().forEach(([title,price,color])=>lines.push(S.c.createPriceLine({price,color,title,lineStyle:2,lineWidth:1,axisLabelVisible:true})));planLines(pl);return}
  if(view==='core'){
   K=coreRun();[S.bu,S.bl,S.vw].forEach(q=>q.setData([]));S.c.setMarkers([]);
   if(!K){ // no hour boxes on this chart length: still draw the trade lines and key levels
@@ -391,6 +391,22 @@ function paint(){
  if(o)mk.push({time:t[o.i],position:o.d>0?'belowBar':'aboveBar',shape:o.d>0?'arrowUp':'arrowDown',color:'#eaecef',text:o.d>0?'BUY':'SELL'});
  S.c.setMarkers(mk.sort((x,y)=>x.time-y.time));
 }
+/* the levels most traders watch: the last finished day, week and month */
+function keyLevels(){
+ const {d,w,m}=periods(D),out=[];
+ for(const[q,name,color]of[[d,'Y','#c9d1e8'],[w,'Wk','#ff9f43'],[m,'Mo','#c77dff']])if(q)out.push([name+' high',q.h,color],[name+' low',q.l,color]);
+ return out;
+}
+/* black box: one box for each hour, made from the finished hour before it, fixed once the hour opens */
+function blackBoxes(g,Y,X,right){
+ if(C.length<3)return;const bar=C.at(-1)[0]-C.at(-2)[0];if(bar>HR_MS)return;
+ const boxes=[...hourBoxes(HR).values()].filter(b=>b.t<=C.at(-1)[0]).slice(-9),per=HR_MS/bar;
+ boxes.forEach((b,n)=>{let i=C.length-1;while(i>0&&C[i-1][0]>=b.t)i--;if(C[i][0]<b.t||C[i][0]>=b.t+HR_MS)return;
+  const now=n===boxes.length-1,half=(X(1)-X(0))/2||0,x1=X(i)==null?null:X(i)-half,x2=x1==null?null:x1+per*half*2,y1=Y(b.top),y2=Y(b.bot);if(x1==null||x2==null||y1==null||y2==null)return;
+  g.fillStyle=now?'rgba(17,24,39,.13)':'rgba(17,24,39,.07)';g.fillRect(x1,y1,x2-x1,y2-y1);
+  g.strokeStyle='#111827';g.lineWidth=now?2:1;g.strokeRect(x1,y1,x2-x1,y2-y1);
+  if(now){g.font='bold 9px system-ui,sans-serif';const t='BLACK BOX',x=Math.max(2,Math.min(right-g.measureText(t).width-4,x1));g.lineWidth=3;g.strokeStyle='#fff';g.strokeText(t,x,y2+10);g.fillStyle='#111827';g.fillText(t,x,y2+10);g.font='9px system-ui,sans-serif'}})
+}
 /* boxes, pattern lines and liquidation dots */
 function overlay(){
  requestAnimationFrame(overlay);const cv=$('ov'),box=$('main'),W=box.clientWidth,Hh=box.clientHeight,dp=devicePixelRatio||1;
@@ -399,7 +415,7 @@ function overlay(){
  const ts=main.timeScale(),X=i=>ts.logicalToCoordinate(i),Y=p=>S.c.priceToCoordinate(p),right=ts.width();
  g.save();g.beginPath();g.rect(0,0,right,Hh-28);g.clip();g.font='9px system-ui,sans-serif';
  shade(g,Y,X,right);
- if(view==='ai'){liqTags(g,Y);priceTags(g,Y,right);zonesDraw(g,Y,right,Hh);g.restore();return}
+ if(view==='ai'){blackBoxes(g,Y,X,right);liqTags(g,Y);priceTags(g,Y,right);zonesDraw(g,Y,right,Hh);g.restore();return}
  if(view==='core'){if(K){
   const area=(i0,i1,lo,hi,fill,line,label,mid)=>{let x1=X(i0),x2=X(i1);const y1=Y(hi),y2=Y(lo);if(y1==null||y2==null)return;if(x1==null)x1=0;if(x2==null)x2=right;g.fillStyle=fill;g.fillRect(x1,y1,x2-x1,y2-y1);if(line){g.strokeStyle=line;g.lineWidth=1;g.strokeRect(x1,y1,x2-x1,y2-y1)}
    if(mid!=null){const ym=Y(mid);g.setLineDash([4,3]);g.beginPath();g.moveTo(x1,ym);g.lineTo(x2,ym);g.stroke();g.setLineDash([])}
@@ -860,10 +876,11 @@ setInterval(leadPanel,500);
 let voteShown='';
 function votePanel(){
  const box=$('aiBox');box.hidden=view!=='ai';if(box.hidden||!A)return;
- const t=A.ai.trades,won=t.filter(x=>x.r>0).length,key=JSON.stringify([A.ai.votes,A.zones,a,tf,t.length]);if(key===voteShown)return;voteShown=key;
+ const t=A.ai.trades,won=t.filter(x=>x.r>0).length,key=JSON.stringify([A.ai.votes,A.zones,a,tf,t.length,keyLevels(),Math.floor(C.at(-1)[0]/HR_MS),HR.length]);if(key===voteShown)return;voteShown=key;
  const rows=A.ai.votes.map((v,i)=>{const r=el('div',null,'row between vote');r.append(el('span',AI_NAMES[i]),el('b',v>0?'BUY':v<0?'SELL':'–',v?tone(v):'mute'));return r});
+ const levelGrid=()=>{const box=[...hourBoxes(HR).values()].filter(b=>b.t<=C.at(-1)[0]).at(-1),list=[...box?[['Black box top',box.top],['Black box bottom',box.bot]]:[],...keyLevels()].sort((x,y)=>y[1]-x[1]),n=el('div',null,'votes');n.append(...list.map(([name,p])=>{const r=el('div',null,'row between vote');r.append(el('span',name),el('b',usd(p)));return r}));return n};
  const grid2=el('div',null,'votes');grid2.append(...rows);
- box.replaceChildren(el('b','◆ Claude setup: 20 methods vote'),el('div',aiText(),'mute'),...[['Buy zone',A.zones.buy,'up'],['Sell zone',A.zones.sell,'down']].map(([n,z,cls])=>el('div',z?`${n} ${usd(z.lo)} – ${usd(z.hi)}`:`${n}: none nearby`,cls)),el('div','Price has turned here before. It breaks through about as often as it holds, so wait for a signal and use a stop.','mute'),grid2,el('p',`On the ${tf} candles loaded now: ${t.length} trades, ${won} won, ${pct(t.reduce((q,x)=>q*(1+x.r),1)-1)} after fees, no leverage. Past results do not predict future ones.`,'mute'),el('p','Stops are 2 ATR, often wider than 100x leverage can survive. Use low leverage.','down'));
+ box.replaceChildren(el('b','◆ Claude setup: 20 methods vote'),el('div',aiText(),'mute'),...[['Buy zone',A.zones.buy,'up'],['Sell zone',A.zones.sell,'down']].map(([n,z,cls])=>el('div',z?`${n} ${usd(z.lo)} – ${usd(z.hi)}`:`${n}: none nearby`,cls)),el('div','Price has turned here before. It breaks through about as often as it holds, so wait for a signal and use a stop.','mute'),el('b','Important levels'),levelGrid(),grid2,el('p',`On the ${tf} candles loaded now: ${t.length} trades, ${won} won, ${pct(t.reduce((q,x)=>q*(1+x.r),1)-1)} after fees, no leverage. Past results do not predict future ones.`,'mute'),el('p','Stops are 2 ATR, often wider than 100x leverage can survive. Use low leverage.','down'));
 }
 setInterval(votePanel,500);
 /* trades you closed yourself: the setup drops them and looks for its next entry */
@@ -1219,7 +1236,7 @@ function safeTick(){
   if(x.name!=='Mine'&&s!=null&&x.d*(tick-s)<=0&&x.d*(s-x.stop)>0&&x.d*(tick-x.stop)>0){const key=['safe',x.name,a,tf,x.time].join();if(!told.has(key)){told.add(key);$('banner').textContent=`${names[x.name]}: price reached the safe exit ${usd(s)}. Consider closing. Tap to close.`;$('banner').hidden=false;ring()}}}
 }
 setInterval(safeTick,1000);
-const VERSION='17.12-40';
+const VERSION='17.12-41';
 async function newer(){try{const r=await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'});if(!r.ok)return;const m=(await r.text()).match(/const VERSION='([^']+)'/);if(m&&m[1]!==VERSION)$('update').hidden=false}catch(e){}}
 $('update').onclick=()=>location.replace(location.pathname+'?v='+Date.now());
 setTimeout(newer,3000);setInterval(newer,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)newer()});
