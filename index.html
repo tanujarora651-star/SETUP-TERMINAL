@@ -1299,7 +1299,7 @@ function bookTick(){
   if(cellEl)cellEl.textContent=!r?'–':r.sign?`NOW: ${r.sign}`:r.level?`${usd(r.level.p)} (${r.level.why}) · ${safeText(x,r.level.p)}`:'no level before TP2';
   if(r?.sign&&x.name!=='Mine')say(['turn',x.name,a,tf,C.at(-1)[0]].join(),`${names[x.name]}: ${r.sign} against your trade. Consider booking profit now.`)}
  // price arriving at the level that was being watched
- if(q&&q.name!=='Mine'&&watched&&watched.key===[q.name,a,tf,q.time].join()&&q.d*(tick-watched.p)>=0)say(['book',watched.key,watched.p.toFixed(0)].join(),`${names[q.name]}: price reached ${usd(watched.p)} (${watched.why}). Consider booking part of your profit.`);
+ if(q&&q.name!=='Mine'&&watched&&watched.key===[q.name,a,tf,q.time].join()&&q.d*(tick-watched.p)>=0)say(['book',watched.key,watched.p.toFixed(0)].join(),`${names[q.name]}: price reached ${usd(watched.p)} (${watched.why}). If you are in this trade, consider booking part of your profit.`);
  watched=v?{p:v.p,why:v.why,key:[q.name,a,tf,q.time].join()}:null;
 }
 setInterval(bookTick,1000);
@@ -1314,7 +1314,7 @@ function safeTick(){
   if(x.name!=='Mine'&&s!=null&&x.d*(tick-s)<=0&&x.d*(s-x.stop)>0&&x.d*(tick-x.stop)>0){const key=['safe',x.name,a,tf,x.time].join();if(!told.has(key)){told.add(key);$('banner').textContent=`${names[x.name]}: price reached the safe exit ${usd(s)}. Consider closing. Tap to close.`;$('banner').hidden=false;ring()}}}
 }
 setInterval(safeTick,1000);
-const VERSION='17.12-48';
+const VERSION='17.12-49';
 async function newer(){try{const r=await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'});if(!r.ok)return;const m=(await r.text()).match(/const VERSION='([^']+)'/);if(m&&m[1]!==VERSION)$('update').hidden=false}catch(e){}}
 $('update').onclick=()=>location.replace(location.pathname+'?v='+Date.now());
 setTimeout(newer,3000);setInterval(newer,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)newer()});
@@ -1324,7 +1324,7 @@ function announce(){
  if(!A||stale()||!C.length)return;const px=tick;if(!px)return;
  const say=(key,text)=>{if(told.has(key))return;told.add(key);$('banner').textContent=text+' Tap to close.';$('banner').hidden=false;ring()};
  enterWatch(px);
- for(const q of makePlans().act)if(!(q.name==='Mine'&&q.advice?.act==='EXIT EARLY')&&q.advice&&(q.advice.act==='MOVE STOP TO COST'||q.advice.act==='EXIT EARLY'))say([q.advice.act,q.name,a,tf,q.time].join(),`${names[q.name]}: ${q.advice.act} on ${a}.`);
+ for(const q of makePlans().act)if(!(q.name==='Mine'&&q.advice?.act==='EXIT EARLY')&&q.advice&&(q.advice.act==='MOVE STOP TO COST'||q.advice.act==='EXIT EARLY'))say([q.advice.act,q.name,a,tf,q.time].join(),`${names[q.name]}: ${q.advice.act} on ${a}${q.name==='Mine'?'':', if you are in this trade'}.`);
  const up=px>A.brk.up,dn=px<A.brk.down;if(!newView()&&!A.brk.o&&(up||dn))say(['break',a,tf,C.at(-1)[0]].join(),`${a} broke ${up?'above '+usd(A.brk.up):'below '+usd(A.brk.down)}. Wait for the ${tf} candle to close before entering.`);
 }
 for(const e of ['touchend','click'])addEventListener(e,()=>{try{if(navigator.audioSession)navigator.audioSession.type='playback';audio=audio||new AudioContext();audio.resume()}catch(x){}keepAwake()},{passive:true});
@@ -1535,7 +1535,7 @@ const pastLine=(label,x)=>`${label}: ${x.q.d>0?'BUY':'SELL'} ${usd(x.q.entry)} o
 /* END-HISTORY */
 /* SCANNER */
 /* While you have no trade, look at BTC and gold on 15m and 1h, whatever chart is open, and alarm when a setup fires. */
-const SCAN_TF=['15m','1h'];
+const SCAN_TF=['15m','30m','1h'];
 /* fresh: it fired on the candle that just closed and price is still within half the risk of the entry */
 function freshSignal(o,n,px){return !!o&&o.i===n-1&&Math.abs(px-o.entry)<=.5*Math.abs(o.entry-o.first)&&o.d*(px-o.stop)>0}
 function scanSetups(c){
@@ -1574,7 +1574,7 @@ async function scan(){
  if(scanning)return;if(!$('scanNote'))return;if(inTrade())return scanNote();scanning=true;let bad=false,live=false,got=0;
  for(const k of ['BTC','XAU'])for(const tfr of SCAN_TF){
   try{
-   const c=await klines(SYM[k],tfr,500);if(c.length<220)continue;got++;
+   const c=await klines(SYM[k],tfr,1500);if(c.length<220)continue;got++;
    const list=scanSetups(c);
    if(ringing?.scan&&ringing.from===k+tfr)if(!list.some(q=>[q.name,k,tfr,q.time].join()===ringing.key)){clearInterval(ringing.timer);ringing.head.textContent='ENTRY PASSED · do not chase';ringing.scan=false;ringing.done=true}
    for(const q of list){
