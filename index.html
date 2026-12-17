@@ -76,7 +76,7 @@ body.full.p-Chart .app{padding-top:env(safe-area-inset-top,0px);padding-bottom:e
   <button class="line" id="nNews"><span><b>Next big news</b><small id="nNewsWhen">–</small></span><b id="nNewsAct">–</b></button>
   <button class="line" id="nLiq"><span><b>Order book</b><small>orders waiting near price</small></span><b id="nLiqAct">–</b></button>
   <div id="levWarn" class="down" style="margin-top:8px;font-weight:700" hidden></div>
-  <details><summary class="mute">How to read this</summary><p class="mute"><b>WAIT</b> means do nothing. <b>ENTER BUY / SELL</b> is a new signal: place the stop first. <b>HOLD</b> means the signal has passed, do not chase. <b>EXIT NOW</b> or <b>TAKE PROFIT</b> means close. The two setups use different rules and can disagree. When they do, waiting is the safer choice.</p><p class="mute"><b>ENTRY</b> start price. <b>STOP</b> exit here to limit the loss. <b>TP1 / TP2</b> take profit. <b>Y-HIGH / Y-LOW</b> yesterday's high and low. <b>Hour box</b> the Core Setup's zone for this hour. <b>Busy zone</b> where most trading happened. <b>Wall</b> a large waiting order. <b>Safe exit</b> a yellow line that follows price from behind; closing there is your choice, your stop still protects you. <b>FVG</b> a price gap left by a fast move. <b>Score setup</b> the one that counts seven chart signals. <b>Breakout</b> a candle closing past the last 20 candles. Sound works after you tap the screen once, and only while this page is open.</p></details></section>
+  <details><summary class="mute">How to read this</summary><p class="mute"><b>WAIT</b> means do nothing. <b>ENTER BUY / SELL</b> is a new signal: place the stop first. <b>HOLD</b> means the signal has passed, do not chase. <b>EXIT NOW</b> or <b>TAKE PROFIT</b> means close. The two setups use different rules and can disagree. When they do, waiting is the safer choice.</p><p class="mute"><b>ENTRY</b> start price. <b>STOP</b> exit here to limit the loss. <b>TP1 / TP2</b> take profit. <b>Y-HIGH / Y-LOW</b> yesterday's high and low. <b>Hour box</b> the Core Setup's zone for this hour. <b>Busy zone</b> where most trading happened. <b>Wall</b> a large waiting order. <b>Book here</b> a purple line at the next place price may turn. Taking profit there is optional. <b>Safe exit</b> a yellow line that follows price from behind; closing there is your choice, your stop still protects you. <b>FVG</b> a price gap left by a fast move. <b>Score setup</b> the one that counts seven chart signals. <b>Breakout</b> a candle closing past the last 20 candles. Sound works after you tap the screen once, and only while this page is open.</p></details></section>
  <section class="box" id="actBox"><b>Active trades</b><div id="actList"></div></section>
  <section class="box" id="pendBox"><b>Pending setups</b><div class="mute">not a signal yet, levels are estimates</div><div id="pendList"></div></section>
  <section class="box" id="nextBox"><b>Next possible setup</b><div class="mute">where the next signal could come. Not a signal yet.</div><div id="nextList"></div></section>
@@ -664,6 +664,44 @@ function safeFor(q){
  const k=C.at(-1),live=[tick];if(k&&k[0]>q.time)live.push(q.d>0?k[2]:k[3]);
  return safeExit(q,A.done,A.X.I.atr,live);
 }
+/* BOOK-ENGINE */
+/* Where price may turn: the nearest level ahead of price that is also in profit. */
+function bookLevel(q,px,cands){
+ const d=q.d,R=Math.abs(q.entry-q.first);
+ return cands.filter(c=>c.p>0&&d*(c.p-px)>0&&d*(c.p-q.entry)>=.5*R).sort((x,y)=>d*(x.p-y.p))[0]||null;
+}
+/* Signs of a turn on the last closed candle, against a trade in direction d */
+function turnSign(d,prev,last,rsiPrev,rsiLast){
+ const[,po,,,pc]=prev,[,o,h,l,c]=last,body=Math.abs(c-o),wick=d>0?h-Math.max(o,c):Math.min(o,c)-l;
+ if(d*(c-o)<0&&d*(pc-po)>0&&d*(c-po)<0)return'an engulfing candle';
+ if(wick>2*body&&wick>(h-l)*.5)return'a long rejection wick';
+ if(d>0?rsiPrev>70&&rsiLast<=70:rsiPrev<30&&rsiLast>=30)return'momentum fading (RSI)';
+ return null;
+}
+/* END-BOOK-ENGINE */
+function bookFor(q){
+ if(!q||q.first==null||!A||!tick||stale())return null;
+ const up=q.d>0,w=liveBook(),{d,w:wk}=periods(D),cands=(up?A.lv.res:A.lv.sup).map(x=>({p:x.p,why:'an earlier turning point'}));
+ if(d)cands.push({p:up?d.h:d.l,why:up?"yesterday's high":"yesterday's low"});if(wk)cands.push({p:up?wk.h:wk.l,why:up?"last week's high":"last week's low"});
+ if(w)cands.push({p:(up?w.sell:w.buy)[0].p,why:up?'big sell orders':'big buy orders'});
+ const level=bookLevel(q,tick,cands),n=A.n,R=Math.abs(q.entry-q.first);
+ const sign=q.d*(tick-q.entry)>=.5*R&&n>1?turnSign(q.d,A.done[n-1],A.done[n],A.X.I.rsi[n-1],A.X.I.rsi[n]):null;
+ return{level,sign};
+}
+let bookLine=null,watched=null;
+function bookTick(){
+ const q=onChart&&makePlans().act.find(x=>x.name===onChart.name),b=bookFor(q),v=b?.level;
+ if(!v){if(bookLine){S.c.removePriceLine(bookLine);bookLine=null}}
+ else{const o={price:v.p,color:'#c77dff',lineWidth:2,lineStyle:2,axisLabelVisible:true,title:'BOOK HERE'};bookLine?bookLine.applyOptions(o):bookLine=S.c.createPriceLine(o)}
+ const say=(key,text)=>{if(told.has(key))return;told.add(key);$('banner').textContent=text+' Tap to close.';$('banner').hidden=false;beep()};
+ for(const x of makePlans().act){const r=bookFor(x),cellEl=document.querySelector(`.plan[data-name="${x.name}"] [data-book] b`);
+  if(cellEl)cellEl.textContent=!r?'–':r.sign?`NOW: ${r.sign}`:r.level?`${usd(r.level.p)} (${r.level.why}) · ${safeText(x,r.level.p)}`:'no level before TP2';
+  if(r?.sign)say(['turn',x.name,a,tf,C.at(-1)[0]].join(),`${names[x.name]}: ${r.sign} against your trade. Consider booking profit now.`)}
+ // price arriving at the level that was being watched
+ if(q&&watched&&watched.key===[q.name,a,tf,q.time].join()&&q.d*(tick-watched.p)>=0)say(['book',watched.key,watched.p.toFixed(0)].join(),`${names[q.name]}: price reached ${usd(watched.p)} (${watched.why}). Consider booking part of your profit.`);
+ watched=v?{p:v.p,why:v.why,key:[q.name,a,tf,q.time].join()}:null;
+}
+setInterval(bookTick,1000);
 let safeLine=null;
 // what closing at the safe exit would mean, per 1 coin, before fees
 const safeText=(q,v)=>{const m=q.d*(v-q.entry);return m>0?`locks ${usd(m)} profit`:m<0?`limits loss to ${usd(-m)}`:'at entry, no loss'};
@@ -675,7 +713,7 @@ function safeTick(){
   if(s!=null&&x.d*(tick-s)<=0&&x.d*(s-x.stop)>0&&x.d*(tick-x.stop)>0){const key=['safe',x.name,a,tf,x.time].join();if(!told.has(key)){told.add(key);$('banner').textContent=`${names[x.name]}: price reached the safe exit ${usd(s)}. Consider closing. Tap to close.`;$('banner').hidden=false;beep()}}}
 }
 setInterval(safeTick,1000);
-const VERSION='17.12-14';
+const VERSION='17.12-15';
 async function newer(){try{const r=await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'});if(!r.ok)return;const m=(await r.text()).match(/const VERSION='([^']+)'/);if(m&&m[1]!==VERSION)$('update').hidden=false}catch(e){}}
 $('update').onclick=()=>location.replace(location.pathname+'?v='+Date.now());
 setTimeout(newer,3000);setInterval(newer,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)newer()});
@@ -693,7 +731,7 @@ setInterval(announce,500);
 const chosen=q=>[...q.act,...q.pend].find(x=>x.name===picked)||q.act[0]||q.pend[0]||null;
 function planCard(q,pending){
  const d=el('div',null,'plan '+(q.d>0?'up':'down')),head=el('div',null,'head');head.append(el('span',`${names[q.name]} · ${q.d>0?'BUY':'SELL'}`),el('span',q.status,q.status.startsWith('EXIT')?'down':tone(q.d)));
- const g=el('div',null,'grid');g.append(cell(pending?'Entry about':'Entry',usd(q.entry)),cell('Stop loss',usd(q.stop)),cell('Price now','–'),cell('TP1: close half',q.t1==null?'done':usd(q.t1)),cell('TP2: close rest',usd(q.t2)),cell('Stop distance',q.entry===q.stop?'at entry':(Math.abs(q.entry-q.stop)/q.entry*100).toFixed(2)+'%'));g.children[2].dataset.px=1;if(!pending){const c=cell('Safe exit (moves)','–');c.style.gridColumn='1 / -1';c.dataset.safe=1;c.querySelector('b').className='num';c.querySelector('b').style.color='#ffd166';g.append(c);d.dataset.name=q.name}
+ const g=el('div',null,'grid');g.append(cell(pending?'Entry about':'Entry',usd(q.entry)),cell('Stop loss',usd(q.stop)),cell('Price now','–'),cell('TP1: close half',q.t1==null?'done':usd(q.t1)),cell('TP2: close rest',usd(q.t2)),cell('Stop distance',q.entry===q.stop?'at entry':(Math.abs(q.entry-q.stop)/q.entry*100).toFixed(2)+'%'));g.children[2].dataset.px=1;if(!pending){const bk=cell('Book profit near (optional)','–');bk.dataset.book=1;bk.style.gridColumn='1 / -1';bk.querySelector('b').style.color='#c77dff';g.append(bk);const c=cell('Safe exit (moves)','–');c.style.gridColumn='1 / -1';c.dataset.safe=1;c.querySelector('b').className='num';c.querySelector('b').style.color='#ffd166';g.append(c);d.dataset.name=q.name}
  const rec=recordOf(q.name),lev=num('lev',1,125);
  d.append(head,g);if(q.advice){const box=el('div',null,'advice');box.append(el('b','What to do now: '+q.advice.act,q.advice.cls),el('p',q.advice.text));d.append(box)}d.append(el('p',q.why));
  if(pending||q.status.startsWith('ENTER')){const z=plan(q,q.entry,num('cap',0,1e12),num('risk',0,100)/100,lev);d.append(el('p',z.unsafe?`At ${lev}x you are liquidated before the stop. Use ${z.safe}x or less.`:`At ${lev}x liquidation is near ${usd(z.liq)}, beyond the stop.`,z.unsafe?'down':'mute'))}
@@ -754,9 +792,9 @@ function chartLine(){
  const sub=el('span',near?`News: ${soon.name}. Do not open a new trade.`:c?`${waiting?'Entry about':'Entry'} ${usd(c.entry)} · Stop ${usd(c.stop)} · TP ${c.t1==null?'':usd(c.t1)+' / '}${usd(c.t2)}`:off?'Do not trade until it says Live.':'Tap to see why');
  const px=tick||C.at(-1)?.[4];
  if(!near&&c&&px&&c.status.startsWith('HOLD')){const move=c.d*(px-c.entry),next=c.t1??c.t2;
-  sub.textContent=`Already in. Now ${move>=0?'profit':'loss'} ${usd(Math.abs(move))} · ${c.t1==null?'TP2':'TP1'} ${usd(Math.abs(next-px))} away · Stop ${usd(Math.abs(px-c.stop))} away`;sub.className=move>=0?'up':'down'}
+  const bk=bookFor(c);sub.textContent=`Now ${move>=0?'profit':'loss'} ${usd(Math.abs(move))}`+(bk?.sign?' · BOOK NOW?':bk?.level?` · Book near ${usd(bk.level.p)}`:'');sub.className=move>=0?'up':'down'}
  if(!near&&c?.advice&&!/^(HOLD|ENTER)/.test(c.advice.act)||!near&&c?.advice?.act==='HOLD THE REST'){sub.textContent=c.advice.act+' · '+sub.textContent;sub.className=c.advice.cls}
- const safe=!near&&c&&q.act.some(x=>x.name===c.name)?safeFor(c):null;if(safe!=null){sub.textContent+=` · Safe exit ${usd(safe)}, ${safeText(c,safe)}`}
+ const safe=!near&&c&&q.act.some(x=>x.name===c.name)?safeFor(c):null;if(safe!=null){sub.textContent+=` · Safe exit ${usd(safe)}`}
  if(near)sub.className='down';$('planLine').replaceChildren(head,sub);
  if(!near&&A&&!off&&!A.brk.o)$('planLine').append(el('span',`Next: buy above ${usd(A.brk.up)} · sell below ${usd(A.brk.down)}`));
  const n=q.act.length;$('bSetups').querySelector('span').textContent=n?`Setups (${n})`:'Setups';
