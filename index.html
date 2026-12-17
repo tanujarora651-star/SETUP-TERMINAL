@@ -66,12 +66,17 @@ body.full.p-Chart .app{padding-top:env(safe-area-inset-top,0px);padding-bottom:e
 #enter{position:fixed;left:12px;right:12px;top:calc(60px + env(safe-area-inset-top,0px));z-index:50;border-radius:14px;padding:18px;background:#0d1117;color:#fff;border:4px solid #26a69a;box-shadow:0 10px 40px #000c;text-align:center}
 #eTake{background:#178a70;color:#fff;border:0;font-weight:800}#enter.sell{border-color:#ef5350}#enter h2{margin:0 0 6px;font-size:30px;color:#26a69a}#enter.sell h2{color:#ef5350}#enter p{margin:6px 0;font-size:22px;font-weight:700}#enter small{display:block;margin:10px 0;color:#ffd166}#enter button{margin-top:8px;width:100%;padding:14px;font-size:18px}
 #leadBox>b{display:block;font-size:20px;margin:4px 0}#leadBox .grid{grid-template-columns:1fr 1fr}#leadBox .grid b{font-size:19px}
-#board{flex:none;max-height:36dvh;overflow:auto;margin-top:6px;font-size:13px}body.full #board{display:none}
-.trade{background:#0e1630;border:1px solid var(--line);border-radius:14px;padding:8px 10px;margin-top:4px}.thead{display:flex;justify-content:space-between;align-items:center}.thead button{border:0;background:none;padding:0;font-weight:800;font-size:14px}
-.pnl{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}.pnl b{font-size:24px}.tgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}.tgrid span{display:block;font-size:11px}.tgrid b{font-size:12px}.trade small{display:block;color:#8b93b0;margin:4px 0}
-.tbtns{display:flex;gap:6px}.tbtns button{flex:1;padding:7px;border-radius:9px}.tbtns .x{border-color:var(--down)}.tform{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:6px}.tform input{width:100%;font-size:16px}
+#board{flex:none;max-height:40dvh;overflow:auto;margin-top:4px;font-size:12px}body.full #board{display:none}
+.trade{background:#0e1630;border:1px solid var(--line);border-radius:10px;margin-top:3px;padding:0 4px}.tline{display:flex;align-items:center;gap:4px}
+.tline .tmain{flex:1;display:flex;align-items:center;gap:8px;min-width:0;min-height:34px;padding:0 6px;border:0;background:none;font-weight:800;font-size:13px}.tmain small{color:#8b93b0;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tmain small.down{color:var(--down)}.tmain small.up{color:var(--up)}.tmain b{margin-left:auto;font-size:15px;white-space:nowrap}
+.tline .x{flex:0 0 auto;min-width:34px;min-height:28px;padding:0 8px;border-color:var(--down);border-radius:8px}
+.tgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding:0 6px}.tgrid span{display:block;font-size:11px}.tgrid b{font-size:12px}.trade small[data-f=sub],.trade small[data-f=note]{display:block;color:#8b93b0;padding:2px 6px}
+.trade .wide{width:100%;padding:7px;margin:3px 0;border-radius:8px}.tform{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.tform input{width:100%;font-size:16px}
 .choose{display:flex;flex-wrap:wrap;gap:6px;background:#0e1630;border:1px solid var(--acc);border-radius:14px;padding:8px}.choose span{width:100%;font-weight:700}.choose button{flex:1;min-height:44px;border:0;border-radius:10px;font-weight:800;color:#fff}.choose .buy{background:#0f7a60}.choose .sell{background:#a63040}.choose .no{flex:0 0 44px;background:#1b2547}
 body.p-Chart #board:not([hidden])~#mineRow[hidden]{margin:0}
+body.p-Chart #mineRow{gap:6px;margin-top:4px;padding:4px;border-radius:12px}body.p-Chart #mineRow button{min-height:36px;font-size:14px;padding:0}body.p-Chart #mineRow #mTest{flex-basis:44px;font-size:17px}
+#pChart #planLine{padding:5px 10px}#pChart #planLine>*{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}#pChart #planLine>:nth-child(n+4){display:none}
+body.p-Chart #banner{font-size:13px}
 #banner{position:fixed;left:8px;right:8px;bottom:calc(70px + env(safe-area-inset-bottom,0px));z-index:30;margin:0}
 .advice{margin-top:10px;padding:9px;border:1px solid var(--acc);border-radius:8px}.advice p{margin-top:4px}
 #update{width:100%;background:#ffd166;color:#111;font-weight:800;margin-top:6px;flex:none}
@@ -764,39 +769,45 @@ function editMine(k,entry,margin,lev){
  m.margin=margin>0?margin:null;m.lev=lev>=1&&lev<=125?lev:m.lev||100;store.lastMargin=m.margin;store.lastLev=m.lev;
  save();editing=null;shown='';plansPanel();paint();drawBoard();
 }
+/* one thin line per trade; tap it for the details */
+let openRow=null;
 function tradeCard(k,m){
  const c=el('div',null,'trade');c.dataset.k=k;
- const head=el('div',null,'thead'),name=el('button',`${COIN[k]} · ${m.d>0?'BUY':'SELL'} · ${m.lev||100}x`,tone(m.d)),state=el('b');state.dataset.f='state';
- name.onclick=()=>{if(k!==a)$(k==='BTC'?'wBTC':'wXAU').click()};head.append(name,state);
- const big=el('div',null,'pnl'),main=el('b');main.dataset.f='pnl';const sub=el('span');sub.dataset.f='sub';big.append(main,sub);
- const grid=el('div',null,'tgrid');for(const [f,l] of [['entry','Entry'],['now','Now'],['stop','Stop'],['tp','Target']]){const x=cell(l,'–');x.querySelector('b').dataset.f=f;grid.append(x)}
- const note=el('small');note.dataset.f='note';c.append(head,big,grid,note);
- const row=el('div',null,'tbtns');
+ const line=el('div',null,'tline'),main=el('button',null,'tmain');
+ const name=el('span',`${openRow===k?'▾':'▸'} ${COIN[k]} ${m.d>0?'BUY':'SELL'}`,tone(m.d)),state=el('small'),pnl=el('b');state.dataset.f='state';pnl.dataset.f='pnl';main.append(name,state,pnl);
+ main.onclick=()=>{openRow=openRow===k?null:k;editing=null;drawBoard()};
+ const x=el('button',closing===k?'Sure?':'✕','x');x.setAttribute('aria-label','Close trade');x.onclick=()=>{if(closing===k)return closeMine(k);closing=k;drawBoard();setTimeout(()=>{if(closing===k){closing=null;drawBoard()}},4000)};
+ line.append(main,x);c.append(line);
+ if(openRow!==k)return c;
+ const grid=el('div',null,'tgrid');for(const [f,l] of [['entry','Entry'],['now','Now'],['stop','Stop'],['tp','Target']]){const g=cell(l,'–');g.querySelector('b').dataset.f=f;grid.append(g)}
+ const sub=el('small');sub.dataset.f='sub';const note=el('small');note.dataset.f='note';c.append(grid,sub,note);
  if(editing===k){const form=el('div',null,'tform'),box=(l,v)=>{const w=el('label',l),i=el('input');i.type='number';i.inputMode='decimal';i.value=v??'';w.append(i);form.append(w);return i};
-  const e=box('My entry',m.entry),mg=box('Money in ($)',m.margin),lv=box('Leverage',m.lev||100),ok=el('button','Save');ok.onclick=()=>editMine(k,+e.value,+mg.value,+lv.value);row.append(ok);c.append(form)}
- else{const ed=el('button',m.margin?'Edit':'Edit · add money for $ P&L');ed.onclick=()=>{editing=k;drawBoard()};row.append(ed)}
- const x=el('button',closing===k?'Tap again to close':'Close trade','x');x.onclick=()=>{if(closing===k)return closeMine(k);closing=k;drawBoard();setTimeout(()=>{if(closing===k){closing=null;drawBoard()}},4000)};
- row.append(x);c.append(row);return c;
+  const e=box('My entry',m.entry),mg=box('Money in ($)',m.margin),lv=box('Leverage',m.lev||100),ok=el('button','Save','wide');ok.onclick=()=>editMine(k,+e.value,+mg.value,+lv.value);c.append(form,ok)}
+ else{const ed=el('button',m.margin?'Edit':'Edit price, money, leverage','wide');ed.onclick=()=>{editing=k;drawBoard()};c.append(ed);
+  if(k!==a){const go=el('button',`Show ${COIN[k]} chart`,'wide');go.onclick=()=>$(k==='BTC'?'wBTC':'wXAU').click();c.append(go)}}
+ return c;
 }
 function drawBoard(){
  const box=$('board');if(!box)return;
  if($('mineRow'))$('mineRow').hidden=!!store.mine?.[a];
  const list=Object.entries(store.mine||{}),day=new Date().toDateString(),done=(store.closed||[]).filter(t=>new Date(t.at).toDateString()===day);
- const key=JSON.stringify([choosing,editing,closing,a,done.length,list.map(([k,m])=>[k,m.d,m.entry,m.margin,m.lev])]);
+ const key=JSON.stringify([choosing,editing,closing,openRow,a,done.length,list.map(([k,m])=>[k,m.d,m.entry,m.margin,m.lev])]);
  if(key!==boardKey){boardKey=key;const kids=[];
   if(choosing){const pick=el('div',null,'choose'),b=el('button','BUY','buy'),sl=el('button','SELL','sell'),no=el('button','✕','no');b.onclick=()=>openMine(1);sl.onclick=()=>openMine(-1);no.onclick=()=>{choosing=false;drawBoard()};pick.append(el('span',`${COIN[a]}: which way did you enter?`),b,sl,no);kids.push(pick)}
-  if(list.length)kids.push(el('div',`Active trades (${list.length})`,'mute'),...list.map(([k,m])=>tradeCard(k,m)));
-  if(done.length){const u=done.filter(t=>t.usd!=null),sum=u.reduce((q,t)=>q+t.usd,0),won=done.filter(t=>t.roe>0).length;kids.push(el('div',`Closed today: ${done.length} · ${won} in profit`+(u.length?` · ${signed(sum,v=>'$'+v.toFixed(2))}`:''),'mute'))}
+  if(list.length)kids.push(...list.map(([k,m])=>tradeCard(k,m)));
+  if(done.length&&store.mine?.[openRow]){const u=done.filter(t=>t.usd!=null),sum=u.reduce((q,t)=>q+t.usd,0),won=done.filter(t=>t.roe>0).length;kids.push(el('div',`Closed today: ${done.length} · ${won} in profit`+(u.length?` · ${signed(sum,v=>'$'+v.toFixed(2))}`:''),'mute'))}
   box.replaceChildren(...kids);box.hidden=!kids.length}
  for(const [k,m] of list){const c=box.querySelector(`.trade[data-k="${k}"]`);if(!c)continue;const f=n=>c.querySelector(`[data-f="${n}"]`),px=priceOf(k);
   const j=px?judgeMine({...m},px,[],[]):null,q=k===a?makePlans().act.find(x=>x.name==='Mine'):null,state=q?.status||j?.out||(px?'HOLD':'NO PRICE');
-  f('state').textContent=state;f('state').className=/EXIT|STOP/.test(state)?'down':/PROFIT/.test(state)?'up':'';
-  f('entry').textContent=usd(m.entry);f('now').textContent=px?usd(px):'–';f('stop').textContent=usd(q?.stop??j?.stop??m.first);f('tp').textContent=usd(m.hit1?m.t2:m.t1);
-  if(!px){f('pnl').textContent='–';f('sub').textContent='';f('note').textContent='';continue}
+  const set=(n,t,cls)=>{const e=f(n);if(e){e.textContent=t;if(cls!=null)e.className=cls}};
+  set('state',state,/EXIT|STOP/.test(state)?'down':/PROFIT/.test(state)?'up':'');
+  set('entry',usd(m.entry));set('now',px?usd(px):'–');set('stop',usd(q?.stop??j?.stop??m.first));set('tp',usd(m.hit1?m.t2:m.t1));
+  if(!px){set('pnl','–','');set('sub','');set('note','');continue}
   const r=myPnl(m.d,m.entry,px,m.lev||100,m.margin),gone=r.roe<=-1;r.roe=Math.max(r.roe,-1);
-  f('pnl').textContent=r.usd!=null?signed(r.usd,v=>'$'+v.toFixed(2)):signed(r.roe*100,v=>v.toFixed(1)+'%');f('pnl').className=r.roe>=0?'up':'down';
-  f('sub').textContent=(r.usd!=null?signed(r.roe*100,v=>v.toFixed(1)+'%')+' · ':'')+`${signed(r.points,usd)} price`;
-  f('note').textContent=gone?`Price is past the liquidation level (about ${usd(r.liq)}). Check your exchange now.`:`P&L after fees. Liquidation about ${usd(r.liq)}.`}
+  const pc=signed(r.roe*100,v=>v.toFixed(1)+'%');
+  set('pnl',r.usd!=null?`${signed(r.usd,v=>'$'+v.toFixed(2))} (${pc})`:pc,r.roe>=0?'up':'down');
+  set('sub',`Price ${signed(r.points,usd)} · ${m.lev||100}x · after fees`);
+  set('note',gone?`Past the liquidation level (about ${usd(r.liq)}). Check your exchange now.`:`Liquidation about ${usd(r.liq)}.`)}
 }
 setInterval(drawBoard,500);
 /* the coin that is not on screen: keep its price so its P&L and stop stay watched */
@@ -877,7 +888,7 @@ function safeTick(){
   if(x.name!=='Mine'&&s!=null&&x.d*(tick-s)<=0&&x.d*(s-x.stop)>0&&x.d*(tick-x.stop)>0){const key=['safe',x.name,a,tf,x.time].join();if(!told.has(key)){told.add(key);$('banner').textContent=`${names[x.name]}: price reached the safe exit ${usd(s)}. Consider closing. Tap to close.`;$('banner').hidden=false;ring()}}}
 }
 setInterval(safeTick,1000);
-const VERSION='17.12-24';
+const VERSION='17.12-25';
 async function newer(){try{const r=await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'});if(!r.ok)return;const m=(await r.text()).match(/const VERSION='([^']+)'/);if(m&&m[1]!==VERSION)$('update').hidden=false}catch(e){}}
 $('update').onclick=()=>location.replace(location.pathname+'?v='+Date.now());
 setTimeout(newer,3000);setInterval(newer,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)newer()});
