@@ -1,4 +1,4 @@
-<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Great Terminal Live</title>
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Great Terminal Live</title><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Terminal"><meta name="theme-color" content="#0a1024"><link rel="apple-touch-icon" href="icon.png">
 <style>
 /* exchange layout: ticker header, four views, bottom tab bar */
 :root{color-scheme:dark;--bg:#060a17;--panel:#0e1630;--line:#22305a;--fg:#eef3ff;--mute:#8d9bc4;--up:#00d9a3;--down:#ff4d6d;--acc:#38d6ff}
@@ -44,6 +44,26 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 #tabbar button{padding:6px 2px;line-height:1.2;font-size:11px;border-color:transparent;min-width:0}#tabbar i{display:block;font-style:normal;font-size:18px}
 #news table{font-size:11.5px}#news td,#news th{padding:6px 3px}#news td:nth-child(2){white-space:normal}
 #pChart #sub{height:72px}
+/* chart page fills the screen */
+body.p-Chart{overflow:hidden}
+body.p-Chart .app{height:100dvh;display:flex;flex-direction:column;box-sizing:border-box;padding-bottom:calc(58px + env(safe-area-inset-bottom,0px));padding-inline:4px}
+body.p-Chart #top{margin:0 -4px;padding:env(safe-area-inset-top,0px) 8px 4px;position:static}
+body.p-Chart #status.up{display:none}
+body.p-Chart #pChart{flex:1;min-height:0;display:flex;flex-direction:column}
+body.p-Chart #pChart #mine:not([hidden]),body.p-Chart #pChart #chartwrap{flex:1;min-height:0;display:flex;flex-direction:column}
+body.p-Chart #pChart #main{flex:1;height:auto;min-height:200px}
+body.p-Chart #pChart #tv:not([hidden]){flex:1;height:auto!important;min-height:0!important;margin-top:4px}
+body.p-Chart #pChart #sub{height:96px;flex:none}
+#mine:not(.rsi) #sub{height:0!important;border:0;overflow:hidden}
+#mine:not(.more) .strip{display:none}
+#mine.more .strip{flex:none;margin-top:4px}
+#tools{display:flex;gap:5px;margin-top:5px}#tools button,#tools select{padding:7px 4px;font-size:12px;min-width:0}#tools .v{flex:1}#tools select{font:inherit;color:var(--fg);background:var(--panel);border:1px solid var(--line);border-radius:6px;width:58px}
+#tfs{display:none!important}
+#float{position:absolute;left:6px;top:6px;z-index:4;display:flex;gap:5px}#float button{padding:5px 9px;font-size:11px;background:#0e1630dd}
+body.p-Chart #planLine{margin-top:4px;padding:5px 9px;line-height:1.3}
+body.full #top,body.full #tabbar,body.full #planLine{display:none}
+body.full.p-Chart .app{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+#banner{position:fixed;left:8px;right:8px;bottom:calc(70px + env(safe-area-inset-bottom,0px));z-index:30;margin:0}
 </style></head><body>
 <div class="app">
  <header id="top"></header><div id="pChart"></div><div id="pSetups" hidden></div><div id="pLiq" hidden></div><div id="pNews" hidden></div>
@@ -108,6 +128,7 @@ let store={levels:{BTC:[],XAU:[]},journal:[],alerts:[]};
 try{const s=JSON.parse(localStorage.getItem('gtl'));if(s&&s.levels)store=s}catch(e){}
 const save=()=>{try{localStorage.setItem('gtl',JSON.stringify(store))}catch(e){}};
 let a='BTC',tf='15m',sub='rsi',draw=false,C=[],D=[],M={},A=null,ws=null,gen=0,lastMsg=0,lag=0,tick=null,fail='',flow=[],liqs=[],dirty=false,audio=null;
+let clean=true;
 const on={EMA:true,Bollinger:false,VWAP:false,'S/R':true,FVG:true,'PDH/PDL':true,'Week/Month':true,'Liq zones':false,Liquidations:true,Patterns:true,Volume:true};
 /* indicators */
 function ema(v,n){let e=v[0];return v.map(x=>e+=(x-e)*2/(n+1))}
@@ -206,7 +227,7 @@ function analyse(){
 }
 
 /* chart */
-const L=window.LightweightCharts,base={autoSize:true,layout:{background:{color:'#080d1f'},textColor:'#8d9bc4',fontSize:11},grid:{vertLines:{color:'#141d3a'},horzLines:{color:'#141d3a'}},rightPriceScale:{borderColor:'#2a313c',minimumWidth:80},timeScale:{borderColor:'#2a313c',timeVisible:true},crosshair:{mode:0},localization:{priceFormatter:p=>p.toFixed(p<10000?2:1)}};
+const L=window.LightweightCharts,base={autoSize:true,layout:{background:{color:'#080d1f'},textColor:'#8d9bc4',fontSize:11},grid:{vertLines:{color:'#141d3a'},horzLines:{color:'#141d3a'}},rightPriceScale:{borderColor:'#2a313c',minimumWidth:56},timeScale:{borderColor:'#2a313c',timeVisible:true},crosshair:{mode:0},localization:{priceFormatter:p=>p.toFixed(p<10000?2:1)}};
 const main=L.createChart($('main'),base),low=L.createChart($('sub'),base),T=t=>Math.floor(t/1000)+19800;
 const S={c:main.addCandlestickSeries({upColor:'#00d9a3',downColor:'#ff4d6d',wickUpColor:'#00d9a3',wickDownColor:'#ff4d6d',borderVisible:false}),vol:main.addHistogramSeries({priceScaleId:'v',priceFormat:{type:'volume'},lastValueVisible:false,priceLineVisible:false})};
 main.priceScale('v').applyOptions({scaleMargins:{top:.84,bottom:0}});
@@ -222,7 +243,7 @@ function paint(){
  S.e20.setData(ser(I.e20,on.EMA));S.e50.setData(ser(I.e50,on.EMA));S.bu.setData(ser(I.bb.map(b=>b[0]),on.Bollinger));S.bl.setData(ser(I.bb.map(b=>b[1]),on.Bollinger));S.vw.setData(ser(I.vwap,on.VWAP));
  if(sub==='rsi'){P.h.setData([]);P.a.setData(ser(I.rsi,true));P.b.setData(ser(I.rsi.map(()=>50),true))}else{P.h.setData(I.hist.map((x,i)=>({time:t[i],value:x,color:x>=0?'#0ecb8188':'#f6465d88'})));P.a.setData(ser(I.macd,true));P.b.setData(ser(I.sig,true))}
  lines.forEach(l=>S.c.removePriceLine(l));lines=[];
- const pl=(price,color,title,style=2)=>lines.push(S.c.createPriceLine({price,color,title,lineStyle:style,lineWidth:1,axisLabelVisible:true}));
+ const pl=(price,color,title,style=2)=>(clean&&!/ENTRY|STOP|TP|PD[HL]|MY LEVEL/.test(title))||lines.push(S.c.createPriceLine({price,color,title,lineStyle:style,lineWidth:1,axisLabelVisible:true}));
  store.levels[a].forEach(p=>pl(p,'#f0b90b','MY LEVEL',0));
  const lw=liveBook();if(lw){pl(lw.buy[0].p,'#00d9a388','BUY WALL',3);pl(lw.sell[0].p,'#ff4d6d88','SELL WALL',3)}
  if(view==='core'){
@@ -259,9 +280,10 @@ function overlay(){
    if(label){const tw=g.measureText(label).width+8,lx=Math.max(2,Math.min(right-tw-2,mid!=null?(x1+x2)/2-tw/2:x1)),ly=mid!=null?Y(mid):y1+8;g.fillStyle='#0b1020';g.fillRect(lx,ly-7,tw,14);g.fillStyle=line||'#8d9bc4';g.fillText(label,lx+4,ly+3)}};
   const end=K.c.length+12;
   area(K.c.length-200,end,K.core.lo,K.core.hi,'rgba(0,200,170,.14)',null,'Core');
+  if(!clean){
   if(K.demand)area(K.demand.i,end,K.demand.lo,K.demand.hi,'rgba(0,217,163,.12)','rgba(0,217,163,.6)','DEMAND ZONE');
   if(K.supply)area(K.supply.i,end,K.supply.lo,K.supply.hi,'rgba(255,77,109,.12)','rgba(255,77,109,.6)','SUPPLY ZONE');
-  if(K.ob)area(K.ob.i,end,K.ob.lo,K.ob.hi,'rgba(74,144,226,.10)',K.ob.d>0?'#00d9a3':'#ff4d6d',K.ob.d>0?'Bullish OB':'Bearish OB');
+  if(K.ob)area(K.ob.i,end,K.ob.lo,K.ob.hi,'rgba(74,144,226,.10)',K.ob.d>0?'#00d9a3':'#ff4d6d',K.ob.d>0?'Bullish OB':'Bearish OB');}
   const per=HR_MS/(C.at(-1)[0]-C.at(-2)[0]);K.boxes.slice(-9).forEach(b=>area(b.i,b.i+per,b.bot,b.top,'rgba(255,209,102,.20)','#ffd166',b===K.box?'black box':null,b.mid));
  }g.restore();return}
  if(on.FVG)A.X.z.filter(z=>z.end==null).slice(-8).forEach(z=>{const x=X(z.i),y1=Y(z.hi),y2=Y(z.lo);if(x==null||y1==null||y2==null)return;g.fillStyle=z.d>0?'rgba(14,203,129,.17)':'rgba(246,70,93,.17)';g.fillRect(x,y1,right-x,Math.max(1,y2-y1));g.fillStyle=z.d>0?'#0ecb81':'#f6465d';g.fillText('FVG',Math.max(2,x),y1+9)});
@@ -330,6 +352,7 @@ function connect(g){
 function frame(){requestAnimationFrame(frame);if(!dirty||!C.length)return;dirty=false;const k=C.at(-1);S.c.update({time:T(k[0]),open:k[1],high:k[2],low:k[3],close:k[4]});header()}
 const autoFit=()=>{main.priceScale('right').applyOptions({autoScale:true});low.priceScale('right').applyOptions({autoScale:true})};
 let view='tv',tvKey='';
+const range=()=>{const n=innerWidth<600?46:110;return{from:C.length-n,to:C.length+(innerWidth<600?9:8)}};
 /* CORE-ENGINE */
 const HR_MS=3600000,TRIG=['1m','3m','5m','15m'],hourOf=t=>Math.floor(t/HR_MS)*HR_MS;
 let HR=[],HT={W:[],M:[],H4:[]};
@@ -592,7 +615,7 @@ const PAGES={Chart:$('pChart'),Setups:$('pSetups'),Liq:$('pLiq'),News:$('pNews')
 })();
 let page='Chart';
 function tab(name){
- page=name;for(const k in PAGES){PAGES[k].hidden=k!==name;press($('b'+k),k===name)}
+ page=name;document.body.classList.toggle('p-Chart',name==='Chart');for(const k in PAGES){PAGES[k].hidden=k!==name;press($('b'+k),k===name)}
  scrollTo(0,0);if(name==='Chart')show(view);if(name==='Liq')requestAnimationFrame(()=>{heat();bookPanel()});
 }
 for(const k in PAGES)$('b'+k).onclick=()=>tab(k);
@@ -608,6 +631,23 @@ function miniMarkets(){
  const now=Date.now(),short=['India','Japan','UK','US'];
  $('mktMini').replaceChildren(...MARKETS.map(([,zone,o,c],i)=>{const s=session(now,zone,o,c),b=el('button',null,s.open?'open':'');b.append(el('span',`${short[i]} ${s.open?'●':'○'}`,s.open?'up':'mute'),el('small',`${s.open?'ends':'in'} ${inTime((s.open?s.to:s.from)-now).replace(/ h /,'h ').replace(/ min| days/,m=>m===' min'?'m':'d')}`));b.onclick=()=>tab('News');return b}));
 }
+/* chart toolbar: view, timeframe, full screen; small buttons sit on the chart */
+(()=>{
+ const bar=el('div');bar.id='tools';
+ for(const [id,label] of [['vCore','★ Setup'],['vMine','Levels'],['vTV','TradingView']]){const b=$(id);b.textContent=label;b.className='v';bar.append(b)}
+ const sel=el('select');sel.id='tfSel';sel.setAttribute('aria-label','Timeframe');TF.forEach(([v,l])=>{const o=el('option',l);o.value=v;sel.append(o)});sel.value=tf;sel.onchange=()=>{tf=sel.value;load()};
+ const full=el('button','⛶');full.id='full';full.setAttribute('aria-label','Full screen chart');full.onclick=()=>{const on=document.body.classList.toggle('full');full.textContent=on?'✕':'⛶'};
+ bar.append(sel,full);$('vrow').replaceWith(bar);
+ const float=el('div');float.id='float';
+ const flip=(label,fn)=>{const b=el('button',label);b.onclick=()=>press(b,fn());float.append(b);return b};
+ flip('All levels',()=>{clean=!clean;paint();return!clean}).id='fAll';
+ flip('RSI',()=>$('mine').classList.toggle('rsi')).id='fRsi';
+ flip('Tools',()=>$('mine').classList.toggle('more')).id='fMore';
+ const reset=el('button','Reset');reset.onclick=()=>$('fit').click();float.append(reset);
+ $('chartwrap').append(float);
+})();
+new MutationObserver(()=>{if($('banner').hidden)return;clearTimeout($('banner').t);$('banner').t=setTimeout(()=>$('banner').hidden=true,8000)}).observe($('banner'),{childList:true,attributes:true,attributeFilter:['hidden']});
+setInterval(()=>{if($('tfSel').value!==tf)$('tfSel').value=tf},300);
 /* the summary card */
 function nowCard(){
  const w=liveBook();$('nLiqAct').textContent=!w?'–':w.share>.58?'MORE BUYERS':w.share<.42?'MORE SELLERS':'BALANCED';$('nLiqAct').className=!w?'':tone(w.share>.58?1:w.share<.42?-1:0);
@@ -648,14 +688,14 @@ function tvDraw(){
 }
 function show(v){view=v;if(v==='core'){try{audio=audio||new AudioContext()}catch(e){}if(!TRIG.includes(tf)){tf='5m';setTimeout(load,0)}}$('tv').hidden=v!=='tv';$('mine').hidden=v==='tv';$('core').hidden=$('lc').hidden=v!=='core';$('bb').hidden=v==='core';$('inds').hidden=v==='core';press($('vTV'),v==='tv');press($('vMine'),v==='mine');press($('vCore'),v==='core');
  if(v==='core')setTimeout(()=>{market().then(liqPanel);heat()},100);
- if(v==='tv')tvDraw();else{autoFit();paint();setTimeout(()=>{if(C.length)main.timeScale().setVisibleLogicalRange({from:C.length-(view==='core'?60:110),to:C.length+(view==='core'?14:8)})},80)}}
+ if(v==='tv')tvDraw();else{autoFit();paint();setTimeout(()=>{if(C.length)main.timeScale().setVisibleLogicalRange(range())},80)}}
 // fingers on the chart belong to the chart, not to the page
 for(const t of ['touchmove','gesturestart','gesturechange'])$('chartwrap').addEventListener(t,e=>e.preventDefault(),{passive:false});
 $('vTV').onclick=()=>show('tv');$('vMine').onclick=()=>show('mine');$('vCore').onclick=()=>show('core');
 async function load(){if(newsSeen)newsWidgets();K=null;mkt={};book=null;$('cRec').textContent=$('record').textContent='';setTimeout(depth,300);setTimeout(()=>market().then(liqPanel),1500);autoFit();tvDraw();
  const g=++gen;if(ws){ws.close();ws=null}C=[];D=[];HR=[];HT={W:[],M:[],H4:[]};M={};A=null;tick=null;fail='';flow=[];lastMsg=0;$('price').textContent='–';$('chg').textContent='';
  S.c.setData([]);S.c.setMarkers([]);[S.vol,S.e20,S.e50,S.bu,S.bl,S.vw,P.h,P.a,P.b].forEach(s=>s.setData([]));lines.forEach(l=>S.c.removePriceLine(l));lines=[];panels();
- try{const sym=SYM[a],extra=(i,n)=>klines(sym,i,n).catch(()=>[]);const [c,d,h,h4,w,mo]=await Promise.all([klines(sym,tf,1500),klines(sym,'1d',120),klines(sym,'1h',500),extra('4h',200),extra('1w',60),extra('1M',36)]);if(g!==gen)return;C=c;D=d;HR=h;HT={H4:h4,W:w,M:mo};analyse();paint();header();main.timeScale().setVisibleLogicalRange({from:C.length-110,to:C.length+8});connect(g);higher(g)}
+ try{const sym=SYM[a],extra=(i,n)=>klines(sym,i,n).catch(()=>[]);const [c,d,h,h4,w,mo]=await Promise.all([klines(sym,tf,1500),klines(sym,'1d',120),klines(sym,'1h',500),extra('4h',200),extra('1w',60),extra('1M',36)]);if(g!==gen)return;C=c;D=d;HR=h;HT={H4:h4,W:w,M:mo};analyse();paint();header();main.timeScale().setVisibleLogicalRange(range());connect(g);higher(g)}
  catch(e){if(g!==gen)return;fail='Could not load Binance data ('+e.message+'). If this is a file preview, open the page in Safari or Chrome instead. Retrying every 10 seconds.';panels();setTimeout(()=>{if(g===gen)load()},10000)}
 }
 async function higher(g){for(const [i] of TF){try{const c=await klines(SYM[a],i,200);if(g!==gen)return;M[i]=c;if(i==='1d')D=c.slice(-120)}catch(e){}}panels()}
@@ -663,7 +703,7 @@ TF.forEach(([v,l])=>{const e=el('button',l);e.dataset.tf=v;e.onclick=()=>{tf=v;l
 Object.keys(on).forEach(k=>{const e=el('button',k);e.onclick=()=>{on[k]=!on[k];paint();panels()};$('inds').append(e)});
 for(const k of ['BTC','XAU'])$('w'+k).onclick=()=>{a=k;load()};
 $('subBtn').onclick=()=>{sub=sub==='rsi'?'macd':'rsi';$('subBtn').textContent='Lower panel: '+sub.toUpperCase();paint()};
-$('tDraw').onclick=()=>{draw=!draw;panels()};$('clear').onclick=()=>{store.levels[a]=[];save();paint()};$('fit').onclick=()=>autoFit()||main.timeScale().setVisibleLogicalRange({from:C.length-110,to:C.length+8});
+$('tDraw').onclick=()=>{draw=!draw;panels()};$('clear').onclick=()=>{store.levels[a]=[];save();paint()};$('fit').onclick=()=>autoFit()||main.timeScale().setVisibleLogicalRange(range());
 $('cap').oninput=$('risk').oninput=panels;
 $('setAl').onclick=()=>{const p=+$('al').value,px=tick||C.at(-1)?.[4];if(!(p>0)||!px)return;try{audio=audio||new AudioContext()}catch(e){}store.alerts.push({k:a,p,up:p>px});$('al').value='';save();lists()};
 $('banner').onclick=()=>$('banner').hidden=true;
