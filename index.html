@@ -35,7 +35,7 @@ nav{position:fixed;left:0;right:0;bottom:0;z-index:5;background:var(--panel);bor
 body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:#0a1024;z-index:20}
 #top{position:sticky;top:env(safe-area-inset-top,0px);z-index:15;background:#0a1024;margin:0 -10px;padding:6px 10px;border-bottom:1px solid var(--line)}
 #top button{padding:5px 10px}#top #price{font-size:22px;line-height:1.1}#top #status{font-size:11px}
-#mktMini{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin-top:6px}#mktMini button{padding:3px 2px;font-size:11px;line-height:1.3;min-width:0}#mktMini small{display:block;color:var(--mute);font-size:10px;white-space:nowrap}#mktMini .open{border-color:var(--up)}
+#mktMini{display:flex;justify-content:space-between;gap:2px;margin:0 0 3px;overflow:hidden}#top #mktMini button{border:0;background:none;padding:1px 0;min-height:0;min-width:0;font-size:10px;line-height:1.4;white-space:nowrap}#mktMini small{margin-left:3px;color:var(--mute);font-size:10px}
 #vrow{margin-top:8px;display:grid;grid-template-columns:repeat(3,1fr);gap:6px}#vrow button{padding:7px 2px}
 #tfs{margin-top:6px}#tfs button{padding:5px 9px;min-width:0}
 #planLine{width:100%;text-align:left;margin-top:6px;padding:7px 10px}#planLine b{display:block}#planLine span{display:block;font-size:11px;color:var(--mute)}
@@ -888,7 +888,7 @@ function safeTick(){
   if(x.name!=='Mine'&&s!=null&&x.d*(tick-s)<=0&&x.d*(s-x.stop)>0&&x.d*(tick-x.stop)>0){const key=['safe',x.name,a,tf,x.time].join();if(!told.has(key)){told.add(key);$('banner').textContent=`${names[x.name]}: price reached the safe exit ${usd(s)}. Consider closing. Tap to close.`;$('banner').hidden=false;ring()}}}
 }
 setInterval(safeTick,1000);
-const VERSION='17.12-25';
+const VERSION='17.12-26';
 async function newer(){try{const r=await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'});if(!r.ok)return;const m=(await r.text()).match(/const VERSION='([^']+)'/);if(m&&m[1]!==VERSION)$('update').hidden=false}catch(e){}}
 $('update').onclick=()=>location.replace(location.pathname+'?v='+Date.now());
 setTimeout(newer,3000);setInterval(newer,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)newer()});
@@ -1019,7 +1019,7 @@ const PAGES={Chart:$('pChart'),Setups:$('pSetups'),Liq:$('pLiq'),News:$('pNews')
  const [far,pat,key,real,mtf,alert,journal,log,size]=rows,views=$('vTV').parentElement,help=$('now').querySelector('details'),foot=[...document.querySelectorAll('.app>p.mute')].pop();
  views.id='vrow';views.className='';
  const mini=el('div');mini.id='mktMini';
- $('top').append($('price').closest('.row.between'),$('status'),mini,$('banner'));
+ $('top').append(mini,$('price').closest('.row.between'),$('status'),$('banner'));
  const line=el('button');line.id='planLine';
  const mineRow=el('div');mineRow.id='mineRow';const inB=el('button','✚ I entered');inB.id='mIn';const outB=el('button','✓ I exited');outB.id='mOut';mineRow.append(inB,outB);
  const board=el('div');board.id='board';board.hidden=true;
@@ -1059,7 +1059,7 @@ function chartLine(){
 }
 function miniMarkets(){
  const now=Date.now(),short=['India','Japan','UK','US'];
- $('mktMini').replaceChildren(...MARKETS.map(([,zone,o,c],i)=>{const s=session(now,zone,o,c),b=el('button',null,s.open?'open':'');b.append(el('span',`${short[i]} ${s.open?'●':'○'}`,s.open?'up':'mute'),el('small',`${s.open?'ends':'in'} ${inTime((s.open?s.to:s.from)-now).replace(/ h /,'h ').replace(/ min| days/,m=>m===' min'?'m':'d')}`));b.onclick=()=>tab('News');return b}));
+ $('mktMini').replaceChildren(...MARKETS.map(([,zone,o,c],i)=>{const s=session(now,zone,o,c),b=el('button',null,s.open?'open':'');b.append(el('span',`${short[i]} ${s.open?'●':'○'}`,s.open?'up':'mute'),el('small',`${s.open?'ends':'in'} ${inTime((s.open?s.to:s.from)-now).replace(/ h /,'h ').replace(/ min| days/,m=>m===' min'?'m':'d').replace(/ /g,'')}`));b.onclick=()=>tab('News');return b}));
 }
 /* chart toolbar: view, timeframe, full screen; small buttons sit on the chart */
 (()=>{
@@ -1125,7 +1125,7 @@ $('vTV').onclick=()=>show('tv');$('vMine').onclick=()=>show('mine');$('vCore').o
 async function load(){$('banner').hidden=true;onChart=null;if(newsSeen)newsWidgets();K=null;mkt={};book=null;$('cRec').textContent=$('record').textContent='';setTimeout(depth,300);setTimeout(()=>market().then(liqPanel),1500);autoFit();tvDraw();
  const g=++gen;if(ws){ws.close();ws=null}C=[];D=[];HR=[];HT={W:[],M:[],H4:[]};M={};A=null;tick=null;fail='';flow=[];lastMsg=0;$('price').textContent='–';$('chg').textContent='';
  S.c.setData([]);S.c.setMarkers([]);[S.vol,S.e20,S.e50,S.bu,S.bl,S.vw,P.h,P.a,P.b].forEach(s=>s.setData([]));lines.forEach(l=>S.c.removePriceLine(l));lines=[];panels();
- try{const sym=SYM[a],extra=(i,n)=>klines(sym,i,n).catch(()=>[]);const [c,d,h,h4,w,mo]=await Promise.all([klines(sym,tf,1500),klines(sym,'1d',120),klines(sym,'1h',500),extra('4h',200),extra('1w',60),extra('1M',36)]);if(g!==gen)return;C=c;D=d;HR=h;HT={H4:h4,W:w,M:mo};analyse();paint();header();main.timeScale().setVisibleLogicalRange(range());connect(g);higher(g)}
+ try{const sym=SYM[a],extra=(i,n)=>klines(sym,i,n).catch(()=>[]);const [c,d,h,h4,w,mo]=await Promise.all([klines(sym,tf,1500),klines(sym,'1d',120),klines(sym,'1h',500),extra('4h',200),extra('1w',60),extra('1M',36)]);if(g!==gen)return;C=c;D=d;HR=h;HT={H4:h4,W:w,M:mo};analyse();paint();header();main.timeScale().setVisibleLogicalRange(range());setTimeout(()=>{if(g===gen)main.timeScale().setVisibleLogicalRange(range())},400);connect(g);higher(g)}
  catch(e){if(g!==gen)return;fail='Could not load Binance data ('+e.message+'). If this is a file preview, open the page in Safari or Chrome instead. Retrying every 10 seconds.';panels();setTimeout(()=>{if(g===gen)load()},10000)}
 }
 async function higher(g){for(const [i] of TF){try{const c=await klines(SYM[a],i,200);if(g!==gen)return;M[i]=c;if(i==='1d')D=c.slice(-120)}catch(e){}}panels()}
