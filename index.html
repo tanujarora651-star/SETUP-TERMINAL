@@ -64,7 +64,7 @@ body.p-Chart #planLine{margin-top:4px;padding:5px 9px;line-height:1.3}
 body.full #top,body.full #tabbar,body.full #planLine{display:none}
 body.full.p-Chart .app{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 #enter{position:fixed;left:12px;right:12px;top:calc(60px + env(safe-area-inset-top,0px));z-index:50;border-radius:14px;padding:18px;background:#0d1117;color:#fff;border:4px solid #26a69a;box-shadow:0 10px 40px #000c;text-align:center}
-#enter.sell{border-color:#ef5350}#enter h2{margin:0 0 6px;font-size:30px;color:#26a69a}#enter.sell h2{color:#ef5350}#enter p{margin:6px 0;font-size:22px;font-weight:700}#enter small{display:block;margin:10px 0;color:#ffd166}#enter button{width:100%;padding:14px;font-size:18px}
+#eTake{background:#178a70;color:#fff;border:0;font-weight:800}#enter.sell{border-color:#ef5350}#enter h2{margin:0 0 6px;font-size:30px;color:#26a69a}#enter.sell h2{color:#ef5350}#enter p{margin:6px 0;font-size:22px;font-weight:700}#enter small{display:block;margin:10px 0;color:#ffd166}#enter button{margin-top:8px;width:100%;padding:14px;font-size:18px}
 #leadBox>b{display:block;font-size:20px;margin:4px 0}#leadBox .grid{grid-template-columns:1fr 1fr}#leadBox .grid b{font-size:19px}
 #banner{position:fixed;left:8px;right:8px;bottom:calc(70px + env(safe-area-inset-bottom,0px));z-index:30;margin:0}
 .advice{margin-top:10px;padding:9px;border:1px solid var(--acc);border-radius:8px}.advice p{margin-top:4px}
@@ -776,12 +776,12 @@ function bookTick(){
  const q=onChart&&makePlans().act.find(x=>x.name===onChart.name),b=bookFor(q),v=b?.level;
  if(!v){if(bookLine){S.c.removePriceLine(bookLine);bookLine=null}}
  else{const o={price:v.p,color:'#c77dff',lineWidth:2,lineStyle:2,axisLabelVisible:true,title:'BOOK HERE'};bookLine?bookLine.applyOptions(o):bookLine=S.c.createPriceLine(o)}
- const say=(key,text)=>{if(told.has(key))return;told.add(key);$('banner').textContent=text+' Tap to close.';$('banner').hidden=false;beep()};
+ const say=(key,text)=>{if(told.has(key))return;told.add(key);$('banner').textContent=text+' Tap to close.';$('banner').hidden=false;ring()};
  for(const x of makePlans().act){const r=bookFor(x),cellEl=document.querySelector(`.plan[data-name="${x.name}"] [data-book] b`);
   if(cellEl)cellEl.textContent=!r?'–':r.sign?`NOW: ${r.sign}`:r.level?`${usd(r.level.p)} (${r.level.why}) · ${safeText(x,r.level.p)}`:'no level before TP2';
-  if(r?.sign)say(['turn',x.name,a,tf,C.at(-1)[0]].join(),`${names[x.name]}: ${r.sign} against your trade. Consider booking profit now.`)}
+  if(r?.sign&&x.name!=='Mine')say(['turn',x.name,a,tf,C.at(-1)[0]].join(),`${names[x.name]}: ${r.sign} against your trade. Consider booking profit now.`)}
  // price arriving at the level that was being watched
- if(q&&watched&&watched.key===[q.name,a,tf,q.time].join()&&q.d*(tick-watched.p)>=0)say(['book',watched.key,watched.p.toFixed(0)].join(),`${names[q.name]}: price reached ${usd(watched.p)} (${watched.why}). Consider booking part of your profit.`);
+ if(q&&q.name!=='Mine'&&watched&&watched.key===[q.name,a,tf,q.time].join()&&q.d*(tick-watched.p)>=0)say(['book',watched.key,watched.p.toFixed(0)].join(),`${names[q.name]}: price reached ${usd(watched.p)} (${watched.why}). Consider booking part of your profit.`);
  watched=v?{p:v.p,why:v.why,key:[q.name,a,tf,q.time].join()}:null;
 }
 setInterval(bookTick,1000);
@@ -793,10 +793,10 @@ function safeTick(){
  if(v==null){if(safeLine){S.c.removePriceLine(safeLine);safeLine=null}}
  else{const o={price:v,color:'#ffd166',lineWidth:2,lineStyle:0,axisLabelVisible:true,title:'SAFE EXIT '+(q.d*(v-q.entry)>=0?'profit':'loss')};safeLine?safeLine.applyOptions(o):safeLine=S.c.createPriceLine(o)}
  for(const x of makePlans().act){const s=safeFor(x),cellEl=document.querySelector(`.plan[data-name="${x.name}"] [data-safe] b`);if(cellEl)cellEl.textContent=s==null?'–':`${usd(s)} (${safeText(x,s)})`;
-  if(s!=null&&x.d*(tick-s)<=0&&x.d*(s-x.stop)>0&&x.d*(tick-x.stop)>0){const key=['safe',x.name,a,tf,x.time].join();if(!told.has(key)){told.add(key);$('banner').textContent=`${names[x.name]}: price reached the safe exit ${usd(s)}. Consider closing. Tap to close.`;$('banner').hidden=false;beep()}}}
+  if(x.name!=='Mine'&&s!=null&&x.d*(tick-s)<=0&&x.d*(s-x.stop)>0&&x.d*(tick-x.stop)>0){const key=['safe',x.name,a,tf,x.time].join();if(!told.has(key)){told.add(key);$('banner').textContent=`${names[x.name]}: price reached the safe exit ${usd(s)}. Consider closing. Tap to close.`;$('banner').hidden=false;ring()}}}
 }
 setInterval(safeTick,1000);
-const VERSION='17.12-21';
+const VERSION='17.12-22';
 async function newer(){try{const r=await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'});if(!r.ok)return;const m=(await r.text()).match(/const VERSION='([^']+)'/);if(m&&m[1]!==VERSION)$('update').hidden=false}catch(e){}}
 $('update').onclick=()=>location.replace(location.pathname+'?v='+Date.now());
 setTimeout(newer,3000);setInterval(newer,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)newer()});
@@ -804,9 +804,9 @@ setTimeout(newer,3000);setInterval(newer,60000);document.addEventListener('visib
 const told=new Set();
 function announce(){
  if(!A||stale()||!C.length)return;const px=tick;if(!px)return;
- const say=(key,text)=>{if(told.has(key))return;told.add(key);$('banner').textContent=text+' Tap to close.';$('banner').hidden=false;beep()};
+ const say=(key,text)=>{if(told.has(key))return;told.add(key);$('banner').textContent=text+' Tap to close.';$('banner').hidden=false;ring()};
  enterWatch(px);
- for(const q of makePlans().act)if(q.advice&&(q.advice.act==='MOVE STOP TO COST'||q.advice.act==='EXIT EARLY'))say([q.advice.act,q.name,a,tf,q.time].join(),`${names[q.name]}: ${q.advice.act} on ${a}.`);
+ for(const q of makePlans().act)if(!(q.name==='Mine'&&q.advice?.act==='EXIT EARLY')&&q.advice&&(q.advice.act==='MOVE STOP TO COST'||q.advice.act==='EXIT EARLY'))say([q.advice.act,q.name,a,tf,q.time].join(),`${names[q.name]}: ${q.advice.act} on ${a}.`);
  const up=px>A.brk.up,dn=px<A.brk.down;if(!A.brk.o&&(up||dn))say(['break',a,tf,C.at(-1)[0]].join(),`${a} broke ${up?'above '+usd(A.brk.up):'below '+usd(A.brk.down)}. Wait for the ${tf} candle to close before entering.`);
 }
 for(const e of ['touchend','click'])addEventListener(e,()=>{try{audio=audio||new AudioContext();audio.resume()}catch(x){}keepAwake()},{passive:true});
@@ -816,22 +816,55 @@ async function keepAwake(){if(asking||document.hidden||lock&&!lock.released||!na
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)keepAwake()});
 function ring(){try{audio.resume();for(let i=0;i<4;i++){const o=audio.createOscillator(),t=audio.currentTime+i*.25;o.type='square';o.frequency.value=i%2?1320:880;o.connect(audio.destination);o.start(t);o.stop(t+.18)}}catch(e){}navigator.vibrate?.([300,100,300])}
 function silence(){clearInterval(ringing?.timer);ringing=null;$('enter').hidden=true}
-function enterShow(q,key,test){
+/* one full screen alarm. rank: 1 enter, 2 book profit, 3 get out. A lower rank never covers a higher one */
+function alarm(rank,key,cls,title,line,rows,note,extra,test){
+ if(ringing&&rank<ringing.rank&&!test)return false;
  clearInterval(ringing?.timer);
- const side=q.d>0?'BUY':'SELL',far=Math.abs(q.entry-q.stop)/q.entry>.006,ok=el('button','OK, close');ok.onclick=silence;
- $('enter').className=q.d>0?'buy':'sell';
- const head=el('h2',`${test?'TEST · ':''}ENTER NOW · ${side}`);
- $('enter').replaceChildren(head,el('b',`${a} · ${names[q.name]||q.name} · ${tf}`),el('p',`Entry ${usd(q.entry)}`),el('p',`Stop ${usd(q.stop)}`),el('p',`${q.t1==null?'':'TP1 '+usd(q.t1)+' · '}TP2 ${usd(q.t2)}`),
-  el('small',far?'At 100x you would be liquidated before this stop. Use 10x or less.':'Set the stop on your exchange first.'),ok);
+ const ok=el('button','OK, close');ok.onclick=silence;
+ $('enter').className=cls;
+ const head=el('h2',(test?'TEST · ':'')+title);
+ $('enter').replaceChildren(head,el('b',line),...rows.map(t=>el('p',t)),el('small',note),...extra?[extra]:[],ok);
  $('enter').hidden=false;ring();
- let n=0;ringing={key,q,head,timer:setInterval(()=>{if(++n<8)ring()},4000)};
+ let n=0;ringing={rank,key,head,timer:setInterval(()=>{if(++n<8)ring()},4000)};
+ return true;
+}
+/* one tap from the ENTER screen: track the fill so the exit alarms follow your price */
+function takeIt(q){
+ const m=newMine(q.d,tick,q.stop);silence();if(!m)return toast('Price is already past the stop. Do not enter.');
+ store.mine=store.mine||{};store.mine[a]={...m,tf,setup:q.name,time:C.at(-1)[0]};save();picked='Mine';shown='';plansPanel();paint();
+ toast(`Tracking your ${q.d>0?'buy':'sell'} at ${usd(tick)}. You will be alerted to book or exit.`);
+}
+function enterShow(q,key,test){
+ const far=Math.abs(q.entry-q.stop)/q.entry>.006;let mine=null;
+ if(!test&&!store.mine?.[a]){mine=el('button','✚ I entered, watch my exit');mine.id='eTake';mine.onclick=()=>takeIt(q)}
+ return alarm(1,key,q.d>0?'buy':'sell',`ENTER NOW · ${q.d>0?'BUY':'SELL'}`,`${a} · ${names[q.name]||q.name} · ${tf}`,[`Entry ${usd(q.entry)}`,`Stop ${usd(q.stop)}`,`${q.t1==null?'':'TP1 '+usd(q.t1)+' · '}TP2 ${usd(q.t2)}`],
+  far?'At 100x you would be liquidated before this stop. Use 10x or less.':'Set the stop on your exchange first.',mine,test);
 }
 function enterWatch(px){
  const soon=upcoming(Date.now())[0],quiet=soon&&soon.t-Date.now()<=QUIET,acts=makePlans().act.filter(q=>q.status.startsWith('ENTER'));
- for(const q of acts){const key=[q.name,a,tf,q.time].join();if(told.has(key))continue;told.add(key);
-  if(quiet){$('banner').textContent=`${names[q.name]} signalled, but ${soon.name} is close. Do not enter. Tap to close.`;$('banner').hidden=false}else enterShow(q,key)}
- if(ringing&&ringing.key!=='test'&&!acts.some(q=>[q.name,a,tf,q.time].join()===ringing.key)){clearInterval(ringing.timer);ringing.head.textContent='ENTRY PASSED · do not chase'}
+ for(const q of acts){const key=[q.name,a,tf,q.time].join();if(told.has(key))continue;
+  if(quiet){told.add(key);$('banner').textContent=`${names[q.name]} signalled, but ${soon.name} is close. Do not enter. Tap to close.`;$('banner').hidden=false}else if(enterShow(q,key))told.add(key)}
+ if(ringing&&ringing.rank===1&&ringing.key!=='test'&&!acts.some(q=>[q.name,a,tf,q.time].join()===ringing.key)){clearInterval(ringing.timer);ringing.head.textContent='ENTRY PASSED · do not chase'}
 }
+/* your tracked trade: full screen when it is time to book or get out */
+let mineLevel=null;
+function mineWatch(){
+ if(!A||stale()||!tick||!store.mine?.[a])return;
+ const q=makePlans().act.find(x=>x.name==='Mine');if(!q)return;
+ const gain=q.d*(tick-q.entry),close=q.d>0?'sell':'buy back';
+ const go=(rank,what,cls,title,why)=>{const key=['mine',what,a,q.time,q.entry].join();if(told.has(key))return;
+  if(alarm(rank,key,cls,title,`${a} · your ${q.d>0?'buy':'sell'} at ${usd(q.entry)}`,[`Price ${usd(tick)}`,`${gain>=0?'Profit':'Loss'} ${usd(Math.abs(gain))} per coin`],why))told.add(key)};
+ const safe=safeFor(q),r=bookFor(q),act=q.advice?.act;
+ if(q.status==='EXIT NOW'||act==='EXIT NOW')go(3,'stop','sell','EXIT NOW',q.advice?.text||'Price is at your stop.');
+ else if(q.status==='TAKE PROFIT')go(3,'tp2','buy','BOOK PROFIT · ALL',`TP2 reached. ${close==='sell'?'Sell':'Buy back'} all of it.`);
+ else if(safe!=null&&q.d*(tick-safe)<=0&&q.d*(safe-q.stop)>0&&q.d*(tick-q.stop)>0)go(3,'safe',gain>=0?'buy':'sell',`SAFE EXIT · close in ${gain>=0?'profit':'loss'}`,`Price reached the safe exit ${usd(safe)}.`);
+ else if(act==='EXIT EARLY')go(3,'early','sell','EXIT EARLY',q.advice.text||'The reasons for the trade have turned.');
+ else if(q.t1==null)go(2,'tp1','buy','BOOK PROFIT · HALF',`TP1 reached. ${close==='sell'?'Sell':'Buy back'} half and move the stop to your entry.`);
+ else if(r?.sign&&gain>0)go(2,'turn'+C.at(-1)[0],'buy','BOOK PROFIT NOW',`${r.sign[0].toUpperCase()+r.sign.slice(1)} against your trade.`);
+ else if(mineLevel&&mineLevel.key===[a,q.time].join()&&gain>0&&q.d*(tick-mineLevel.p)>=0)go(2,'level'+mineLevel.p.toFixed(0),'buy','BOOK PROFIT',`Price reached ${usd(mineLevel.p)} (${mineLevel.why}). Take part of it.`);
+ mineLevel=r?.level?{...r.level,key:[a,q.time].join()}:null;
+}
+setInterval(mineWatch,500);
 setInterval(announce,500);
 const chosen=q=>[...q.act,...q.pend.filter(x=>!x.moving)].find(x=>x.name===picked)||q.act[0]||q.pend.find(x=>!x.moving)||nextPlan();
 /* NEXT-PLAN */
