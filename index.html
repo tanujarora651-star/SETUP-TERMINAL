@@ -574,9 +574,10 @@ function advise(q,tfr,px,closes,score){
  else if(best>=R&&COST_OK[q.name].includes(tfr)){act='MOVE STOP TO COST';cls='up';lines.push(`A candle closed one full risk in profit. Move your stop to ${usd(q.entry)}.`);if(d*(px-q.entry)<=0)lines.push('Price is back at your entry: if you moved the stop, you are out.')}
  else if(COST_OK[q.name].includes(tfr))lines.push(`Keep your stop at ${usd(q.stop)}. Move it to cost after a candle closes beyond ${usd(oneR)}.`);
  else lines.push(`Keep your stop at ${usd(q.stop)} until TP1. ${tfr==='1h'?'Moving it to cost early did worse on 1H in tests.':'Moving it early has not shown a benefit here.'}`);
- if(score*d<=-2){
-  if(tfr==='1h'){act='EXIT EARLY';cls='down';lines.push('Chart signals have turned against this trade. Leaving early did better on 1H in tests.')}
-  else lines.push('Warning: chart signals are turning against you. Leaving early did not reliably help on short charts; your stop protects you.')}
+ const half=q.entry-d*R*.5,last=closes.at(-1),tested=['5m','15m','1h'].includes(tfr),against=score*d<=-2;
+ if(against&&tested&&q.t1!=null&&last!=null&&d*(last-half)<=0){act='EXIT EARLY';cls='down';lines.length=0;lines.push(`A candle closed half way to your stop and the chart signals have turned against you. Close now instead of waiting for ${usd(q.stop)}.`)}
+ else if(against&&tfr==='1h'){act='EXIT EARLY';cls='down';lines.push('Chart signals have turned against this trade. Leaving early did better on 1H in tests.')}
+ else if(against){lines.push(tested&&q.t1!=null?`Warning: signals are turning against you. If a candle closes beyond ${usd(half)} you will be told to exit.`:'Warning: chart signals are turning against you. Your stop protects you.');if(act==='HOLD'){act='HOLD, WATCH CLOSELY';cls='down'}}
  lines.push('At TP2, close all. Holding past it showed no reliable gain.');
  return{act,cls,text:lines.join(' ')};
 }
