@@ -29,6 +29,7 @@ nav{position:fixed;left:0;right:0;bottom:0;z-index:5;background:var(--panel);bor
 #chartwrap,#chartwrap *{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}#main{height:56vh;min-height:360px}#tv{overscroll-behavior:contain;touch-action:none}
 .line{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;text-align:left;margin-top:6px}.line small{display:block;color:var(--mute);font-weight:400}.line>b{text-align:right}summary{margin-top:8px}
 #mkts{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px}#mkts div{border:1px solid var(--line);border-radius:8px;padding:6px 8px;background:var(--panel);min-width:0}#mkts div.open{border-color:var(--up)}#mkts small{display:block;color:var(--mute)}#mktNote{font-size:11px;margin:4px 0 8px}@media(min-width:900px){#mkts{grid-template-columns:repeat(4,1fr)}}
+.plan{border:1px solid var(--line);border-left:4px solid var(--mute);border-radius:8px;padding:10px;margin-top:8px}.plan.up{border-left-color:var(--up)}.plan.down{border-left-color:var(--down)}.plan .head{display:flex;justify-content:space-between;gap:8px;font-weight:800;color:var(--fg)}.plan p{margin:8px 0 0;color:var(--fg)}.plan .mute{color:var(--mute);font-size:12px}.plan button{margin-top:8px;width:100%}#pendBox .plan{border-style:dashed;border-left-style:solid}
 </style></head><body>
 <div class="app">
  <div id="mkts"></div><div class="mute" id="mktNote">Stock market hours, shown in India time. Holidays are not included. BTC trades all day, every day.</div>
@@ -36,11 +37,12 @@ nav{position:fixed;left:0;right:0;bottom:0;z-index:5;background:var(--panel);bor
  <div class="mute" id="status">Connecting to Binance…</div><div id="banner" hidden></div>
  <section class="box" id="now"><div class="row between"><b>Right now</b><span class="mute">tap a line to open it</span></div>
   <button class="line" id="nNews"><span><b>Next big news</b><small id="nNewsWhen">–</small></span><b id="nNewsAct">–</b></button>
-  <button class="line" id="nCore"><span><b>★ Core Setup</b><small id="nCoreRec"></small></span><b id="nCoreAct">–</b></button>
-  <button class="line" id="nMine"><span><b>Score setup</b><small id="nMineRec"></small></span><b id="nMineAct">–</b></button>
   <button class="line" id="nLiq"><span><b>Order book</b><small>orders waiting near price</small></span><b id="nLiqAct">–</b></button>
   <div id="levWarn" class="down" style="margin-top:8px;font-weight:700" hidden></div>
   <details><summary class="mute">How to read this</summary><p class="mute"><b>WAIT</b> means do nothing. <b>ENTER BUY / SELL</b> is a new signal: place the stop first. <b>HOLD</b> means the signal has passed, do not chase. <b>EXIT NOW</b> or <b>TAKE PROFIT</b> means close. The two setups use different rules and can disagree. When they do, waiting is the safer choice.</p></details></section>
+ <section class="box" id="actBox"><b>Active trades</b><div id="actList"></div></section>
+ <section class="box" id="pendBox"><b>Pending setups</b><div class="mute">not a signal yet, levels are estimates</div><div id="pendList"></div></section>
+ <div class="mute" id="regime" style="margin-top:6px"></div>
  <div class="row" style="margin-top:6px"><button id="vTV">TradingView</button><button id="vMine">Levels &amp; FVG</button><button id="vCore">★ Core Setup</button></div>
  <div class="strip" id="tfs"></div>
  <div id="tv" style="height:70vh;min-height:460px;margin-top:6px"></div>
@@ -213,7 +215,7 @@ function paint(){
   S.e20.setData(ser(I.e9,true));S.e50.setData(ser(I.e21,true));S.e20.applyOptions({color:'#ffa31a'});S.e50.applyOptions({color:'#e0334c'});
   const d=K.per.d;if(d){pl(d.h,'#c9d1e8','PDH');pl(d.l,'#c9d1e8','PDL')}
   if(K.upper)pl(K.upper,'#4a90e2','Upper node',1);if(K.lower)pl(K.lower,'#4a90e2','Lower node',1);
-  const o=K.o;if(o){pl(o.entry,'#eef3ff','ENTRY',0);pl(o.stop,'#ff4d6d','STOP',0);if(!o.half)pl(o.t1,'#00d9a3','TP1');pl(o.t2,'#00d9a3','TP2')}
+  const o=K.o;planLines(pl);
   S.c.setMarkers(K.trades.slice(-8).concat(o?[o]:[]).map(q=>({time:t[q.i],position:q.d>0?'belowBar':'aboveBar',shape:q.d>0?'arrowUp':'arrowDown',color:q.d>0?'#00d9a3':'#ff4d6d',text:q.d>0?'B':'S'})));
   corePanel();heat();return}
  S.e20.applyOptions({color:'#f0b90b'});S.e50.applyOptions({color:'#b07cff'});
@@ -222,7 +224,7 @@ function paint(){
  const {d,w,m}=A.per;if(on['PDH/PDL']&&d){pl(d.h,'#4a90e2','PDH');pl(d.l,'#4a90e2','PDL')}
  if(on['Week/Month']){if(w){pl(w.h,'#ff8a3d','PWH');pl(w.l,'#ff8a3d','PWL')}if(m){pl(m.h,'#e056a0','PMH');pl(m.l,'#e056a0','PML')}}
  if(on['Liq zones'])A.liq.forEach(z=>pl(z.p,z.long?'#0ecb8166':'#f6465d66',z.t,3));
- const o=A.e.o;if(o){pl(o.entry,'#eaecef','ENTRY');pl(o.stop,'#f6465d','STOP');if(!o.half)pl(o.t1,'#0ecb81','TP1');pl(o.t2,'#0ecb81','TP2')}
+ planLines(pl);const o=A.e.o;
  const mk=[];A.e.trades.slice(-10).forEach(q=>mk.push({time:t[q.i],position:q.d>0?'belowBar':'aboveBar',shape:q.d>0?'arrowUp':'arrowDown',color:q.d>0?'#0ecb81':'#f6465d',text:q.d>0?'B':'S'},{time:t[q.j],position:q.d>0?'aboveBar':'belowBar',shape:'circle',color:'#f0b90b',text:'X'}));
  if(o)mk.push({time:t[o.i],position:o.d>0?'belowBar':'aboveBar',shape:o.d>0?'arrowUp':'arrowDown',color:'#eaecef',text:o.d>0?'BUY':'SELL'});
  S.c.setMarkers(mk.sort((x,y)=>x.time-y.time));
@@ -234,6 +236,7 @@ function overlay(){
  const g=cv.getContext('2d');g.setTransform(dp,0,0,dp,0,0);g.clearRect(0,0,W,Hh);if(!A)return;
  const ts=main.timeScale(),X=i=>ts.logicalToCoordinate(i),Y=p=>S.c.priceToCoordinate(p),right=ts.width();
  g.save();g.beginPath();g.rect(0,0,right,Hh-28);g.clip();g.font='10px monospace';
+ shade(g,Y,X,right);
  if(view==='core'){if(K){
   const area=(i0,i1,lo,hi,fill,line,label,mid)=>{let x1=X(i0),x2=X(i1);const y1=Y(hi),y2=Y(lo);if(y1==null||y2==null)return;if(x1==null)x1=0;if(x2==null)x2=right;g.fillStyle=fill;g.fillRect(x1,y1,x2-x1,y2-y1);if(line){g.strokeStyle=line;g.lineWidth=1;g.strokeRect(x1,y1,x2-x1,y2-y1)}
    if(mid!=null){const ym=Y(mid);g.setLineDash([4,3]);g.beginPath();g.moveTo(x1,ym);g.lineTo(x2,ym);g.stroke();g.setLineDash([])}
@@ -501,15 +504,63 @@ function marketStrip(){
  $('mkts').replaceChildren(...MARKETS.map(([name,zone,o,c])=>{const s=session(now,zone,o,c),d=el('div',null,s.open?'open':'');
   d.append(el('b',name),el('span',s.open?' ● OPEN':' ○ closed',s.open?'up':'mute'),el('small',s.open?`closes in ${inTime(s.to-now)} (${clock(s.to)})`:`opens in ${inTime(s.from-now)} (${clock(s.from)})`));return d}));
 }
+/* trade plans: what is open, what is forming, and which one is drawn on the chart */
+let picked=null,drawn=null,shown='';
+function makePlans(){
+ const px=tick||C.at(-1)?.[4],act=[],pend=[],notes=[];if(!px||stale()||!A)return{act,pend,notes:['Waiting for live data.']};
+ if(!TRIG.includes(tf))notes.push('Core Setup works on 1m, 3m, 5m and 15m charts only.');
+ else if(K){const o=K.o,b=K.box,status=$('cAct').textContent;
+  if(o)act.push({name:'Core',d:o.d,status,entry:o.entry,stop:o.stop,t1:o.half?null:o.t1,t2:o.t2,time:K.c[o.i][0],why:$('cText').textContent});
+  else{if(status==='EXIT NOW')notes.push('Core Setup: the trade just ended. Close it if you are still in.');
+   if(b&&b.d&&!b.done){const d=b.d,edge=d>0?b.top:b.bot,far=d>0?Math.min(b.bot,b.ext??b.bot):Math.max(b.top,b.ext??b.top),stop=far-d*.1*b.atr,R=d*(edge-stop);
+    pend.push({name:'Core',d,status:b.tap!=null||d*(px-edge)<=0?'TAPPED, NEEDS CANDLE':'WAITING FOR TAP',entry:edge,stop,t1:edge+d*1.5*R,t2:edge+d*3*R,time:b.t,why:`Price must tap ${usd(edge)}, then a ${tf} candle must close ${d>0?'green above':'red below'} it. The box expires when the hour ends.`})}
+   else notes.push('Core Setup: nothing forming. '+$('cText').textContent)}}
+ const o=A.e.o,score=A.f.reduce((q,v)=>q+v,0),status=$('action').textContent;
+ if(o)act.push({name:'Score',d:o.d,status,entry:o.entry,stop:o.stop,t1:o.half?null:o.t1,t2:o.t2,time:A.done[o.i][0],why:$('advice').textContent});
+ else{if(status==='EXIT NOW')notes.push('Score setup: the trade just ended. Close it if you are still in.');
+  const d=Math.sign(score),n=Math.abs(score);
+  if(n===2||n===3){const R=1.5*A.X.I.atr[A.n];pend.push({name:'Score',d,status:`SCORE ${n} OF 4`,entry:px,stop:px-d*R,t1:px+d*1.5*R,t2:px+d*3*R,time:C.at(-1)[0],moving:true,why:`${4-n} more factor${n===3?'':'s'} must turn ${d>0?'bullish':'bearish'} on a closed candle. Levels move with price until then.`})}
+  else if(status!=='EXIT NOW')notes.push(n>=4?'Score setup: its last trade is over. It waits for the score to reset.':'Score setup: nothing forming (score under 2 of 4).')}
+ return{act,pend,notes};
+}
+const names={Core:'★ Core Setup',Score:'Score setup'};
+const chosen=q=>[...q.act,...q.pend].find(x=>x.name===picked)||q.act[0]||q.pend[0]||null;
+function planCard(q,pending){
+ const d=el('div',null,'plan '+(q.d>0?'up':'down')),head=el('div',null,'head');head.append(el('span',`${names[q.name]} · ${q.d>0?'BUY':'SELL'}`),el('span',q.status,q.status.startsWith('EXIT')?'down':tone(q.d)));
+ const g=el('div',null,'grid');g.append(cell(pending?'Entry about':'Entry',usd(q.entry)),cell('Stop loss',usd(q.stop)),cell('Price now','–'),cell('TP1 (1.5R)',q.t1==null?'done':usd(q.t1)),cell('TP2 (3R)',usd(q.t2)),cell('Stop distance',(Math.abs(q.entry-q.stop)/q.entry*100).toFixed(2)+'%'));g.children[2].dataset.px=1;
+ const rec=(q.name==='Core'?$('cRec'):$('record')).textContent.match(/(\d+) trades, (\d+) won.*?net (\S+)/),lev=num('lev',1,125);
+ d.append(head,g,el('p',q.why));
+ if(pending||q.status.startsWith('ENTER')){const z=plan(q,q.entry,num('cap',0,1e12),num('risk',0,100)/100,lev);d.append(el('p',z.unsafe?`At ${lev}x you are liquidated before the stop. Use ${z.safe}x or less.`:`At ${lev}x liquidation is near ${usd(z.liq)}, beyond the stop.`,z.unsafe?'down':'mute'))}
+ if(rec)d.append(el('p',`Recent record on ${tf}: ${rec[2]} of ${rec[1]} won, ${rec[3]} after fees, no leverage.`,'mute'));
+ const b=el('button',drawn===q.name?'Shown on chart':'Show on chart');b.onclick=()=>{picked=q.name;show(q.name==='Core'?'core':'mine');$('tfs').scrollIntoView({behavior:'smooth'})};d.append(b);return d;
+}
+function regime(){
+ if(C.length<60)return'';const q=C.slice(-41,-1).map(k=>k[4]),moved=q.slice(1).reduce((t,v,i)=>t+Math.abs(v-q[i]),0),er=moved?Math.abs(q.at(-1)-q[0])/moved:0;
+ return er>.35?`Market now (${tf}): trending ${q.at(-1)>q[0]?'up':'down'}. Both setups are built to trade with a trend.`:er<.18?`Market now (${tf}): choppy and sideways. Neither setup is built for this, so waiting is reasonable.`:`Market now (${tf}): mixed, no clear trend.`;
+}
+function plansPanel(){
+ const q=makePlans(),c=chosen(q);drawn=c?.name??null;
+ const key=JSON.stringify([q.act,q.pend.map(x=>x.moving?{...x,entry:0,stop:0,t1:0,t2:0,time:Math.floor(Date.now()/15000)}:x),q.notes.map(n=>n.replace(/\d+ min/,'')),drawn,a,tf,$('lev').value,$('cap').value,$('risk').value]);
+ if(key!==shown){shown=key;const none=t=>el('p',t,'mute');
+  $('actList').replaceChildren(...(q.act.length?q.act.map(x=>planCard(x,false)):[none('No open trade.')]));
+  $('pendList').replaceChildren(...(q.pend.length?q.pend.map(x=>planCard(x,true)):[none('Nothing pending.')]),...q.notes.map(none));
+  $('regime').textContent=regime();if(view!=='tv')paint()}
+ const px=tick||C.at(-1)?.[4];if(px)document.querySelectorAll('.plan [data-px] b').forEach(b=>b.textContent=usd(px));
+}
+function current(){return drawn?chosen(makePlans()):null}
+function planLines(pl){
+ const q=current();if(!q)return;const open=!q.status.includes(' OF ')&&!q.status.startsWith('WAIT')&&!q.status.startsWith('TAPPED'),st=open?0:2,tag=(open?'':'plan ')+(q.name==='Core'?'C ':'S ');
+ pl(q.entry,'#eef3ff',tag+'ENTRY',st);pl(q.stop,'#ff4d6d',tag+'STOP',st);if(q.t1!=null)pl(q.t1,'#00d9a3',tag+'TP1',st);pl(q.t2,'#00d9a3',tag+'TP2',st);
+}
+function shade(g,Y,X,right){
+ const q=current();if(!q)return;let i=C.length-1;while(i>0&&C[i][0]>q.time)i--;const x=Math.max(0,X(i)??0),e=Y(q.entry),st=Y(q.stop),t=Y(q.t2);if(e==null||st==null||t==null)return;
+ g.fillStyle='rgba(255,77,109,.13)';g.fillRect(x,Math.min(e,st),right-x,Math.abs(st-e));g.fillStyle='rgba(0,217,163,.11)';g.fillRect(x,Math.min(e,t),right-x,Math.abs(t-e));
+}
 /* the summary card */
 function nowCard(){
- for(const [id,from] of [['nCoreAct','cAct'],['nMineAct','action']]){$(id).textContent=$(from).textContent;$(id).className=$(from).className}
- const short=t=>{const m=t.match(/(\d+) trades, (\d+) won.*?net (\S+)/);return m?`past ${tf}: ${m[2]} of ${m[1]} won, ${m[3]}`:''};
- $('nCoreRec').textContent=TRIG.includes(tf)?short($('cRec').textContent):'needs a 1m to 15m chart';
- $('nMineRec').textContent=short($('record').textContent);
  const w=liveBook();$('nLiqAct').textContent=!w?'–':w.share>.58?'MORE BUYERS':w.share<.42?'MORE SELLERS':'BALANCED';$('nLiqAct').className=!w?'':tone(w.share>.58?1:w.share<.42?-1:0);
 }
-$('nCore').onclick=()=>show('core');$('nMine').onclick=()=>show('mine');$('nLiq').onclick=()=>$('liqbook').scrollIntoView({behavior:'smooth'});
+$('nLiq').onclick=()=>$('liqbook').scrollIntoView({behavior:'smooth'});
 /* liquidation centre */
 let mkt={};
 async function market(){
@@ -566,5 +617,5 @@ $('setAl').onclick=()=>{const p=+$('al').value,px=tick||C.at(-1)?.[4];if(!(p>0)|
 $('banner').onclick=()=>$('banner').hidden=true;
 $('log').onclick=()=>{const o=A?.e.o;if(!o||stale())return;store.journal.push({time:Date.now(),name:(o.d>0?'Buy ':'Sell ')+a+' '+tf,entry:o.entry,stop:o.stop,t1:o.t1,out:'Open'});save();lists()};
 setInterval(panels,500);setInterval(corePanel,500);setInterval(liqPanel,2000);setInterval(()=>market(),60000);setInterval(()=>higher(gen),60000);setInterval(()=>{if(C.length){analyse();paint()}},15000);
-lists();logList();show('tv');load();newsPanel();setInterval(newsPanel,1000);marketStrip();setInterval(marketStrip,1000);setInterval(logRun,1000);setInterval(sizePanel,500);depth();setInterval(depth,3000);setInterval(bookPanel,1000);setInterval(nowCard,500);overlay();frame();
+lists();logList();show('core');load();setInterval(plansPanel,500);newsPanel();setInterval(newsPanel,1000);marketStrip();setInterval(marketStrip,1000);setInterval(logRun,1000);setInterval(sizePanel,500);depth();setInterval(depth,3000);setInterval(bookPanel,1000);setInterval(nowCard,500);overlay();frame();
 </script></body></html>
