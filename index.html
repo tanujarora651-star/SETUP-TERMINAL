@@ -266,6 +266,24 @@ S.e20=lns('#f0b90b');S.e50=lns('#b07cff');S.bu=lns('#4a90e2');S.bl=lns('#4a90e2'
 const so=color=>({color,lineWidth:1,priceLineVisible:false}),P={h:low.addHistogramSeries(so('#848e9c')),a:low.addLineSeries(so('#b07cff')),b:low.addLineSeries(so('#f0b90b'))};
 let busy=false,lines=[];const sync=(x,y)=>x.timeScale().subscribeVisibleLogicalRangeChange(r=>{if(busy||!r)return;busy=true;y.timeScale().setVisibleLogicalRange(r);busy=false});sync(main,low);sync(low,main);
 main.subscribeClick(p=>{if(!draw||!p.point)return;const v=S.c.coordinateToPrice(p.point.y);if(v!=null){store.levels[a].push(v);save();paint()}});
+/* LIQ-POOLS */
+/* Estimate: where 25x, 50x and 100x positions opened at past closes would be liquidated and price has not been yet.
+   Returns the heaviest cluster above and below price, within 1.5% of it. */
+function liqPools(c,px){
+ const sz=px*.0005,live=new Map();
+ c.slice(-160).forEach(k=>{for(const b of live.keys())if(k[3]<=(b+1)*sz&&k[2]>=b*sz)live.delete(b);
+  for(const L of[25,50,100])for(const p of[k[4]*(1-1/L),k[4]*(1+1/L)]){const b=Math.floor(p/sz);live.set(b,(live.get(b)||0)+k[5])}});
+ let up=null,down=null;
+ for(const[b,v]of live){const p=(b+.5)*sz;if(!v||Math.abs(p/px-1)>.015)continue;if(p>px){if(!up||v>up.v)up={p,v}}else if(!down||v>down.v)down={p,v}}
+ return{up,down};
+}
+/* END-LIQ-POOLS */
+function liqLines(){
+ if(store.noLiq)return;const px=tick||C.at(-1)?.[4];if(!px)return;
+ const line=(price,color,title,style)=>lines.push(S.c.createPriceLine({price,color,title,lineStyle:style,lineWidth:2,axisLabelVisible:true}));
+ const w=liveBook();if(w){line(w.sell[0].p,'#ff4d6d',`SELL WALL ${money(w.sell[0].usd)}`,0);line(w.buy[0].p,'#00d9a3',`BUY WALL ${money(w.buy[0].usd)}`,0)}
+ const q=liqPools(C,px);if(q.up)line(q.up.p,'#e056fd','LIQ est. above',1);if(q.down)line(q.down.p,'#e056fd','LIQ est. below',1);
+}
 function paint(){
  if(!C.length)return;const I=ind(C),t=C.map(k=>T(k[0])),ser=(v,s)=>s?v.map((x,i)=>({time:t[i],value:x})):[];
  S.c.setData(C.map((k,i)=>({time:t[i],open:k[1],high:k[2],low:k[3],close:k[4]})));
@@ -275,7 +293,7 @@ function paint(){
  lines.forEach(l=>S.c.removePriceLine(l));lines=[];
  const pl=(price,color,title,style=2)=>(clean&&!/ENTRY|STOP|TP|Y-|MY LEVEL|above|below/.test(title))||lines.push(S.c.createPriceLine({price,color,title,lineStyle:style,lineWidth:1,axisLabelVisible:true}));
  store.levels[a].forEach(p=>pl(p,'#f0b90b','MY LEVEL',0));
- const lw=liveBook();if(lw){pl(lw.buy[0].p,'#00d9a388','BUY WALL',3);pl(lw.sell[0].p,'#ff4d6d88','SELL WALL',3)}
+ liqLines();
  if(view==='core'){
   K=coreRun();[S.bu,S.bl,S.vw].forEach(q=>q.setData([]));S.c.setMarkers([]);
   if(!K){ // no hour boxes on this chart length: still draw the trade lines and key levels
@@ -1038,7 +1056,7 @@ function safeTick(){
   if(x.name!=='Mine'&&s!=null&&x.d*(tick-s)<=0&&x.d*(s-x.stop)>0&&x.d*(tick-x.stop)>0){const key=['safe',x.name,a,tf,x.time].join();if(!told.has(key)){told.add(key);$('banner').textContent=`${names[x.name]}: price reached the safe exit ${usd(s)}. Consider closing. Tap to close.`;$('banner').hidden=false;ring()}}}
 }
 setInterval(safeTick,1000);
-const VERSION='17.12-28';
+const VERSION='17.12-29';
 async function newer(){try{const r=await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'});if(!r.ok)return;const m=(await r.text()).match(/const VERSION='([^']+)'/);if(m&&m[1]!==VERSION)$('update').hidden=false}catch(e){}}
 $('update').onclick=()=>location.replace(location.pathname+'?v='+Date.now());
 setTimeout(newer,3000);setInterval(newer,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)newer()});
@@ -1223,7 +1241,9 @@ function miniMarkets(){
  bar.append(sel,full);$('vrow').replaceWith(bar);
  const float=el('div');float.id='float';
  const flip=(label,fn)=>{const b=el('button',label);b.onclick=()=>press(b,fn());float.append(b);return b};
+ flip('Liquidity',()=>{store.noLiq=!store.noLiq;save();paint();return!store.noLiq}).id='fLiq';
  flip('All levels',()=>{clean=!clean;paint();return!clean}).id='fAll';
+ press(float.querySelector('#fLiq'),!store.noLiq);
  flip('RSI',()=>$('mine').classList.toggle('rsi')).id='fRsi';
  flip('Tools',()=>$('mine').classList.toggle('more')).id='fMore';
  const reset=el('button','Reset');reset.onclick=()=>$('fit').click();float.append(reset);
