@@ -588,7 +588,7 @@ function plansPanel(){
 }
 function current(){return drawn?chosen(makePlans()):null}
 function planLines(pl){
- const q=current();if(!q)return;const open=!q.status.includes(' OF ')&&!q.status.startsWith('WAIT')&&!q.status.startsWith('TAPPED'),st=open?0:2,tag=(open?'':'plan ')+(q.name==='Core'?'C ':'S ');
+ const q=current();if(!q)return;const open=!q.status.includes(' OF ')&&!q.status.startsWith('WAIT')&&!q.status.startsWith('TAPPED'),st=open?0:2,tag=open?'':'plan ';
  pl(q.entry,'#eef3ff',tag+'ENTRY',st);pl(q.stop,'#ff4d6d',tag+'STOP',st);if(q.t1!=null)pl(q.t1,'#00d9a3',tag+'TP1',st);pl(q.t2,'#00d9a3',tag+'TP2',st);
 }
 function shade(g,Y,X,right){
