@@ -65,9 +65,10 @@ body.full #top,body.full #tabbar,body.full #planLine{display:none}
 body.full.p-Chart .app{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 #banner{position:fixed;left:8px;right:8px;bottom:calc(70px + env(safe-area-inset-bottom,0px));z-index:30;margin:0}
 .advice{margin-top:10px;padding:9px;border:1px solid var(--acc);border-radius:8px}.advice p{margin-top:4px}
+#update{width:100%;background:#ffd166;color:#111;font-weight:800;margin-top:6px;flex:none}
 </style></head><body>
 <div class="app">
- <header id="top"></header><div id="pChart"></div><div id="pSetups" hidden></div><div id="pLiq" hidden></div><div id="pNews" hidden></div>
+ <header id="top"></header><button id="update" hidden>New version ready. Tap to update.</button><div id="pChart"></div><div id="pSetups" hidden></div><div id="pLiq" hidden></div><div id="pNews" hidden></div>
  <div id="mkts"></div><div class="mute" id="mktNote">Stock market hours, shown in India time. Holidays are not included. BTC trades all day, every day.</div>
  <div class="row between"><div class="row"><button id="wBTC">BTCUSDT</button><button id="wXAU">Gold XAUUSDT</button></div><div style="text-align:right"><div class="num" id="price">–</div><div class="num" id="chg"></div></div></div>
  <div class="mute" id="status">Connecting to Binance…</div><div id="banner" hidden></div>
@@ -664,14 +665,20 @@ function safeFor(q){
  return safeExit(q,A.done,A.X.I.atr,live);
 }
 let safeLine=null;
+// what closing at the safe exit would mean, per 1 coin, before fees
+const safeText=(q,v)=>{const m=q.d*(v-q.entry);return m>0?`locks ${usd(m)} profit`:m<0?`limits loss to ${usd(-m)}`:'at entry, no loss'};
 function safeTick(){
  const q=onChart&&makePlans().act.find(x=>x.name===onChart.name),v=safeFor(q);
  if(v==null){if(safeLine){S.c.removePriceLine(safeLine);safeLine=null}}
- else{const o={price:v,color:'#ffd166',lineWidth:2,lineStyle:0,axisLabelVisible:true,title:'SAFE EXIT'};safeLine?safeLine.applyOptions(o):safeLine=S.c.createPriceLine(o)}
- for(const x of makePlans().act){const s=safeFor(x),cellEl=document.querySelector(`.plan[data-name="${x.name}"] [data-safe] b`);if(cellEl)cellEl.textContent=s==null?'–':usd(s);
+ else{const o={price:v,color:'#ffd166',lineWidth:2,lineStyle:0,axisLabelVisible:true,title:'SAFE EXIT '+(q.d*(v-q.entry)>=0?'profit':'loss')};safeLine?safeLine.applyOptions(o):safeLine=S.c.createPriceLine(o)}
+ for(const x of makePlans().act){const s=safeFor(x),cellEl=document.querySelector(`.plan[data-name="${x.name}"] [data-safe] b`);if(cellEl)cellEl.textContent=s==null?'–':`${usd(s)} (${safeText(x,s)})`;
   if(s!=null&&x.d*(tick-s)<=0&&x.d*(s-x.stop)>0&&x.d*(tick-x.stop)>0){const key=['safe',x.name,a,tf,x.time].join();if(!told.has(key)){told.add(key);$('banner').textContent=`${names[x.name]}: price reached the safe exit ${usd(s)}. Consider closing. Tap to close.`;$('banner').hidden=false;beep()}}}
 }
 setInterval(safeTick,1000);
+const VERSION='17.12-14';
+async function newer(){try{const r=await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'});if(!r.ok)return;const m=(await r.text()).match(/const VERSION='([^']+)'/);if(m&&m[1]!==VERSION)$('update').hidden=false}catch(e){}}
+$('update').onclick=()=>location.replace(location.pathname+'?v='+Date.now());
+setTimeout(newer,3000);setInterval(newer,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)newer()});
 /* one alert for each new signal or fresh break, from any setup */
 const told=new Set();
 function announce(){
@@ -686,7 +693,7 @@ setInterval(announce,500);
 const chosen=q=>[...q.act,...q.pend].find(x=>x.name===picked)||q.act[0]||q.pend[0]||null;
 function planCard(q,pending){
  const d=el('div',null,'plan '+(q.d>0?'up':'down')),head=el('div',null,'head');head.append(el('span',`${names[q.name]} · ${q.d>0?'BUY':'SELL'}`),el('span',q.status,q.status.startsWith('EXIT')?'down':tone(q.d)));
- const g=el('div',null,'grid');g.append(cell(pending?'Entry about':'Entry',usd(q.entry)),cell('Stop loss',usd(q.stop)),cell('Price now','–'),cell('TP1: close half',q.t1==null?'done':usd(q.t1)),cell('TP2: close rest',usd(q.t2)),cell('Stop distance',q.entry===q.stop?'at entry':(Math.abs(q.entry-q.stop)/q.entry*100).toFixed(2)+'%'));g.children[2].dataset.px=1;if(!pending){const c=cell('Safe exit (moves)','–');c.dataset.safe=1;c.querySelector('b').className='num';c.querySelector('b').style.color='#ffd166';g.append(c);d.dataset.name=q.name}
+ const g=el('div',null,'grid');g.append(cell(pending?'Entry about':'Entry',usd(q.entry)),cell('Stop loss',usd(q.stop)),cell('Price now','–'),cell('TP1: close half',q.t1==null?'done':usd(q.t1)),cell('TP2: close rest',usd(q.t2)),cell('Stop distance',q.entry===q.stop?'at entry':(Math.abs(q.entry-q.stop)/q.entry*100).toFixed(2)+'%'));g.children[2].dataset.px=1;if(!pending){const c=cell('Safe exit (moves)','–');c.style.gridColumn='1 / -1';c.dataset.safe=1;c.querySelector('b').className='num';c.querySelector('b').style.color='#ffd166';g.append(c);d.dataset.name=q.name}
  const rec=recordOf(q.name),lev=num('lev',1,125);
  d.append(head,g);if(q.advice){const box=el('div',null,'advice');box.append(el('b','What to do now: '+q.advice.act,q.advice.cls),el('p',q.advice.text));d.append(box)}d.append(el('p',q.why));
  if(pending||q.status.startsWith('ENTER')){const z=plan(q,q.entry,num('cap',0,1e12),num('risk',0,100)/100,lev);d.append(el('p',z.unsafe?`At ${lev}x you are liquidated before the stop. Use ${z.safe}x or less.`:`At ${lev}x liquidation is near ${usd(z.liq)}, beyond the stop.`,z.unsafe?'down':'mute'))}
@@ -749,7 +756,7 @@ function chartLine(){
  if(!near&&c&&px&&c.status.startsWith('HOLD')){const move=c.d*(px-c.entry),next=c.t1??c.t2;
   sub.textContent=`Already in. Now ${move>=0?'profit':'loss'} ${usd(Math.abs(move))} · ${c.t1==null?'TP2':'TP1'} ${usd(Math.abs(next-px))} away · Stop ${usd(Math.abs(px-c.stop))} away`;sub.className=move>=0?'up':'down'}
  if(!near&&c?.advice&&!/^(HOLD|ENTER)/.test(c.advice.act)||!near&&c?.advice?.act==='HOLD THE REST'){sub.textContent=c.advice.act+' · '+sub.textContent;sub.className=c.advice.cls}
- const safe=!near&&c&&q.act.some(x=>x.name===c.name)?safeFor(c):null;if(safe!=null){sub.textContent+=` · Safe exit ${usd(safe)}`}
+ const safe=!near&&c&&q.act.some(x=>x.name===c.name)?safeFor(c):null;if(safe!=null){sub.textContent+=` · Safe exit ${usd(safe)}, ${safeText(c,safe)}`}
  if(near)sub.className='down';$('planLine').replaceChildren(head,sub);
  if(!near&&A&&!off&&!A.brk.o)$('planLine').append(el('span',`Next: buy above ${usd(A.brk.up)} · sell below ${usd(A.brk.down)}`));
  const n=q.act.length;$('bSetups').querySelector('span').textContent=n?`Setups (${n})`:'Setups';
