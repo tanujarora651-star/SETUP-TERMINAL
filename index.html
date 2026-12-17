@@ -65,7 +65,7 @@ body.full #top,body.full #tabbar,body.full #planLine{display:none}
 body.full.p-Chart .app{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 #enter{position:fixed;left:12px;right:12px;top:calc(60px + env(safe-area-inset-top,0px));z-index:50;border-radius:14px;padding:18px;background:#0d1117;color:#fff;border:4px solid #26a69a;box-shadow:0 10px 40px #000c;text-align:center}
 #eTake{background:#178a70;color:#fff;border:0;font-weight:800}#enter.sell{border-color:#ef5350}#enter h2{margin:0 0 6px;font-size:30px;color:#26a69a}#enter.sell h2{color:#ef5350}#enter p{margin:6px 0;font-size:22px;font-weight:700}#enter small{display:block;margin:10px 0;color:#ffd166}#enter button{margin-top:8px;width:100%;padding:14px;font-size:18px}
-.votes{display:grid;grid-template-columns:1fr 1fr;column-gap:12px;font-size:11.5px;margin-top:6px}.votes .vote{flex-wrap:nowrap;gap:6px}.votes .vote span{min-width:0}.vote{padding:5px 0;border-bottom:1px solid var(--line)}#tools .v{white-space:nowrap}#planLine.story>*{white-space:normal!important;overflow:visible!important;text-overflow:clip!important;max-width:100%}#planLine.story{height:auto!important;max-height:none!important;flex-shrink:0}#planLine.story span{font-size:11.5px}@media(max-width:600px){#tools{gap:3px}#tools .v{padding-left:3px!important;padding-right:3px!important;font-size:11px!important;min-width:0}#tools select{padding-left:2px;padding-right:2px;font-size:11px}#tools #full{padding-left:5px;padding-right:5px}}#seeLead{width:100%;margin-top:10px;padding:12px;font-size:16px;font-weight:800;border-color:var(--acc)}#leadBox>b{display:block;font-size:20px;margin:4px 0}#leadBox .grid{grid-template-columns:1fr 1fr}#leadBox .grid b{font-size:19px}
+.votes{display:grid;grid-template-columns:1fr 1fr;column-gap:12px;font-size:11.5px;margin-top:6px}.votes .vote{flex-wrap:nowrap;gap:6px}.votes .vote span{min-width:0}.vote{padding:5px 0;border-bottom:1px solid var(--line)}#tools .v{white-space:nowrap}#histBox table{width:100%;border-collapse:collapse;font-size:12px;margin-top:6px}#histBox td{padding:4px 2px;border-bottom:1px solid var(--line);text-align:right}#histBox td:first-child{text-align:left}#histBox tr:first-child td{opacity:.6;font-size:11px}#histBox .vote{font-size:11.5px;gap:8px;flex-wrap:nowrap}#histBox .vote span{min-width:0}#histBox .vote b{white-space:nowrap}#planLine.story>*{white-space:normal!important;overflow:visible!important;text-overflow:clip!important;max-width:100%}#planLine.story{height:auto!important;max-height:none!important;flex-shrink:0}#planLine.story span{font-size:11.5px}#pChart #planLine.story>:nth-child(n+2){display:block}@media(max-width:600px){#tools{gap:3px}#tools .v{padding-left:3px!important;padding-right:3px!important;font-size:11px!important;min-width:0}#tools select{padding-left:2px;padding-right:2px;font-size:11px}#tools #full{padding-left:5px;padding-right:5px}}#seeLead{width:100%;margin-top:10px;padding:12px;font-size:16px;font-weight:800;border-color:var(--acc)}#leadBox>b{display:block;font-size:20px;margin:4px 0}#leadBox .grid{grid-template-columns:1fr 1fr}#leadBox .grid b{font-size:19px}
 #board{flex:none;max-height:40dvh;overflow:auto;margin-top:4px;font-size:12px}body.full #board{display:none}
 .trade{background:#0e1630;border:1px solid var(--line);border-radius:10px;margin-top:3px;padding:0 4px}.tline{display:flex;align-items:center;gap:4px}
 .tline .tmain{flex:1;display:flex;align-items:center;gap:8px;min-width:0;min-height:34px;padding:0 6px;border:0;background:none;font-weight:800;font-size:13px}.tmain small{color:#8b93b0;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tmain small.down{color:var(--down)}.tmain small.up{color:var(--up)}.tmain b{margin-left:auto;font-size:15px;white-space:nowrap}
@@ -1314,7 +1314,7 @@ function safeTick(){
   if(x.name!=='Mine'&&s!=null&&x.d*(tick-s)<=0&&x.d*(s-x.stop)>0&&x.d*(tick-x.stop)>0){const key=['safe',x.name,a,tf,x.time].join();if(!told.has(key)){told.add(key);$('banner').textContent=`${names[x.name]}: price reached the safe exit ${usd(s)}. Consider closing. Tap to close.`;$('banner').hidden=false;ring()}}}
 }
 setInterval(safeTick,1000);
-const VERSION='17.12-45';
+const VERSION='17.12-46';
 async function newer(){try{const r=await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'});if(!r.ok)return;const m=(await r.text()).match(/const VERSION='([^']+)'/);if(m&&m[1]!==VERSION)$('update').hidden=false}catch(e){}}
 $('update').onclick=()=>location.replace(location.pathname+'?v='+Date.now());
 setTimeout(newer,3000);setInterval(newer,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)newer()});
@@ -1369,6 +1369,7 @@ function enterWatch(px){
 function drawTraps(t,pl){
  const d=snap();keyLevels().forEach(([title,price,color])=>lines.push(S.c.createPriceLine({price,color,title,lineStyle:2,lineWidth:1,axisLabelVisible:true})));
  if(!d){S.c.setMarkers([]);return}
+ if(!sniperOpen()){const x=sniperPast().good;if(x)for(const[title,price,color]of[['prev '+(x.q.d>0?'BUY':'SELL')+' ENTRY',x.q.entry,'#eef3ff'],['prev STOP',x.q.first,'#ff4d6d'],['prev TP1',x.q.t1,'#00d9a3']])lines.push(S.c.createPriceLine({price,color,title,lineStyle:1,lineWidth:1,axisLabelVisible:true}))}
  const bar=C.length>1?C[1][0]-C[0][0]:1,at=new Map(C.map((k,i)=>[k[0],i])),ok=armedSet(d),mk=new Map();
  for(const x of d.run.traps.slice(-60)){const i=at.get(Math.floor(d.c[x.i][0]/bar)*bar);if(i==null)continue;mk.set(i,{time:t[i],position:x.d>0?'belowBar':'aboveBar',shape:x.d>0?'arrowUp':'arrowDown',color:ok.has(x.kind+' · '+x.type)?(x.d>0?'#00d9a3':'#ff4d6d'):'#8d9bc4',text:ok.has(x.kind+' · '+x.type)?(x.d>0?'Buy':'Sell'):'trap'})}
  S.c.setMarkers([...mk].sort((x,y)=>x[0]-y[0]).map(x=>x[1]).slice(-14));
@@ -1442,6 +1443,7 @@ function sniperStory(px){
   else{if(have.some(t=>armedSet(snaps[a+t]).size)){title='⏳ WAIT · for the next signal';lines.push('A signal counts only if it passes the fake-out check.')}else title='⏳ WAIT · stand aside'}
  }
  if(!b){const on=have.flatMap(t=>[...armedSet(snaps[a+t])].map(n=>`${n} (${t})`));lines.push(on.length?`Paying now: ${on.join(', ')}`:'No strategy is paying on this market right now.')}
+ if(!b){const{last:p,good}=sniperPast();if(p)lines.push(pastLine('Previous setup',p));if(good&&good!==p)lines.push(pastLine('Last one that worked',good))}
  let last=null;
  for(const tfr of have){const d=snaps[a+tfr],x=d.run.traps.at(-1);if(!x)continue;const at=d.c[x.i][0]+BAR[tfr];if(!last||at>last.at)last={x,d,tfr,at}}
  if(last){const{x,d,tfr,at}=last,q=d.run.trades.find(q=>q.i===x.i&&q.kind===x.kind),on=armedSet(d).has(x.kind+' · '+x.type);
@@ -1468,6 +1470,58 @@ function sniperPanel(){
   el('p','R is the amount risked: +2R means twice the risk was made, fees included. Only those marked ON send alerts. Four weeks is a small sample, and what paid can stop paying.','mute'));
 }
 setInterval(sniperPanel,1000);
+/* HISTORY */
+/* every setup each terminal made in the last four weeks, on 5m, 15m, 30m and 1h */
+const HIST_TF=['5m','15m','30m','1h'],HIST_BAR={'5m':3e5,'15m':9e5,'30m':18e5,'1h':36e5},MONTH=28*864e5,hist={},histWait={},histBad={};
+async function monthOf(k,tfr){
+ let c=await klines(SYM[k],tfr,1500);const want=Math.round(MONTH/HIST_BAR[tfr])+300;
+ while(c.length&&c.length<want){const r=await fetch(`${REST}?symbol=${SYM[k]}&interval=${tfr}&limit=${Math.min(1500,want-c.length+1)}&endTime=${c[0][0]-1}`);if(!r.ok)throw Error('history');
+  const older=(await r.json()).map(row).filter(x=>x[0]<c[0][0]);if(!older.length)break;c=older.concat(c)}
+ return c.slice(0,-1).slice(-want);
+}
+const histKind=()=>view==='snipe'?'sniper':view==='ai'?'claude':view==='core'?'core':'mine';
+const HIST_NAME={sniper:'🎯 Sniper',claude:'◆ Claude',core:'★ Core Setup',mine:'Score and Breakout'};
+async function histRun(kind,k,tfr){
+ if(kind==='core'&&!TRIG.includes(tfr))return{none:'not used on this length'};
+ const c=await monthOf(k,tfr);if(c.length<300)return{none:'not enough candles'};
+ let list=[];
+ const take=(name,trades)=>trades.forEach(q=>list.push({name,d:q.d,entry:q.entry,at:c[q.i][0]+HIST_BAR[tfr],pct:q.r*100,tfr}));
+ if(kind==='core'){const h=await klines(SYM[k],'1h',1000);take('Core',boxRun(c,hourBoxes(h.slice(0,-1))).trades)}
+ else if(kind==='claude')take('Claude',aiRun(c,context(c).I).trades);
+ else if(kind==='mine'){const X=context(c);take('Score',engine(c,X).trades);take('Breakout',breakRun(c,X.I.atr).trades)}
+ else addStrategies(c,sniperRun(c,k)).trades.filter(q=>q.r!=null).forEach(q=>list.push({name:q.key2,d:q.d,entry:q.entry,at:c[q.i][0]+HIST_BAR[tfr],pct:q.r*q.R/q.entry*100,tfr}));
+ const from=c.at(-1)[0]-MONTH;return{list:list.filter(t=>t.at>=from)};
+}
+function histLoad(kind,k){
+ for(const tfr of HIST_TF){const id=kind+k+tfr;if(histWait[id]||hist[id]&&Date.now()-hist[id].got<3e5||Date.now()-(histBad[id]||0)<2e4)continue;
+  histWait[id]=true;histRun(kind,k,tfr).then(r=>{hist[id]={...r,got:Date.now()}}).catch(()=>{histBad[id]=Date.now()}).finally(()=>{delete histWait[id]});return /* one at a time keeps the phone smooth */}
+}
+const stats=l=>({n:l.length,won:l.filter(t=>t.pct>0).length,pnl:l.reduce((q,t)=>q+t.pct,0)});
+const plusPct=v=>`${v>0?'+':''}${v.toFixed(2)}%`;
+let histShown='';
+function histPanel(){
+ const box=$('histBox');if(!box||page!=='Setups')return;
+ const kind=histKind(),k=a;histLoad(kind,k);
+ const got=HIST_TF.map(t=>hist[kind+k+t]),key=kind+k+got.map((g,i)=>g?g.got:histBad[kind+k+HIST_TF[i]]?'x':'-').join();if(key===histShown)return;histShown=key;
+ const table=el('table',null,'hist');table.append(tr(['Chart','Setups','Worked','Rate','P&L']));
+ let all=[];
+ got.forEach((g,i)=>{const t=HIST_TF[i];if(!g)return table.append(tr([t,histBad[kind+k+t]?'retrying…':'loading…','','','']));if(g.none)return table.append(tr([t,'–','–','–','–']));
+  const x=stats(g.list);all=all.concat(g.list);table.append(tr([t,x.n,x.won,x.n?Math.round(100*x.won/x.n)+'%':'–',plusPct(x.pnl)],{4:tone(x.pnl)}))});
+ const x=stats(all);table.append(tr(['All',x.n,x.won,x.n?Math.round(100*x.won/x.n)+'%':'–',plusPct(x.pnl)],{4:tone(x.pnl)}));
+ const last=all.sort((p,q)=>q.at-p.at).slice(0,12).map(t=>{const r=el('div',null,'row between vote');r.append(el('span',`${trapTime(t.at)} · ${t.tfr} · ${t.d>0?'BUY':'SELL'} ${usd(t.entry)} · ${t.name}`),el('b',`${t.pct>0?'✓':'✗'} ${plusPct(t.pct)}`,tone(t.pct)));return r});
+ box.replaceChildren(el('b',`📒 ${HIST_NAME[kind]} history · ${k} · last 4 weeks`),table,
+  el('p',`Finished setups, replayed on past candles. P&L adds up each trade's price move after fees, with no leverage.${kind==='sniper'?' Includes every Sniper signal, also from kinds marked skip.':''}${kind==='core'?' Core Setup is not used on 30m and 1h.':''}`,'mute'),
+  ...last.length?[el('b','Last trades'),...last]:[]);
+}
+setInterval(histPanel,1000);
+/* the latest finished Sniper setups on 15m and 30m */
+function sniperPast(){
+ const all=[];
+ for(const tfr of SNIPE_TF){const d=snaps[a+tfr];if(!d)continue;for(const q of d.run.trades)if(q.j!=null)all.push({q,tfr,at:d.c[q.i][0]+BAR[tfr],end:d.c[q.j][0]+BAR[tfr],pct:q.r*q.R/q.entry*100})}
+ all.sort((x,y)=>y.end-x.end);return{last:all[0],good:all.find(x=>x.pct>0)};
+}
+const pastLine=(label,x)=>`${label}: ${x.q.d>0?'BUY':'SELL'} ${usd(x.q.entry)} on ${x.tfr}, ${trapTime(x.at)} · ${x.pct>0?'worked':'failed'} ${x.pct>0?'+':''}${x.pct.toFixed(2)}% · ${x.q.key2}`;
+/* END-HISTORY */
 /* SCANNER */
 /* While you have no trade, look at BTC and gold on 15m and 1h, whatever chart is open, and alarm when a setup fires. */
 const SCAN_TF=['15m','1h'];
@@ -1617,7 +1671,8 @@ const PAGES={Chart:$('pChart'),Setups:$('pSetups'),Liq:$('pLiq'),News:$('pNews')
  const bxb=el('section',null,'box');bxb.id='bxBox';
  const aib=el('section',null,'box');aib.id='aiBox';aib.hidden=true;
  const snb=el('section',null,'box');snb.id='snipeBox';snb.hidden=true;
- PAGES.Setups.append(lead,aib,snb,bxb,$('actBox'),$('myBox'),$('pendBox'),$('nextBox'),$('regime'),warn,size,$('core'),$('bb'),log,alert,journal);
+ const hsb=el('section',null,'box');hsb.id='histBox';
+ PAGES.Setups.append(lead,aib,snb,hsb,bxb,$('actBox'),$('myBox'),$('pendBox'),$('nextBox'),$('regime'),warn,size,$('core'),$('bb'),log,alert,journal);
  {const n=el('div',null,'mute');n.id='scanNote';n.style.cssText='font-size:11px;margin:6px 2px';lead.after(n);scanNote()}
  setTimeout(scan,4000);setInterval(scan,20000);
  PAGES.Liq.append($('nLiq'),$('liqbook'),$('lc'),real,key,far,pat,mtf);
@@ -1648,7 +1703,7 @@ function chartLine(){
  if(!near&&q.act.length&&!store.mine?.[a]&&q.act.every(x=>x.status.startsWith('HOLD')))$('planLine').append(el('span','Not in this trade? Do not join late. Wait for the next ENTER.'));
  if(view==='ai'&&!near&&!off&&!c&&A)$('planLine').replaceChildren(el('b','◆ Claude · WAIT'),el('span',aiText()),el('span','Tap to see the 10 votes'));
  $('planLine').classList.toggle('story',view==='snipe');
- if(view==='snipe'&&!near&&!off&&A&&px&&c?.name!=='Mine'){const st=sniperStory(px);$('planLine').replaceChildren(el('b',st.title,tone(st.dir)),...st.lines.map(t=>el('span',t)))}
+ if(view==='snipe'&&!near&&!off&&A&&px&&c?.name!=='Mine'){const st=sniperStory(px);$('planLine').replaceChildren(el('b',st.title,tone(st.dir)),...[...st.lines.filter(t=>!/^(Paying now|Last trap|Previous setup|Last one)/.test(t)),...[st.lines.find(t=>t.startsWith('Last one'))||st.lines.find(t=>t.startsWith('Previous setup'))].filter(Boolean)].slice(0,3).map(t=>el('span',t)))}
  if(!newView()&&!near&&!off&&!c&&weak('Breakout',tf))$('planLine').replaceChildren(el('b',`WAIT · ${tf} chart`),el('span','Only ★ Core Setup gives entries here. Use 15m for more.'));
  if(stopped()&&!store.mine?.[a])$('planLine').prepend(el('span',DONE_TEXT,'down'));
  $('mIn').hidden=!!store.mine?.[a];
