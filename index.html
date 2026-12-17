@@ -36,6 +36,7 @@ nav{position:fixed;left:0;right:0;bottom:0;z-index:5;background:var(--panel);bor
   <button class="line" id="nCore"><span><b>★ Core Setup</b><small id="nCoreRec"></small></span><b id="nCoreAct">–</b></button>
   <button class="line" id="nMine"><span><b>Score setup</b><small id="nMineRec"></small></span><b id="nMineAct">–</b></button>
   <button class="line" id="nLiq"><span><b>Order book</b><small>orders waiting near price</small></span><b id="nLiqAct">–</b></button>
+  <div id="levWarn" class="down" style="margin-top:8px;font-weight:700" hidden></div>
   <details><summary class="mute">How to read this</summary><p class="mute"><b>WAIT</b> means do nothing. <b>ENTER BUY / SELL</b> is a new signal: place the stop first. <b>HOLD</b> means the signal has passed, do not chase. <b>EXIT NOW</b> or <b>TAKE PROFIT</b> means close. The two setups use different rules and can disagree. When they do, waiting is the safer choice.</p></details></section>
  <div class="row" style="margin-top:6px"><button id="vTV">TradingView</button><button id="vMine">Levels &amp; FVG</button><button id="vCore">★ Core Setup</button></div>
  <div class="strip" id="tfs"></div>
@@ -47,7 +48,7 @@ nav{position:fixed;left:0;right:0;bottom:0;z-index:5;background:var(--panel);bor
  </div>
  <section class="box" id="core" hidden><div class="row between"><span class="mute">CORE SETUP</span><span id="bias">–</span></div><div id="dots" style="display:flex;gap:14px;margin:6px 0"></div><div id="cAct" style="font-size:30px;font-weight:800">–</div><p id="cText"></p><div class="grid" id="cLv"></div><p class="mute" id="cRec"></p><p class="mute">Each box is made from the hour before it and does not move for the whole hour. Buys only when the hour opens above the box and the hourly trend is up; sells are the reverse. Price must tap the box, then a candle must close back out of it. Stop beyond the box, half off at 1.5 times risk, rest at 3 times. This is this app's own formula, not a copy of any paid service.</p></section>
  <section class="box" id="lc" hidden><b>Liquidation centre</b><div class="grid" id="lStats"></div><canvas id="heat" style="display:block;width:100%;height:300px;background:#12082b;border-radius:8px"></canvas><p class="mute">Liquidation totals count only what Binance sends while this page is open, at most one a second. The heatmap is an estimate from leverage maths, not real positions.</p></section>
- <section class="box"><b>Trade size</b><label for="cap">Capital (USD)</label><input id="cap" type="number" value="1000" min="0"><label for="risk">Risk per trade (%)</label><input id="risk" type="number" value="1" min="0" max="100" step="0.5"><p id="size"></p></section>
+ <section class="box"><b>Trade size</b><label for="cap">Capital (USD)</label><input id="cap" type="number" value="1000" min="0"><label for="risk">Risk per trade (%)</label><input id="risk" type="number" value="1" min="0" max="100" step="0.5"><label for="lev">Leverage</label><input id="lev" type="number" value="100" min="1" max="125" step="1"><p id="size"></p><p class="mute">Liquidation price is an estimate using 0.4% maintenance margin. Your exchange shows the real one. Fees assume 0.05% per side.</p></section>
  <section class="box" id="liqbook"><b>Live liquidity (order book)</b><div id="bar" style="display:flex;height:12px;border-radius:6px;overflow:hidden;margin:8px 0;background:#22305a"><i id="barB" style="background:var(--up);width:50%"></i><i id="barS" style="background:var(--down);width:50%"></i></div><div class="mute" id="barText">Loading the order book…</div><div class="scroll"><table><thead><tr><th>Wall</th><th>Price</th><th>Size</th><th>Away</th></tr></thead><tbody id="walls"></tbody></table></div><p class="mute">Real orders waiting on Binance futures, refreshed every 3 seconds, nearest 1000 price steps each side. Anyone can cancel an order, so a wall can vanish.</p></section>
  <section class="box" id="bb"><div class="mute">BLACK BOX SETUP (every factor shown)</div><div id="action">–</div><p id="advice"></p><div class="grid" id="levels"></div><div class="scroll"><table><tbody id="factors"></tbody></table></div>
   <p class="mute" id="record"></p>
@@ -411,13 +412,24 @@ function bookPanel(){
  const line=(q,buy)=>tr([buy?'Buy':'Sell',usd(q.p),money(q.usd),((q.p/w.mid-1)*100).toFixed(2)+'%'],{0:buy?'up':'down'});
  $('walls').replaceChildren(...[...w.sell].sort((x,y)=>y.p-x.p).map(q=>line(q,false)),...[...w.buy].sort((x,y)=>y.p-x.p).map(q=>line(q,true)));
 }
-/* trade size: lose no more than the chosen share if the stop is hit, never more than the capital */
-function sizeFor(o,px){const cap=Math.max(0,+$('cap').value||0),rk=Math.min(100,Math.max(0,+$('risk').value||0))/100,per=Math.abs(px-o.stop)+2*px*FEE,u=Math.min(cap*rk/per,cap/px);return{u,value:u*px,loss:u*per}}
+/* trade size: the loss at the stop stays at the chosen share of capital. Leverage changes the margin needed and where liquidation sits, not that loss. */
+const MMR=0.004;
+function plan(o,px,cap,risk,lev){
+ const per=Math.abs(px-o.stop)+2*px*FEE,u=Math.min(cap*risk/per,cap*lev/px),liq=px*(1-o.d*(1/lev-MMR)),gap=Math.abs(px-o.stop)/px;
+ // safe leverage keeps liquidation at least 0.2% past the stop
+ return{u,value:u*px,margin:u*px/lev,loss:u*per,fees:2*u*px*FEE,liq,unsafe:o.d>0?liq>=o.stop:liq<=o.stop,safe:Math.max(1,Math.floor(1/(gap+MMR+.002)))};
+}
+const num=(id,lo,hi)=>Math.min(hi,Math.max(lo,+$(id).value||lo));
 function calls(){return[['Core',K&&K.o&&K.o.i===K.n?K.o:null,K&&K.c],['Score',A&&A.e.o&&A.e.o.i===A.n?A.e.o:null,A&&A.done]]}
 function sizePanel(){
- const px=tick||C.at(-1)?.[4],text=[];
- for(const [name,,] of calls()){const o=name==='Core'?K?.o:A?.e.o,act=$(name==='Core'?'cAct':'action').textContent;if(!o||!px||!act.startsWith('ENTER'))continue;const z=sizeFor(o,px);text.push(`${name} setup: size ${z.u.toFixed(5)} (${usd(z.value)}, no leverage). A stop would lose about ${usd(z.loss)}.`)}
+ const px=tick||C.at(-1)?.[4],lev=num('lev',1,125),text=[],warn=[];
+ for(const [name] of calls()){const o=name==='Core'?K?.o:A?.e.o,act=$(name==='Core'?'cAct':'action').textContent;if(!o||!px||!act.startsWith('ENTER'))continue;
+  const z=plan(o,px,num('cap',0,1e12),num('risk',0,100)/100,lev);
+  text.push(`${name} setup: size ${z.u.toFixed(5)} (${usd(z.value)}), margin ${usd(z.margin)} at ${lev}x. A stop loses about ${usd(z.loss)} including ${usd(z.fees)} fees. Liquidation near ${usd(z.liq)}, stop ${usd(o.stop)}.`);
+  if(z.unsafe)warn.push(`${name}: at ${lev}x you are liquidated BEFORE the stop. Use ${z.safe}x or less, or skip.`)}
+ if(lev>=50)warn.push(`At ${lev}x a move of about ${((1/lev-MMR)*100).toFixed(2)}% against you loses the whole margin, and fees alone take ${(lev*FEE*200).toFixed(0)}% of it per trade.`);
  $('size').textContent=text.join(' ')||'The size appears here when a setup says ENTER.';
+ $('levWarn').hidden=!warn.length;$('levWarn').textContent=warn.join(' ');
 }
 /* signal log: follow a call through later candles; the stop wins if one candle touches both */
 function follow(g,c){
