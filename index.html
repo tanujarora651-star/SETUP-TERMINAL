@@ -1314,7 +1314,7 @@ function safeTick(){
   if(x.name!=='Mine'&&s!=null&&x.d*(tick-s)<=0&&x.d*(s-x.stop)>0&&x.d*(tick-x.stop)>0){const key=['safe',x.name,a,tf,x.time].join();if(!told.has(key)){told.add(key);$('banner').textContent=`${names[x.name]}: price reached the safe exit ${usd(s)}. Consider closing. Tap to close.`;$('banner').hidden=false;ring()}}}
 }
 setInterval(safeTick,1000);
-const VERSION='17.12-44';
+const VERSION='17.12-45';
 async function newer(){try{const r=await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'});if(!r.ok)return;const m=(await r.text()).match(/const VERSION='([^']+)'/);if(m&&m[1]!==VERSION)$('update').hidden=false}catch(e){}}
 $('update').onclick=()=>location.replace(location.pathname+'?v='+Date.now());
 setTimeout(newer,3000);setInterval(newer,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)newer()});
@@ -1373,6 +1373,22 @@ function drawTraps(t,pl){
  for(const x of d.run.traps.slice(-60)){const i=at.get(Math.floor(d.c[x.i][0]/bar)*bar);if(i==null)continue;mk.set(i,{time:t[i],position:x.d>0?'belowBar':'aboveBar',shape:x.d>0?'arrowUp':'arrowDown',color:ok.has(x.kind+' · '+x.type)?(x.d>0?'#00d9a3':'#ff4d6d'):'#8d9bc4',text:ok.has(x.kind+' · '+x.type)?(x.d>0?'Buy':'Sell'):'trap'})}
  S.c.setMarkers([...mk].sort((x,y)=>x[0]-y[0]).map(x=>x[1]).slice(-14));
 }
+/* SNIPER-STRATEGIES */
+/* The well-known strategies, with a fake-out guard. A signal is taken only if its candle closed strongly (no long
+   wick against it), it agrees with the last 24 hours, and no trap sprang against it in the 8 candles before. */
+const STRATS={'20 strategies':(c,X)=>aiRun(c,X.I),'Candle score':(c,X)=>engine(c,X),'Turtle breakout':(c,X)=>breakRun(c,X.I.atr)};
+function noFakeout(c,traps,q){
+ const[,,h,l,x]=c[q.i],bar=c[1][0]-c[0][0];
+ return h>l&&(q.d>0?x-l:h-x)/(h-l)>=.6&&Math.sign(x-c[Math.max(0,q.i-Math.round(864e5/bar))][4])===q.d&&!traps.some(t=>t.d===-q.d&&t.i<=q.i&&q.i-t.i<8);
+}
+function addStrategies(c,run){
+ const X=context(c);
+ for(const[name,go]of Object.entries(STRATS)){const r=go(c,X);
+  for(const q of r.trades.concat(r.o?[r.o]:[])){if(!noFakeout(c,run.traps,q))continue;const R=Math.abs(q.entry-q.first);if(!(R>0))continue;
+   run.trades.push({i:q.i,d:q.d,entry:q.entry,stop:q.stop,first:q.first,t1:q.t1,t2:q.t2,half:q.half,R,j:q.j??null,r:q.j==null?null:q.r*q.entry/R,key2:name})}}
+ return run;
+}
+/* END-SNIPER-STRATEGIES */
 /* Sniper terminal: four weeks of candles for each coin and chart length */
 const SNIPE_TF=['15m','30m'],BAR={'15m':9e5,'30m':18e5},snaps={},pending={};
 const newView=()=>view==='ai'||view==='snipe';
@@ -1381,13 +1397,13 @@ function sniperLoad(k,tfr){
  return pending[id]||(pending[id]=(async()=>{try{
   let c=await klines(SYM[k],tfr,1500);const want=Math.round(28*864e5/BAR[tfr])+1;
   if(c.length&&c.length<want){const r=await fetch(`${REST}?symbol=${SYM[k]}&interval=${tfr}&limit=${Math.min(1500,want-c.length+5)}&endTime=${c[0][0]-1}`);if(!r.ok)throw Error('history');const first=c[0][0];c=(await r.json()).map(row).filter(x=>x[0]<first).concat(c)}
-  const done=c.slice(0,-1).slice(1-want),run=sniperRun(done,k);
+  const done=c.slice(0,-1).slice(1-want),run=addStrategies(done,sniperRun(done,k));
   return snaps[id]={tfr,c:done,run,study:sniperStudy(done,run),px:c.at(-1)[4],at:Date.now(),next:Math.max(Date.now()+5000,c.at(-1)[0]+BAR[tfr]+2000)};
  }finally{delete pending[id]}})());
 }
 const snap=()=>snaps[a+tf]||snaps[a+'15m']||snaps[a+'30m'];
 const armedSet=d=>new Set(d.study.filter(x=>x.armed).map(x=>x.name));
-const sniperText=()=>{const d=snap();if(!d)return 'Loading 4 weeks of candles…';const n=armedSet(d).size;return n?`${n} kind${n>1?'s':''} of trap paid in the last 4 weeks. Wait for one to spring.`:'No kind of trap has paid in both halves of the last 4 weeks. Stand aside.'};
+const sniperText=()=>{const d=snap();if(!d)return 'Loading 4 weeks of candles…';const n=armedSet(d).size;return n?`${n} strateg${n>1?'ies or traps are':'y or trap is'} paying over the last 4 weeks. Wait for a signal.`:'No strategy or trap has paid in both halves of the last 4 weeks. Stand aside.'};
 /* the newest running trade of a paying kind, on either chart length */
 function sniperOpen(){
  let best=null;
@@ -1398,7 +1414,7 @@ function sniperOpen(){
 function snipePlans(px){
  const act=[],b=sniperOpen();
  if(b){const{q,d,tfr,time}=b,fresh=q.i===d.c.length-1&&Math.abs(px-q.entry)<=.5*q.R,stop=q.half?q.entry:q.first,status=q.d*(px-stop)<=0?'EXIT NOW':q.d*(px-q.t2)>=0?'TAKE PROFIT':(fresh?'ENTER ':'HOLD ')+(q.d>0?'BUY':'SELL');
-  act.push({name:'Sniper',tfr,d:q.d,status,first:q.first,entry:q.entry,stop,t1:q.half?null:q.t1,t2:q.t2,time,why:`Trap on ${tfr}: ${q.key2} at ${usd(q.level)}.`})}
+  act.push({name:'Sniper',tfr,d:q.d,status,first:q.first,entry:q.entry,stop,t1:q.half?null:q.t1,t2:q.t2,time,why:`${tfr}: ${q.key2}${q.level?' at '+usd(q.level):''}.`})}
  const own=mineTrade(px);if(own)act.unshift(own);
  return{act,pend:[],notes:b?[]:[sniperText()]};
 }
@@ -1411,6 +1427,7 @@ function sniperStory(px){
   const word=q.d>0?'BUY':'SELL';
   title=p.status.startsWith('ENTER')?`🟢 READY TO GO · ${word} NOW · ${tfr}`:p.status.startsWith('HOLD')?`🔵 ACTIVE TRADE · ${word} · ${tfr}`:`🔴 ${p.status} · ${tfr}`;
   lines.push(`Entry ${usd(q.entry)} · Stop ${usd(p.stop)} · TP ${p.t1==null?'':usd(p.t1)+' / '}${usd(p.t2)}`);
+  lines.push(`From: ${q.key2}`);
   if(p.status.startsWith('HOLD'))lines.push(`Started ${trapTime(b.time+BAR[tfr])}. Not in it? Do not join late.`);
  }else{
   let ready=null,watch=null;
@@ -1422,8 +1439,9 @@ function sniperStory(px){
    lines.push(`Price broke through ${usd(ready.L)} (${TRAP_KINDS[ready.kind]}). ${word} only if a ${ready.tfr} candle closes back ${dir>0?'above':'below'} it.`)}
   else if(watch){title='⏳ WAIT · next trap to watch';dir=0;
    lines.push(`${watch.want>0?'BUY':'SELL'} if price ${watch.want>0?'dips below':'spikes above'} ${usd(watch.L)} by about ${usd(watch.over)}, then a ${watch.tfr} candle closes back ${watch.want>0?'above':'below'} it.`)}
-  else{title='⏳ WAIT · stand aside';lines.push(have.some(t=>armedSet(snaps[a+t]).size)?'No paying trap level in the trend direction near price.':'No kind of trap is paying in the last 4 weeks.')}
+  else{if(have.some(t=>armedSet(snaps[a+t]).size)){title='⏳ WAIT · for the next signal';lines.push('A signal counts only if it passes the fake-out check.')}else title='⏳ WAIT · stand aside'}
  }
+ if(!b){const on=have.flatMap(t=>[...armedSet(snaps[a+t])].map(n=>`${n} (${t})`));lines.push(on.length?`Paying now: ${on.join(', ')}`:'No strategy is paying on this market right now.')}
  let last=null;
  for(const tfr of have){const d=snaps[a+tfr],x=d.run.traps.at(-1);if(!x)continue;const at=d.c[x.i][0]+BAR[tfr];if(!last||at>last.at)last={x,d,tfr,at}}
  if(last){const{x,d,tfr,at}=last,q=d.run.trades.find(q=>q.i===x.i&&q.kind===x.kind),on=armedSet(d).has(x.kind+' · '+x.type);
@@ -1445,9 +1463,9 @@ function sniperPanel(){
  const facts=tr.length?[['Traps found',`${tr.length} in ${days} days`],['Buyers trapped',`${up} times`],['Sellers trapped',`${tr.length-up} times`],['Most trapped level',`${kind[0]} (${kind[1]})`],['Busiest hour (IST)',`${String(hour[0]).padStart(2,'0')}:00 (${hour[1]})`],['Usual overshoot',usd(far[far.length>>1])],['Deep hunts (1 in 5)',usd(far[Math.floor(far.length*.8)])]]:[['Traps found','none']];
  const row=(n,v,cls)=>{const r=el('div',null,'row between vote');r.append(el('span',n),el('b',v,cls));return r};
  const now=story?[el('b',story.title,tone(story.dir)),...story.lines.map(t=>el('div',t))]:[];
- box.replaceChildren(head,...now,el('div',`${d.tfr} report. ${sniperText()}`,'mute'),...facts.map(([n,v])=>row(n,v)),el('b','Each trap, traded on these candles'),
+ box.replaceChildren(head,...now,el('div',`${d.tfr} report. ${sniperText()}`,'mute'),...facts.map(([n,v])=>row(n,v)),el('b','Each strategy and trap on these candles'),
   ...d.study.map(x=>row(x.name,`${x.won}/${x.n} won · ${x.R>0?'+':''}${x.R.toFixed(1)}R · ${x.armed?'ON':'skip'}`,x.armed?'up':'mute')),
-  el('p','R is the amount risked: +2R means twice the risk was made, fees included. Only traps marked ON send alerts. Four weeks is a small sample, and a trap that paid can stop paying.','mute'));
+  el('p','R is the amount risked: +2R means twice the risk was made, fees included. Only those marked ON send alerts. Four weeks is a small sample, and what paid can stop paying.','mute'));
 }
 setInterval(sniperPanel,1000);
 /* SCANNER */
@@ -1481,7 +1499,7 @@ async function scanTraps(){
     const key=['Sniper',k,tfr,d.c[last][0]].join();if(told.has(key)||inTrade()||ringing&&!ringing.done)continue;
     const soon=upcoming(Date.now())[0];if(soon&&soon.t-Date.now()<=QUIET){told.add(key);continue}
     const go=el('button','📈 Open this chart');go.id='eOpen';go.onclick=()=>openSetup(k,tfr,'Sniper');
-    if(alarm(1,key,q.d>0?'buy':'sell',`🎯 TRAP SPRUNG · ${q.d>0?'BUY':'SELL'}`,`${k==='XAU'?'Gold':'BTC'} · ${tfr} · ${q.key2}`,[`Entry ${usd(q.entry)}`,`Stop ${usd(q.stop)}`,`TP1 ${usd(q.t1)} · TP2 ${usd(q.t2)}`],
+    if(alarm(1,key,q.d>0?'buy':'sell',`🎯 ${q.kind?'TRAP SPRUNG':'SNIPER SIGNAL'} · ${q.d>0?'BUY':'SELL'}`,`${k==='XAU'?'Gold':'BTC'} · ${tfr} · ${q.key2}`,[`Entry ${usd(q.entry)}`,`Stop ${usd(q.stop)}`,`TP1 ${usd(q.t1)} · TP2 ${usd(q.t2)}`],
      (stopped()?'You have 2 losses today. Skipping this is fine. ':'')+(q.R/q.entry>.006?'At 100x you would be liquidated before this stop. Use 10x or less.':'A rule signal, not a sure win. Set the stop first.'),go))told.add(key);
    }
   }catch(e){}
