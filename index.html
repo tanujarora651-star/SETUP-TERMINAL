@@ -70,7 +70,8 @@ body.full.p-Chart .app{padding-top:env(safe-area-inset-top,0px);padding-bottom:e
 .trade{background:#0e1630;border:1px solid var(--line);border-radius:10px;margin-top:3px;padding:0 4px}.tline{display:flex;align-items:center;gap:4px}
 .tline .tmain{flex:1;display:flex;align-items:center;gap:8px;min-width:0;min-height:34px;padding:0 6px;border:0;background:none;font-weight:800;font-size:13px}.tmain small{color:#8b93b0;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tmain small.down{color:var(--down)}.tmain small.up{color:var(--up)}.tmain b{margin-left:auto;font-size:15px;white-space:nowrap}
 .tline .x{flex:0 0 auto;min-width:34px;min-height:28px;padding:0 8px;border-color:var(--down);border-radius:8px}
-.tgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding:0 6px}.tgrid span{display:block;font-size:11px}.tgrid b{font-size:12px}.trade small[data-f=sub],.trade small[data-f=note]{display:block;color:#8b93b0;padding:2px 6px}
+.tgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding:0 6px}.tgrid span{display:block;font-size:11px}.tgrid b{font-size:12px}.trade small[data-f=sub],.trade small[data-f=note],.trade small[data-f=demo]{display:block;color:#8b93b0;padding:2px 6px}
+#enter{max-height:calc(100dvh - 90px);overflow:auto}#bxBox input,#enter input{width:100%;font-size:16px;margin:2px 0 8px}#bxBox button{width:100%;margin-top:6px;padding:10px}#enter label{display:block;font-size:13px;text-align:left}#enter .go{background:#ffd166;color:#111;border:0;font-weight:800}
 .trade .wide{width:100%;padding:7px;margin:3px 0;border-radius:8px}.tform{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.tform input{width:100%;font-size:16px}
 .choose{display:flex;flex-wrap:wrap;gap:6px;background:#0e1630;border:1px solid var(--acc);border-radius:14px;padding:8px}.choose span{width:100%;font-weight:700}.choose button{flex:1;min-height:44px;border:0;border-radius:10px;font-weight:800;color:#fff}.choose .buy{background:#0f7a60}.choose .sell{background:#a63040}.choose .no{flex:0 0 44px;background:#1b2547}
 body.p-Chart #board:not([hidden])~#mineRow[hidden]{margin:0}
@@ -738,6 +739,131 @@ $('myStart').onclick=()=>{
 };
 function toast(t){$('banner').textContent=t;$('banner').hidden=false}
 /* the two buttons on the chart */
+/* BINANCE-DEMO */
+/* Orders on Binance's futures DEMO server only (fake money). There is deliberately no live address here.
+   The key stays in this browser and is used to sign each message; it is never sent anywhere else. */
+const DEMO_WS='wss://testnet.binancefuture.com/ws-fapi/v1',STEP={BTC:[.001,.1],XAU:[.001,.01]};
+let bxSock=null,bxOpen=null;const bxWait=new Map();
+const bxPayload=p=>Object.keys(p).sort().map(k=>`${k}=${p[k]}`).join('&');
+async function bxSign(secret,text){const enc=new TextEncoder(),key=await crypto.subtle.importKey('raw',enc.encode(secret),{name:'HMAC',hash:'SHA-256'},false,['sign']);return[...new Uint8Array(await crypto.subtle.sign('HMAC',key,enc.encode(text)))].map(b=>b.toString(16).padStart(2,'0')).join('')}
+function bxConnect(){
+ if(bxSock&&bxSock.readyState===1)return Promise.resolve();
+ if(bxOpen)return bxOpen;
+ return bxOpen=new Promise((ok,bad)=>{
+  const s=new WebSocket(DEMO_WS),t=setTimeout(()=>s.close(),8000);bxSock=s;
+  s.onopen=()=>{clearTimeout(t);bxOpen=null;ok()};
+  s.onmessage=e=>{const m=JSON.parse(e.data),w=bxWait.get(m.id);if(!w)return;bxWait.delete(m.id);clearTimeout(w.t);
+   m.status===200?w.ok(m.result):w.bad(Object.assign(Error(`${m.error?.msg||'Binance refused'} (${m.error?.code??m.status})`),{code:m.error?.code}))};
+  s.onclose=s.onerror=()=>{clearTimeout(t);bxOpen=null;bad(Error('Could not reach Binance demo'));for(const[,w]of bxWait){clearTimeout(w.t);w.bad(Object.assign(Error('Connection dropped'),{unknown:true}))}bxWait.clear()};
+ });
+}
+async function bx(method,params={}){
+ const k=store.demo;if(!k?.key)throw Error('No demo key saved');
+ await bxConnect();
+ const p={...params,apiKey:k.key,timestamp:Date.now(),recvWindow:10000};p.signature=await bxSign(k.secret,bxPayload(p));
+ const id='gt'+Date.now()+Math.random().toString(36).slice(2,8);
+ return new Promise((ok,bad)=>{bxWait.set(id,{ok,bad,t:setTimeout(()=>{bxWait.delete(id);bad(Object.assign(Error('Binance did not answer'),{unknown:true}))},10000)});bxSock.send(JSON.stringify({id,method,params:p}))});
+}
+const bxRound=(v,step)=>+(Math.round(v/step)*step).toFixed(8);
+const bxQty=(usdt,price,step)=>+(Math.floor(usdt/price/step+1e-9)*step).toFixed(8);
+const bxPosition=async k=>{const r=await bx('v2/account.position',{symbol:SYM[k]});return r.find(x=>x.symbol===SYM[k]&&+x.positionAmt!==0)||null};
+const bxWallet=async()=>+(await bx('v2/account.balance')).find(x=>x.asset==='USDT').balance;
+async function bxCancel(ids){for(const algoId of ids)if(algoId)try{await bx('algoOrder.cancel',{algoId})}catch(e){}}
+const bxMarket=(k,side,quantity,extra={})=>bx('order.place',{symbol:SYM[k],side,type:'MARKET',quantity,newOrderRespType:'RESULT',...extra});
+const bxShut=(k,pos)=>bxMarket(k,+pos.positionAmt>0?'SELL':'BUY',Math.abs(+pos.positionAmt),{reduceOnly:'true'});
+/* Entry, then stop and target sized off the demo fill. No stop means no position: it is closed again at once. */
+async function bxEnter(k,d,usdt,price,stopGap,tpGap){
+ const[step,tick]=STEP[k],qty=bxQty(usdt,price,step),side=d>0?'BUY':'SELL',out=d>0?'SELL':'BUY';
+ if(!(qty>0))throw Error('Order size is too small for this coin');
+ if(await bxPosition(k))throw Error('There is already a demo position on this coin');
+ const cid='gt'+Date.now();let o;
+ try{o=await bxMarket(k,side,qty,{newClientOrderId:cid})}
+ catch(e){if(!e.unknown)throw e;try{o=await bx('order.status',{symbol:SYM[k],origClientOrderId:cid})}catch(x){throw Error('Binance did not confirm the order. Open Binance demo and check.')}}
+ let pos=null;try{pos=await bxPosition(k)}catch(e){}
+ const fill=+o.avgPrice||+pos?.entryPrice||price,stop=bxRound(fill-d*stopGap,tick),tp=bxRound(fill+d*tpGap,tick);
+ const leg=(type,triggerPrice)=>bx('algoOrder.place',{algoType:'CONDITIONAL',symbol:SYM[k],side:out,type,triggerPrice,closePosition:'true',workingType:'MARK_PRICE'});
+ let s;
+ try{s=await leg('STOP_MARKET',stop)}
+ catch(e){
+  try{await bxShut(k,await bxPosition(k)||{positionAmt:d*qty})}catch(x){throw Object.assign(Error(`Stop failed (${e.message}) and the position could NOT be closed. Close it on Binance demo now.`),{danger:true})}
+  throw Error(`Stop failed, so the position was closed again: ${e.message}`);
+ }
+ let t=null,warn='';try{t=await leg('TAKE_PROFIT_MARKET',tp)}catch(e){warn=`Target order failed: ${e.message}. The stop is in place.`}
+ return{qty,fill,stop,tp,stopId:s.algoId,tpId:t?.algoId??null,warn};
+}
+async function bxExit(k,m){
+ const pos=await bxPosition(k);if(pos)await bxShut(k,pos);
+ await bxCancel([m.demo.stopId,m.demo.tpId]);
+}
+/* END-BINANCE-DEMO */
+
+/* demo screens */
+let bxBusy=false;
+function bxNote(t,bad){const n=$('bxMsg');if(n){n.textContent=t;n.className=bad?'down':'up'}}
+function bxTrouble(title,text){alarm(3,'bx'+Date.now(),'sell',title,'Binance demo',[],text)}
+async function bxLimit(){
+ const c=store.demo,w=await bxWallet(),day=new Date().toDateString();if(c.day!==day){c.day=day;c.start=w;save()}
+ return{wallet:w,lost:c.start-w};
+}
+/* nothing is sent until the person presses the button on this screen */
+function bxAsk(d,stop,setup){
+ const c=store.demo,k=a,price=tick;if(!c?.key||!price||stale())return toast('Wait until it says Live.');
+ const gap=d*(price-stop);if(!(gap>0))return toast('Price is already past the stop. Do not enter.');
+ silence();
+ const size=el('input');size.type='number';size.inputMode='decimal';size.value=c.size;
+ const go=el('button',`Place ${d>0?'BUY':'SELL'} on DEMO`,'go'),only=el('button','Only record it, send nothing'),no=el('button','Cancel');
+ const box=el('label','Order size in USDT (position value)');box.append(size);
+ $('enter').className=d>0?'buy':'sell';
+ $('enter').replaceChildren(el('h2',`DEMO · ${d>0?'BUY':'SELL'} ${COIN[k]}`),el('p',`Market price about ${usd(price)}`),el('p',`Stop ${usd(gap)} away · target ${usd(2*gap*1.5)} away`),box,
+  el('small',`Fake money. Limit ${usd(c.max)} per order. Set your leverage on the Binance demo site.`),go,only,no);
+ $('enter').hidden=false;
+ no.onclick=silence;only.onclick=()=>{silence();openMine(d,true)};
+ go.onclick=async()=>{
+  const usdt=+size.value;if(bxBusy)return;
+  if(!(usdt>0)||usdt>c.max)return toast(`Size must be between 0 and ${c.max} USDT.`);
+  bxBusy=true;go.disabled=true;go.textContent='Sending…';
+  try{
+   const{lost}=await bxLimit();if(c.loss>0&&lost>=c.loss)throw Error(`Daily loss limit reached (down ${usd(lost)}). No more demo orders today.`);
+   const r=await bxEnter(k,d,usdt,price,gap,3*gap),live=k===a&&tick?tick:price,m=newMine(d,live,+(live-d*gap).toFixed(2));
+   store.mine=store.mine||{};store.mine[k]={...m,tf,setup,time:C.at(-1)[0],lev:store.lastLev||100,margin:null,demo:r};save();
+   silence();picked='Mine';shown='';plansPanel();paint();drawBoard();toast(r.warn||`Demo order filled at ${usd(r.fill)}. Stop ${usd(r.stop)} and target ${usd(r.tp)} are on Binance demo.`);
+  }catch(e){silence();bxTrouble(e.danger?'CLOSE IT YOURSELF':'ORDER NOT PLACED',e.message)}
+  bxBusy=false;
+ };
+}
+async function bxCloseMine(k){
+ const m=store.mine?.[k];if(!m?.demo||bxBusy)return;bxBusy=true;toast('Closing on Binance demo…');
+ try{await bxExit(k,m);delete m.demo;bxBusy=false;return closeMine(k)}
+ catch(e){bxTrouble('NOT CLOSED',e.message+' Check Binance demo.')}
+ bxBusy=false;
+}
+/* what Binance says about open demo trades: real demo P&L, and whether the stop or target already closed it */
+async function bxWatch(){
+ if(bxBusy||!store.demo?.key)return;
+ for(const[k,m]of Object.entries(store.mine||{})){if(!m.demo)continue;
+  try{const pos=await bxPosition(k);if(!store.mine[k]?.demo||bxBusy)continue;
+   if(pos){m.demo.pnl=+pos.unRealizedProfit;m.demo.gone=0}
+   else if((m.demo.gone=(m.demo.gone||0)+1)>1){await bxCancel([m.demo.stopId,m.demo.tpId]);delete m.demo;closeMine(k);toast(`Binance demo already closed your ${COIN[k]} trade (stop or target).`)}
+  }catch(e){}}
+}
+setInterval(bxWatch,3000);
+function bxPanel(){
+ const c=store.demo||{},box=$('bxBox');
+ const field=(label,type,v)=>{const w=el('label',label),i=el('input');i.type=type;if(type==='number')i.inputMode='decimal';i.value=v??'';i.autocomplete='off';i.autocapitalize='off';i.spellcheck=false;w.append(i);box.append(w);return i};
+ box.replaceChildren(el('b','Binance demo (fake money)'),el('div',c.key?`Key saved, ending ${c.key.slice(-4)}.`:'Use a key from Binance demo trading only. Never your real account key.','mute'));
+ const key=c.key?null:field('Demo API key','text'),sec=c.key?null:field('Demo secret key','password');
+ const size=field('Order size, USDT','number',c.size??100),max=field('Largest order allowed, USDT','number',c.max??500),loss=field('Stop for the day after losing, USDT','number',c.loss??50);
+ const saveB=el('button',c.key?'Save limits and test':'Save and test'),msg=el('p');msg.id='bxMsg';box.append(saveB,msg);
+ saveB.onclick=async()=>{
+  const n={...c,size:+size.value,max:+max.value,loss:+loss.value};if(key){n.key=key.value.trim();n.secret=sec.value.trim()}
+  if(!n.key||!n.secret)return bxNote('Paste both keys first.',true);
+  if(!(n.size>0&&n.max>=n.size))return bxNote('The order size must be above 0 and not above the largest order.',true);
+  store.demo=n;save();bxNote('Testing…');
+  try{const{wallet}=await bxLimit();bxPanel();bxNote(`Connected to Binance demo. Balance ${wallet.toFixed(2)} USDT.`)}
+  catch(e){bxNote(e.message,true)}
+ };
+ if(c.key){const rm=el('button','Remove key from this phone');rm.onclick=()=>{if(Object.values(store.mine||{}).some(m=>m.demo))return bxNote('Close your demo trades first.',true);delete store.demo;save();bxPanel()};box.append(rm)}
+}
 /* MY-PNL */
 /* move in your favour, less 0.05% fee each side, times leverage = result on the money you put in */
 function myPnl(d,entry,px,lev,margin){
@@ -750,16 +876,17 @@ const COIN={BTC:'BTC',XAU:'GOLD'},other={};
 let choosing=false,editing=null,closing=null,boardKey='';
 const priceOf=k=>k===a?(stale()?null:tick):other[k]&&Date.now()-other[k].at<15000?other[k].p:null;
 const signed=(n,f)=>(n<0?'−':'+')+f(Math.abs(n));
-function openMine(d){
+function openMine(d,recordOnly){
  choosing=false;const atr=A?.X.I.atr[A.n],q=onChart&&onChart.d===d&&onChart.name!=='Mine'?onChart:null,st=q?.first??q?.stop;
  if(!tick||!atr||stale())return toast('Wait until it says Live.');
  const stop=st&&d*(tick-st)>0?st:+(tick-d*1.5*atr).toFixed(1),m=newMine(d,tick,stop);if(!m)return;
+ if(store.demo?.key&&!recordOnly){drawBoard();return bxAsk(d,stop,q?.name??null)}
  store.mine=store.mine||{};store.mine[a]={...m,tf,setup:q?.name??null,time:C.at(-1)[0],lev:store.lastLev||100,margin:store.lastMargin||null};
  save();picked='Mine';shown='';plansPanel();paint();drawBoard();
  toast(`Tracking your ${d>0?'buy':'sell'} at ${usd(tick)}. Stop ${usd(stop)}. Put the same stop on your exchange. Tap Edit if your price was different.`);
 }
 function closeMine(k){
- const m=store.mine?.[k];if(!m)return;const px=priceOf(k);
+ const m=store.mine?.[k];if(!m)return;if(m.demo)return bxCloseMine(k);const px=priceOf(k);
  if(px){const r=myPnl(m.d,m.entry,px,m.lev||100,m.margin);r.roe=Math.max(r.roe,-1);store.closed=[...(store.closed||[]),{k,d:m.d,at:Date.now(),roe:r.roe,usd:r.usd}].slice(-50)}
  delete store.mine[k];save();picked=null;shown='';editing=closing=null;plansPanel();paint();drawBoard();toast(`${COIN[k]} trade closed. Make sure it is closed on your exchange too.`);
 }
@@ -774,14 +901,15 @@ let openRow=null;
 function tradeCard(k,m){
  const c=el('div',null,'trade');c.dataset.k=k;
  const line=el('div',null,'tline'),main=el('button',null,'tmain');
- const name=el('span',`${openRow===k?'▾':'▸'} ${COIN[k]} ${m.d>0?'BUY':'SELL'}`,tone(m.d)),state=el('small'),pnl=el('b');state.dataset.f='state';pnl.dataset.f='pnl';main.append(name,state,pnl);
+ const name=el('span',`${openRow===k?'▾':'▸'} ${COIN[k]} ${m.d>0?'BUY':'SELL'}${m.demo?' · DEMO':''}`,tone(m.d)),state=el('small'),pnl=el('b');state.dataset.f='state';pnl.dataset.f='pnl';main.append(name,state,pnl);
  main.onclick=()=>{openRow=openRow===k?null:k;editing=null;drawBoard()};
  const x=el('button',closing===k?'Sure?':'✕','x');x.setAttribute('aria-label','Close trade');x.onclick=()=>{if(closing===k)return closeMine(k);closing=k;drawBoard();setTimeout(()=>{if(closing===k){closing=null;drawBoard()}},4000)};
  line.append(main,x);c.append(line);
  if(openRow!==k)return c;
  const grid=el('div',null,'tgrid');for(const [f,l] of [['entry','Entry'],['now','Now'],['stop','Stop'],['tp','Target']]){const g=cell(l,'–');g.querySelector('b').dataset.f=f;grid.append(g)}
  const sub=el('small');sub.dataset.f='sub';const note=el('small');note.dataset.f='note';c.append(grid,sub,note);
- if(editing===k){const form=el('div',null,'tform'),box=(l,v)=>{const w=el('label',l),i=el('input');i.type='number';i.inputMode='decimal';i.value=v??'';w.append(i);form.append(w);return i};
+ if(m.demo){const n=el('small');n.dataset.f='demo';c.append(n);if(k!==a){const go=el('button',`Show ${COIN[k]} chart`,'wide');go.onclick=()=>$(k==='BTC'?'wBTC':'wXAU').click();c.append(go)}}
+ else if(editing===k){const form=el('div',null,'tform'),box=(l,v)=>{const w=el('label',l),i=el('input');i.type='number';i.inputMode='decimal';i.value=v??'';w.append(i);form.append(w);return i};
   const e=box('My entry',m.entry),mg=box('Money in ($)',m.margin),lv=box('Leverage',m.lev||100),ok=el('button','Save','wide');ok.onclick=()=>editMine(k,+e.value,+mg.value,+lv.value);c.append(form,ok)}
  else{const ed=el('button',m.margin?'Edit':'Edit price, money, leverage','wide');ed.onclick=()=>{editing=k;drawBoard()};c.append(ed);
   if(k!==a){const go=el('button',`Show ${COIN[k]} chart`,'wide');go.onclick=()=>$(k==='BTC'?'wBTC':'wXAU').click();c.append(go)}}
@@ -791,7 +919,7 @@ function drawBoard(){
  const box=$('board');if(!box)return;
  if($('mineRow'))$('mineRow').hidden=!!store.mine?.[a];
  const list=Object.entries(store.mine||{}),day=new Date().toDateString(),done=(store.closed||[]).filter(t=>new Date(t.at).toDateString()===day);
- const key=JSON.stringify([choosing,editing,closing,openRow,a,done.length,list.map(([k,m])=>[k,m.d,m.entry,m.margin,m.lev])]);
+ const key=JSON.stringify([choosing,editing,closing,openRow,!!store.demo?.key,a,done.length,list.map(([k,m])=>[k,m.d,m.entry,m.margin,m.lev])]);
  if(key!==boardKey){boardKey=key;const kids=[];
   if(choosing){const pick=el('div',null,'choose'),b=el('button','BUY','buy'),sl=el('button','SELL','sell'),no=el('button','✕','no');b.onclick=()=>openMine(1);sl.onclick=()=>openMine(-1);no.onclick=()=>{choosing=false;drawBoard()};pick.append(el('span',`${COIN[a]}: which way did you enter?`),b,sl,no);kids.push(pick)}
   if(list.length)kids.push(...list.map(([k,m])=>tradeCard(k,m)));
@@ -801,7 +929,7 @@ function drawBoard(){
   const j=px?judgeMine({...m},px,[],[]):null,q=k===a?makePlans().act.find(x=>x.name==='Mine'):null,state=q?.status||j?.out||(px?'HOLD':'NO PRICE');
   const set=(n,t,cls)=>{const e=f(n);if(e){e.textContent=t;if(cls!=null)e.className=cls}};
   set('state',state,/EXIT|STOP/.test(state)?'down':/PROFIT/.test(state)?'up':'');
-  set('entry',usd(m.entry));set('now',px?usd(px):'–');set('stop',usd(q?.stop??j?.stop??m.first));set('tp',usd(m.hit1?m.t2:m.t1));
+  set('entry',usd(m.entry));if(m.demo)set('demo',`Binance demo: filled ${usd(m.demo.fill)}, ${m.demo.qty} ${COIN[k]}, stop ${usd(m.demo.stop)}, target ${usd(m.demo.tp)}${m.demo.pnl!=null?`, P&L ${signed(m.demo.pnl,v=>v.toFixed(2))} USDT`:''}`);set('now',px?usd(px):'–');set('stop',usd(q?.stop??j?.stop??m.first));set('tp',usd(m.hit1?m.t2:m.t1));
   if(!px){set('pnl','–','');set('sub','');set('note','');continue}
   const r=myPnl(m.d,m.entry,px,m.lev||100,m.margin),gone=r.roe<=-1;r.roe=Math.max(r.roe,-1);
   const pc=signed(r.roe*100,v=>v.toFixed(1)+'%');
@@ -888,7 +1016,7 @@ function safeTick(){
   if(x.name!=='Mine'&&s!=null&&x.d*(tick-s)<=0&&x.d*(s-x.stop)>0&&x.d*(tick-x.stop)>0){const key=['safe',x.name,a,tf,x.time].join();if(!told.has(key)){told.add(key);$('banner').textContent=`${names[x.name]}: price reached the safe exit ${usd(s)}. Consider closing. Tap to close.`;$('banner').hidden=false;ring()}}}
 }
 setInterval(safeTick,1000);
-const VERSION='17.12-26';
+const VERSION='17.12-27';
 async function newer(){try{const r=await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'});if(!r.ok)return;const m=(await r.text()).match(/const VERSION='([^']+)'/);if(m&&m[1]!==VERSION)$('update').hidden=false}catch(e){}}
 $('update').onclick=()=>location.replace(location.pathname+'?v='+Date.now());
 setTimeout(newer,3000);setInterval(newer,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)newer()});
@@ -922,13 +1050,14 @@ function alarm(rank,key,cls,title,line,rows,note,extra,test){
 }
 /* one tap from the ENTER screen: track the fill so the exit alarms follow your price */
 function takeIt(q){
+ if(store.demo?.key)return bxAsk(q.d,q.stop,q.name);
  const m=newMine(q.d,tick,q.stop);silence();if(!m)return toast('Price is already past the stop. Do not enter.');
  store.mine=store.mine||{};store.mine[a]={...m,tf,setup:q.name,time:C.at(-1)[0]};save();picked='Mine';shown='';plansPanel();paint();
  toast(`Tracking your ${q.d>0?'buy':'sell'} at ${usd(tick)}. You will be alerted to book or exit.`);
 }
 function enterShow(q,key,test){
  const far=Math.abs(q.entry-q.stop)/q.entry>.006;let mine=null;
- if(!test&&!store.mine?.[a]){mine=el('button','✚ I entered, watch my exit');mine.id='eTake';mine.onclick=()=>takeIt(q)}
+ if(!test&&!store.mine?.[a]){mine=el('button',store.demo?.key?'▶ Place on Binance demo':'✚ I entered, watch my exit');mine.id='eTake';mine.onclick=()=>takeIt(q)}
  return alarm(1,key,q.d>0?'buy':'sell',`ENTER NOW · ${q.d>0?'BUY':'SELL'}`,`${a} · ${names[q.name]||q.name} · ${tf}`,[`Entry ${usd(q.entry)}`,`Stop ${usd(q.stop)}`,`${q.t1==null?'':'TP1 '+usd(q.t1)+' · '}TP2 ${usd(q.t2)}`],
   far?'At 100x you would be liquidated before this stop. Use 10x or less.':'Set the stop on your exchange first.',mine,test);
 }
@@ -1026,7 +1155,8 @@ const PAGES={Chart:$('pChart'),Setups:$('pSetups'),Liq:$('pLiq'),News:$('pNews')
  PAGES.Chart.append(views,$('tfs'),line,$('tv'),$('mine'),board,mineRow);
  const warn=el('section',null,'box');warn.append($('levWarn'),help);
  const lead=el('section',null,'box');lead.id='leadBox';
- PAGES.Setups.append(lead,$('actBox'),$('myBox'),$('pendBox'),$('nextBox'),$('regime'),warn,size,$('core'),$('bb'),log,alert,journal);
+ const bxb=el('section',null,'box');bxb.id='bxBox';
+ PAGES.Setups.append(lead,bxb,$('actBox'),$('myBox'),$('pendBox'),$('nextBox'),$('regime'),warn,size,$('core'),$('bb'),log,alert,journal);
  PAGES.Liq.append($('nLiq'),$('liqbook'),$('lc'),real,key,far,pat,mtf);
  PAGES.News.append($('nNews'),$('mkts'),$('mktNote'),$('news'));
  if(foot)PAGES.Setups.append(foot);
@@ -1040,6 +1170,7 @@ function tab(name){
 for(const k in PAGES)$('b'+k).onclick=()=>tab(k);
 $('planLine').onclick=()=>tab('Setups');
 bindMineRow();
+bxPanel();
 function chartLine(){
  const q=makePlans(),c=chosen(q),soon=upcoming(Date.now())[0],near=soon&&soon.t-Date.now()<=QUIET,waiting=c&&q.pend.some(x=>x.name===c.name);
  const off=stale(),head=el('b',c?`${names[c.name]} · ${c.d>0?'BUY':'SELL'} · ${c.status}`:off?'Waiting for live data':'No open or pending setup',c?tone(c.d):'');
