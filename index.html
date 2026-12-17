@@ -201,6 +201,7 @@ function engine(c,X){
  const close=(i,x,why)=>{const r=(o.half?.5*o.d*(o.t1-o.entry)/o.entry:0)+(o.half?.5:1)*o.d*(x-o.entry)/o.entry-2*FEE;trades.push({...o,j:i,exit:x,why,r});o=null};
  for(let i=50;i<c.length;i++){
   const sum=factors(c,X,i).reduce((s,v)=>s+v,0),d=sum>=4?1:sum<=-4?-1:0;
+  if(o&&typeof userOut==='function'&&userOut('Score',c,o.i,i))close(i,c[i][4],'you exited');
   if(o){const [,op,h,l]=c[i],hit=p=>o.d>0?h>=p:l<=p;
    if(o.d>0?l<=o.stop:h>=o.stop)close(i,o.d>0?Math.min(op,o.stop):Math.max(op,o.stop),'stop');
    else{if(!o.half&&hit(o.t1)){o.half=true;o.stop=o.entry}
@@ -369,6 +370,7 @@ function breakRun(c,atr){
  for(let i=BRK+1;i<c.length;i++){const[,op,h,l,cl]=c[i];
   if(o){if(o.d>0?l<=o.stop:h>=o.stop)close(i,o.d>0?Math.min(op,o.stop):Math.max(op,o.stop),'stop');
    else{if(!o.half&&(o.d>0?h>=o.t1:l<=o.t1)){o.half=true;o.stop=o.entry}if(o.d>0?h>=o.t2:l<=o.t2)close(i,o.t2,'target 2')}}
+  if(o&&typeof userOut==='function'&&userOut('Breakout',c,o.i,i))close(i,c[i][4],'you exited');
   if(o)continue;
   const w=c.slice(i-BRK,i),hi=Math.max(...w.map(k=>k[2])),lo=Math.min(...w.map(k=>k[3])),prev=c[i-1][4];
   const d=cl>hi&&prev<=hi&&cl>op?1:cl<lo&&prev>=lo&&cl<op?-1:0;if(!d)continue;
@@ -396,6 +398,7 @@ function boxRun(c,hb){
  for(let i=0;i<c.length;i++){const[t,op,h,l,cl]=c[i],hr=hourOf(t);
   if(o){if(o.d>0?l<=o.stop:h>=o.stop)close(i,o.d>0?Math.min(op,o.stop):Math.max(op,o.stop),'stop');
    else{if(!o.half&&(o.d>0?h>=o.t1:l<=o.t1)){o.half=true;o.stop=o.entry}if(o.d>0?h>=o.t2:l<=o.t2)close(i,o.t2,'target 2')}}
+  if(o&&typeof userOut==='function'&&userOut('Core',c,o.i,i))close(i,c[i][4],'you exited');
   if(!box||box.t!==hr){box=null;const b=hb.get(hr);if(b){box=openBox(b,op,i,t===hr);boxes.push(box)}}
   if(!box||!box.d||box.done)continue;
   if(box.tap==null&&(box.d>0?l<=box.top:h>=box.bot)){box.tap=i;box.ext=box.d>0?l:h}
@@ -606,6 +609,7 @@ function makePlans(){
   if(n===2||n===3){const R=1.5*A.X.I.atr[A.n];pend.push({name:'Score',d,status:`SCORE ${n} OF 4`,entry:px,stop:px-d*R,t1:px+d*1.5*R,t2:px+d*3*R,time:C.at(-1)[0],moving:true,why:`${4-n} more factor${n===3?'':'s'} must turn ${d>0?'bullish':'bearish'} on a closed candle. Levels move with price until then.`})}
   else if(status!=='EXIT NOW')notes.push(n>=4?'Score setup: its last trade is over. It waits for the score to reset.':'Score setup: nothing forming (score under 2 of 4).')}
  breakPlan(px,act,pend,notes);
+ for(let i=act.length-1;i>=0;i--)if(store.exits?.[exitKey(act[i].name,act[i].time)]!=null)act.splice(i,1);
  const sum=A.f.reduce((q,v)=>q+v,0);act.forEach(x=>{if(x.first!=null&&/^(HOLD|ENTER)/.test(x.status))x.advice=advise(x,tf,px,C.slice(0,-1).filter(c=>c[0]>x.time).map(c=>c[4]),sum);if(x.advice&&x.status.startsWith('ENTER')&&x.advice.act==='HOLD')x.advice.act='ENTER AND SET THE STOP'});
  act.sort((x,y)=>y.status.startsWith('ENTER')-x.status.startsWith('ENTER')||y.time-x.time);
  return{act,pend,notes};
@@ -650,6 +654,16 @@ function nextPanel(){
   return d}):[el('p','Waiting for live data.','mute')]));
 }
 setInterval(nextPanel,1000);
+/* trades you closed yourself: the setup drops them and looks for its next entry */
+const exitKey=(name,time)=>[name,a,tf,time].join();
+function userOut(name,c,oi,i){const at=store.exits?.[exitKey(name,c[oi][0])];return at!=null&&i>oi&&c[i][0]+(c[1][0]-c[0][0])>=at}
+let asked=0;
+function iExited(q){
+ if(Date.now()-asked>4000){asked=Date.now();$('banner').textContent=`Tap "I exited" again to remove the ${names[q.name]} trade.`;$('banner').hidden=false;return}
+ asked=0;store.exits=store.exits||{};store.exits[exitKey(q.name,q.time)]=Date.now();save();
+ if(picked===q.name)picked=null;analyse();shown='';nextShown='';plansPanel();paint();
+ $('banner').textContent='Removed. Wait for the next ENTER before trading again.';$('banner').hidden=false;
+}
 /* SAFE-EXIT */
 /* A trailing exit: three average candle ranges behind the best price since entry. It only moves toward profit, never back. */
 function safeExit(q,candles,atr,live){
@@ -713,7 +727,7 @@ function safeTick(){
   if(s!=null&&x.d*(tick-s)<=0&&x.d*(s-x.stop)>0&&x.d*(tick-x.stop)>0){const key=['safe',x.name,a,tf,x.time].join();if(!told.has(key)){told.add(key);$('banner').textContent=`${names[x.name]}: price reached the safe exit ${usd(s)}. Consider closing. Tap to close.`;$('banner').hidden=false;beep()}}}
 }
 setInterval(safeTick,1000);
-const VERSION='17.12-15';
+const VERSION='17.12-16';
 async function newer(){try{const r=await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'});if(!r.ok)return;const m=(await r.text()).match(/const VERSION='([^']+)'/);if(m&&m[1]!==VERSION)$('update').hidden=false}catch(e){}}
 $('update').onclick=()=>location.replace(location.pathname+'?v='+Date.now());
 setTimeout(newer,3000);setInterval(newer,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)newer()});
@@ -736,6 +750,7 @@ function planCard(q,pending){
  d.append(head,g);if(q.advice){const box=el('div',null,'advice');box.append(el('b','What to do now: '+q.advice.act,q.advice.cls),el('p',q.advice.text));d.append(box)}d.append(el('p',q.why));
  if(pending||q.status.startsWith('ENTER')){const z=plan(q,q.entry,num('cap',0,1e12),num('risk',0,100)/100,lev);d.append(el('p',z.unsafe?`At ${lev}x you are liquidated before the stop. Use ${z.safe}x or less.`:`At ${lev}x liquidation is near ${usd(z.liq)}, beyond the stop.`,z.unsafe?'down':'mute'))}
  if(rec)d.append(el('p',`Recent record on ${tf}: ${rec[2]} of ${rec[1]} won, ${rec[3]} after fees, no leverage.`,'mute'));
+ if(!pending){const out=el('button','I exited this trade');out.onclick=()=>iExited(q);d.append(out)}
  const b=el('button',drawn===q.name?'Shown on chart':'Show on chart');b.onclick=()=>{picked=q.name;view=q.name==='Core'?'core':'mine';tab('Chart')};d.append(b);return d;
 }
 function regime(){
@@ -789,7 +804,7 @@ $('planLine').onclick=()=>tab('Setups');
 function chartLine(){
  const q=makePlans(),c=chosen(q),soon=upcoming(Date.now())[0],near=soon&&soon.t-Date.now()<=QUIET,waiting=c&&q.pend.some(x=>x.name===c.name);
  const off=stale(),head=el('b',c?`${names[c.name]} · ${c.d>0?'BUY':'SELL'} · ${c.status}`:off?'Waiting for live data':'No open or pending setup',c?tone(c.d):'');
- const sub=el('span',near?`News: ${soon.name}. Do not open a new trade.`:c?`${waiting?'Entry about':'Entry'} ${usd(c.entry)} · Stop ${usd(c.stop)} · TP ${c.t1==null?'':usd(c.t1)+' / '}${usd(c.t2)}`:off?'Do not trade until it says Live.':'Tap to see why');
+ const sub=el('span',near?`News: ${soon.name}. Do not open a new trade.`:c?`${waiting?'Entry about':'Entry'} ${usd(c.entry)} · Stop ${usd(c.stop)} · TP ${c.t1==null?'':usd(c.t1)+' / '}${usd(c.t2)}`:off?'Do not trade until it says Live.':Object.values(store.exits||{}).some(t=>Date.now()-t<1800000)?'You exited. New setups appear as candles close.':'Tap to see why');
  const px=tick||C.at(-1)?.[4];
  if(!near&&c&&px&&c.status.startsWith('HOLD')){const move=c.d*(px-c.entry),next=c.t1??c.t2;
   const bk=bookFor(c);sub.textContent=`Now ${move>=0?'profit':'loss'} ${usd(Math.abs(move))}`+(bk?.sign?' · BOOK NOW?':bk?.level?` · Book near ${usd(bk.level.p)}`:'');sub.className=move>=0?'up':'down'}
@@ -797,6 +812,7 @@ function chartLine(){
  const safe=!near&&c&&q.act.some(x=>x.name===c.name)?safeFor(c):null;if(safe!=null){sub.textContent+=` · Safe exit ${usd(safe)}`}
  if(near)sub.className='down';$('planLine').replaceChildren(head,sub);
  if(!near&&A&&!off&&!A.brk.o)$('planLine').append(el('span',`Next: buy above ${usd(A.brk.up)} · sell below ${usd(A.brk.down)}`));
+ $('fOut').hidden=!(c&&q.act.some(x=>x.name===c.name));
  const n=q.act.length;$('bSetups').querySelector('span').textContent=n?`Setups (${n})`:'Setups';
 }
 function miniMarkets(){
@@ -815,6 +831,7 @@ function miniMarkets(){
  flip('All levels',()=>{clean=!clean;paint();return!clean}).id='fAll';
  flip('RSI',()=>$('mine').classList.toggle('rsi')).id='fRsi';
  flip('Tools',()=>$('mine').classList.toggle('more')).id='fMore';
+ const out=el('button','I exited');out.id='fOut';out.hidden=true;out.onclick=()=>{const q=onChart&&makePlans().act.find(x=>x.name===onChart.name);if(q)iExited(q)};float.append(out);
  const reset=el('button','Reset');reset.onclick=()=>$('fit').click();float.append(reset);
  $('chartwrap').append(float);
 })();
