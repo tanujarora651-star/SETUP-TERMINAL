@@ -65,7 +65,7 @@ body.full #top,body.full #tabbar,body.full #planLine{display:none}
 body.full.p-Chart .app{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 #enter{position:fixed;left:12px;right:12px;top:calc(60px + env(safe-area-inset-top,0px));z-index:50;border-radius:14px;padding:18px;background:#0d1117;color:#fff;border:4px solid #26a69a;box-shadow:0 10px 40px #000c;text-align:center}
 #eTake{background:#178a70;color:#fff;border:0;font-weight:800}#enter.sell{border-color:#ef5350}#enter h2{margin:0 0 6px;font-size:30px;color:#26a69a}#enter.sell h2{color:#ef5350}#enter p{margin:6px 0;font-size:22px;font-weight:700}#enter small{display:block;margin:10px 0;color:#ffd166}#enter button{margin-top:8px;width:100%;padding:14px;font-size:18px}
-.vote{padding:5px 0;border-bottom:1px solid var(--line)}#tools .v{white-space:nowrap}#seeLead{width:100%;margin-top:10px;padding:12px;font-size:16px;font-weight:800;border-color:var(--acc)}#leadBox>b{display:block;font-size:20px;margin:4px 0}#leadBox .grid{grid-template-columns:1fr 1fr}#leadBox .grid b{font-size:19px}
+.votes{display:grid;grid-template-columns:1fr 1fr;column-gap:12px;font-size:11.5px;margin-top:6px}.votes .vote{flex-wrap:nowrap;gap:6px}.votes .vote span{min-width:0}.vote{padding:5px 0;border-bottom:1px solid var(--line)}#tools .v{white-space:nowrap}#seeLead{width:100%;margin-top:10px;padding:12px;font-size:16px;font-weight:800;border-color:var(--acc)}#leadBox>b{display:block;font-size:20px;margin:4px 0}#leadBox .grid{grid-template-columns:1fr 1fr}#leadBox .grid b{font-size:19px}
 #board{flex:none;max-height:40dvh;overflow:auto;margin-top:4px;font-size:12px}body.full #board{display:none}
 .trade{background:#0e1630;border:1px solid var(--line);border-radius:10px;margin-top:3px;padding:0 4px}.tline{display:flex;align-items:center;gap:4px}
 .tline .tmain{flex:1;display:flex;align-items:center;gap:8px;min-width:0;min-height:34px;padding:0 6px;border:0;background:none;font-weight:800;font-size:13px}.tmain small{color:#8b93b0;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tmain small.down{color:var(--down)}.tmain small.up{color:var(--up)}.tmain b{margin-left:auto;font-size:15px;white-space:nowrap}
@@ -483,11 +483,12 @@ function breakRun(c,atr){
 }
 /* END-BREAKOUT-ENGINE */
 /* AI-ENGINE */
-/* Claude setup: ten well-known methods vote on each closed candle. +1 buy, -1 sell, 0 neither. A trade starts only when
-   the total first reaches +6 or -6. Stop is 2 ATR, half off at 1.5 times the risk (stop to entry), the rest at 3 times. */
-const AI_NEED=6,AI_NAMES=['EMA 20/50 trend','200 EMA trend','MACD','Turtle 20-candle breakout','SuperTrend','48-candle momentum','VWAP','ADX direction','RSI(2) pullback','Bollinger bounce'];
+/* Claude setup: twenty well-known methods vote on each closed candle. +1 buy, -1 sell, 0 neither. A trade starts only when
+   the total first reaches AI_NEED on either side. Stop is 2 ATR, half off at 1.5 times the risk (stop to entry), the rest at 3 times. */
+const AI_NEED=12,AI_NAMES=['EMA 20/50 trend','200 EMA trend','MACD','Turtle 20-candle breakout','SuperTrend','48-candle momentum','VWAP','ADX direction','RSI(2) pullback','Bollinger bounce',
+ 'Ichimoku cloud','Parabolic SAR','Turtle 55-candle breakout','Keltner channel breakout','Aroon','Chaikin money flow','On-balance volume','Heikin Ashi candle','CCI','Stochastic pullback'];
 function aiVotes(c,I){
- const cl=I.cl,n=c.length,e200=ema(cl,200),out=[];let turtle=0,st=1,up=0,dn=0,tr=0,pdm=0,mdm=0,adx=0,g=0,l=0;
+ const cl=I.cl,n=c.length,e200=ema(cl,200),out=[];let sar=0,ep=0,af=.02,sd2=1,turtle55=0,obv=0,obvA=0,haO=0,haPrev=0,turtle=0,st=1,up=0,dn=0,tr=0,pdm=0,mdm=0,adx=0,g=0,l=0;
  for(let i=0;i<n;i++){
   const[,,h,lo,x]=c[i],p=i?c[i-1]:c[i],atr=I.atr[i];
   if(i>=20){let hi=-1e18,low=1e18;for(let k=i-20;k<i;k++){hi=Math.max(hi,c[k][2]);low=Math.min(low,c[k][3])}if(x>hi)turtle=1;else if(x<low)turtle=-1}
@@ -498,8 +499,21 @@ function aiVotes(c,I){
   const pdi=tr?pdm/tr:0,mdi=tr?mdm/tr:0;adx+=((pdi+mdi?100*Math.abs(pdi-mdi)/(pdi+mdi):0)-adx)/14;
   const d1=i?x-p[4]:0;g+=(Math.max(d1,0)-g)/2;l+=(Math.max(-d1,0)-l)/2;const r2=l?100-100/(1+g/l):g?100:50;
   let m=0,sq=0;const from=Math.max(0,i-19);for(let k=from;k<=i;k++)m+=cl[k];m/=i-from+1;for(let k=from;k<=i;k++)sq+=(cl[k]-m)**2;const sd=Math.sqrt(sq/(i-from+1));
+  const top=(q,f)=>{let v=-1e18;for(let k=Math.max(0,i-f);k<=q;k++)v=Math.max(v,c[k][2]);return v},bot=(q,f)=>{let v=1e18;for(let k=Math.max(0,i-f);k<=q;k++)v=Math.min(v,c[k][3]);return v};
+  /* Ichimoku: the cloud under this candle was drawn from candles 26 back */
+  let cloud=0;if(i>=78){const j=i-26,mid2=len=>{let a1=-1e18,a2=1e18;for(let k=j-len+1;k<=j;k++){a1=Math.max(a1,c[k][2]);a2=Math.min(a2,c[k][3])}return(a1+a2)/2},A1=(mid2(9)+mid2(26))/2,B1=mid2(52);cloud=x>Math.max(A1,B1)?1:x<Math.min(A1,B1)?-1:0}
+  /* Parabolic SAR */
+  if(!i){sar=lo;ep=h}else{sar+=af*(ep-sar);if(sd2>0){sar=Math.min(sar,p[3],c[Math.max(0,i-2)][3]);if(lo<sar){sd2=-1;sar=ep;ep=lo;af=.02}else if(h>ep){ep=h;af=Math.min(.2,af+.02)}}else{sar=Math.max(sar,p[2],c[Math.max(0,i-2)][2]);if(h>sar){sd2=1;sar=ep;ep=h;af=.02}else if(lo<ep){ep=lo;af=Math.min(.2,af+.02)}}}
+  if(i>=55){let a1=-1e18,a2=1e18;for(let k=i-55;k<i;k++){a1=Math.max(a1,c[k][2]);a2=Math.min(a2,c[k][3])}if(x>a1)turtle55=1;else if(x<a2)turtle55=-1}
+  let aroon=0;if(i>=25){let hi=i,low=i;for(let k=i-25;k<i;k++){if(c[k][2]>c[hi][2])hi=k;if(c[k][3]<c[low][3])low=k}const au=100*(25-(i-hi))/25,ad=100*(25-(i-low))/25;aroon=au>70&&ad<30?1:ad>70&&au<30?-1:0}
+  let mfv=0,vol=0;for(let k=from;k<=i;k++){const[,,hh,ll,cc,v]=c[k];mfv+=hh>ll?((cc-ll)-(hh-cc))/(hh-ll)*v:0;vol+=v}const cmf=vol?mfv/vol:0;
+  obv+=i?Math.sign(d1)*c[i][5]:0;obvA+=(obv-obvA)*2/21;
+  const haC=(c[i][1]+h+lo+x)/4;haO=i?(haO+haPrev)/2:(c[i][1]+x)/2;haPrev=haC;
+  const tp=k=>(c[k][2]+c[k][3]+c[k][4])/3;let tm=0,md=0;for(let k=from;k<=i;k++)tm+=tp(k);tm/=i-from+1;for(let k=from;k<=i;k++)md+=Math.abs(tp(k)-tm);md/=i-from+1;const cci=md?(tp(i)-tm)/(.015*md):0;
+  const hi14=top(i,13),lo14=bot(i,13),stoch=hi14>lo14?100*(x-lo14)/(hi14-lo14):50;
   out.push([Math.sign(I.e20[i]-I.e50[i]),Math.sign(x-e200[i]),Math.sign(I.macd[i]-I.sig[i]),turtle,st,i>=48?Math.sign(x-cl[i-48]):0,
-   Math.sign(x-I.vwap[i]),adx>20?Math.sign(pdi-mdi):0,x>e200[i]&&r2<10?1:x<e200[i]&&r2>90?-1:0,x<m-2*sd?1:x>m+2*sd?-1:0]);
+   Math.sign(x-I.vwap[i]),adx>20?Math.sign(pdi-mdi):0,x>e200[i]&&r2<10?1:x<e200[i]&&r2>90?-1:0,x<m-2*sd?1:x>m+2*sd?-1:0,
+   cloud,sd2,turtle55,x>I.e20[i]+2*atr?1:x<I.e20[i]-2*atr?-1:0,aroon,cmf>.05?1:cmf<-.05?-1:0,Math.sign(obv-obvA),Math.sign(haC-haO),cci>100?1:cci<-100?-1:0,x>e200[i]&&stoch<20?1:x<e200[i]&&stoch>80?-1:0]);
  }
  return out;
 }
@@ -758,11 +772,11 @@ function makePlans(){
 function aiPlans(px){
  const act=[],o=A.ai.o;
  if(o){const d=o.d,fresh=o.i===A.n&&Math.abs(px-o.entry)<=.5*Math.abs(o.entry-o.first),status=d*(px-o.stop)<=0?'EXIT NOW':d*(px-o.t2)>=0?'TAKE PROFIT':(fresh?'ENTER ':'HOLD ')+(d>0?'BUY':'SELL'),time=A.done[o.i][0];
-  if(store.exits?.[exitKey('Claude',time)]==null)act.push({name:'Claude',d,status,first:o.first,entry:o.entry,stop:o.stop,t1:o.half?null:o.t1,t2:o.t2,time,why:`${Math.abs(A.ai.score)} of 10 methods ${A.ai.score>0?'say buy':'say sell'} now. It entered when 6 agreed.`})}
+  if(store.exits?.[exitKey('Claude',time)]==null)act.push({name:'Claude',d,status,first:o.first,entry:o.entry,stop:o.stop,t1:o.half?null:o.t1,t2:o.t2,time,why:`${Math.abs(A.ai.score)} of 20 methods ${A.ai.score>0?'say buy':'say sell'} now. It entered when 12 agreed.`})}
  const own=mineTrade(px);if(own)act.unshift(own);
  return{act,pend:[],notes:o?[]:[aiText()]};
 }
-const aiText=()=>`Score ${A.ai.score>0?'+':''}${A.ai.score} of 10. Buy when it reaches +6, sell at −6.`;
+const aiText=()=>`Score ${A.ai.score>0?'+':''}${A.ai.score} of 20. Buy when it reaches +12, sell at −12.`;
 const names={Claude:'◆ Claude setup',Mine:'My trade',Core:'★ Core Setup',Score:'Score setup',Breakout:'Breakout'};
 function recordOf(name){
  if(name==='Mine')return null;
@@ -831,7 +845,8 @@ function votePanel(){
  const box=$('aiBox');box.hidden=view!=='ai';if(box.hidden||!A)return;
  const t=A.ai.trades,won=t.filter(x=>x.r>0).length,key=JSON.stringify([A.ai.votes,a,tf,t.length]);if(key===voteShown)return;voteShown=key;
  const rows=A.ai.votes.map((v,i)=>{const r=el('div',null,'row between vote');r.append(el('span',AI_NAMES[i]),el('b',v>0?'BUY':v<0?'SELL':'–',v?tone(v):'mute'));return r});
- box.replaceChildren(el('b','◆ Claude setup: 10 methods vote'),el('div',aiText(),'mute'),...rows,el('p',`On the ${tf} candles loaded now: ${t.length} trades, ${won} won, ${pct(t.reduce((q,x)=>q*(1+x.r),1)-1)} after fees, no leverage. Past results do not predict future ones.`,'mute'),el('p','Stops are 2 ATR, often wider than 100x leverage can survive. Use low leverage.','down'));
+ const grid2=el('div',null,'votes');grid2.append(...rows);
+ box.replaceChildren(el('b','◆ Claude setup: 20 methods vote'),el('div',aiText(),'mute'),grid2,el('p',`On the ${tf} candles loaded now: ${t.length} trades, ${won} won, ${pct(t.reduce((q,x)=>q*(1+x.r),1)-1)} after fees, no leverage. Past results do not predict future ones.`,'mute'),el('p','Stops are 2 ATR, often wider than 100x leverage can survive. Use low leverage.','down'));
 }
 setInterval(votePanel,500);
 /* trades you closed yourself: the setup drops them and looks for its next entry */
@@ -1187,7 +1202,7 @@ function safeTick(){
   if(x.name!=='Mine'&&s!=null&&x.d*(tick-s)<=0&&x.d*(s-x.stop)>0&&x.d*(tick-x.stop)>0){const key=['safe',x.name,a,tf,x.time].join();if(!told.has(key)){told.add(key);$('banner').textContent=`${names[x.name]}: price reached the safe exit ${usd(s)}. Consider closing. Tap to close.`;$('banner').hidden=false;ring()}}}
 }
 setInterval(safeTick,1000);
-const VERSION='17.12-38';
+const VERSION='17.12-39';
 async function newer(){try{const r=await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'});if(!r.ok)return;const m=(await r.text()).match(/const VERSION='([^']+)'/);if(m&&m[1]!==VERSION)$('update').hidden=false}catch(e){}}
 $('update').onclick=()=>location.replace(location.pathname+'?v='+Date.now());
 setTimeout(newer,3000);setInterval(newer,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)newer()});
