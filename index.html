@@ -654,6 +654,7 @@ function makePlans(){
   else if(status!=='EXIT NOW')notes.push(n>=4?'Score setup: its last trade is over. It waits for the score to reset.':'Score setup: nothing forming (score under 2 of 4).')}
  breakPlan(px,act,pend,notes);
  for(let i=act.length-1;i>=0;i--)if(store.exits?.[exitKey(act[i].name,act[i].time)]!=null)act.splice(i,1);
+ for(const x of act)if(x.status.startsWith('ENTER')&&weak(x.name,tf))x.status=`SKIP · WEAK ON ${tf}`;
  const sum=A.f.reduce((q,v)=>q+v,0);act.forEach(x=>{if(x.first!=null&&/^(HOLD|ENTER)/.test(x.status))x.advice=advise(x,tf,px,C.slice(0,-1).filter(c=>c[0]>x.time).map(c=>c[4]),sum);if(x.advice&&x.status.startsWith('ENTER')&&x.advice.act==='HOLD')x.advice.act='ENTER AND SET THE STOP'});
  act.sort((x,y)=>y.status.startsWith('ENTER')-x.status.startsWith('ENTER')||y.time-x.time);
  const own=mineTrade(px);if(own)act.unshift(own);
@@ -706,10 +707,11 @@ function leadPanel(){
  const q=makePlans(),now=q.act.find(x=>x.status.startsWith('ENTER')),wait=nextPlan()||q.pend.find(x=>!x.moving),run=q.act[0],x=now||wait||run;
  const soon=upcoming(Date.now())[0],quiet=soon&&soon.t-Date.now()<=QUIET,off=stale();
  let title='Waiting for live data',how='Do not trade until it says Live.',rows=[];
- if(!off&&quiet){title='NO NEW TRADE';how=`News soon: ${soon.name}.`}
+ if(stopped()){title='DONE FOR TODAY';how=DONE_TEXT}
+ else if(!off&&quiet){title='NO NEW TRADE';how=`News soon: ${soon.name}.`}
  else if(!off&&x){const side=x.d>0?'BUY':'SELL',where=x.d>0?'above':'below';
   title=x===now?`ENTER NOW · ${side}`:x===wait?`WAIT · next trade is a ${side}`:`${names[x.name]} · ${x.status}`;
-  how=x===now?'The rule is met. Set the stop first.':x!==wait?'This trade is already running. Do not join late.':x.next?`${side} only if a ${tf} candle closes ${where} the entry price.`:`${side} only if price taps the entry and a ${tf} candle confirms.`;
+  how=x===now?'The rule is met. Set the stop first.':x!==wait?(x.status.startsWith('SKIP')?'Weak in testing on this chart. Do not take it.':'This trade is already running. Do not join late.'):x.next?`${side} only if a ${tf} candle closes ${where} the entry price.`:`${side} only if price taps the entry and a ${tf} candle confirms.`;
   rows=[cell('Entry',usd(x.entry)),cell('Exit if wrong (stop)',usd(x.stop)),cell('Exit 1: sell half',x.t1==null?'done':usd(x.t1)),cell('Exit 2: close all',usd(x.t2))];
   if(x.d<0)rows[2].firstChild.textContent='Exit 1: buy back half'}
  else if(!off){title='NO SETUP YET';how='Tap a timeframe on the Chart tab, or wait for the next candle.'}
@@ -837,6 +839,7 @@ async function bxLimit(){
 }
 /* nothing is sent until the person presses the button on this screen */
 function bxAsk(d,stop,setup){
+ if(stopped())return toast(DONE_TEXT);if(practising())return toast('Practice mode is on. No real orders.');
  const c=store.bx,k=a,price=tick;if(!c?.apiKey||!price||stale())return toast('Wait until it says Live.');
  const gap=d*(price-stop);if(!(gap>0))return toast('Price is already past the stop. Do not enter.');
  silence();
@@ -854,6 +857,9 @@ function bxAsk(d,stop,setup){
   bxBusy=true;go.disabled=true;go.textContent='Sending…';
   try{
    const{lost}=await bxLimit();if(c.loss>0&&lost>=c.loss)throw Error(`Daily loss limit reached (down ${usd(lost)}). No more orders today.`);
+   if(stopped())throw Error(DONE_TEXT);
+   const lev=+(await bx('account.position',{symbol:SYM[k]}))[0]?.leverage;if(!(lev>0))throw Error('Could not read your leverage from Binance, so nothing was sent.');
+   if(lev>safeLev(gap,price))throw Error(`Blocked: at ${lev}x you could be liquidated before your stop. Set ${COIN[k]} leverage to ${safeLev(gap,price)}x or lower on Binance.`);
    const r=await bxEnter(k,d,usdt,price,gap,3*gap),live=k===a&&tick?tick:price,m=newMine(d,live,+(live-d*gap).toFixed(2));
    store.mine=store.mine||{};store.mine[k]={...m,tf,setup,time:C.at(-1)[0],lev:store.lastLev||100,margin:null,live:r};save();
    silence();picked='Mine';shown='';plansPanel();paint();drawBoard();if(r.warn)bxTrouble('CHECK BINANCE',r.warn);else toast(`Filled at ${usd(r.fill)}. Stop ${usd(r.stop)} and target ${usd(r.tp)} are on Binance.`);
@@ -882,6 +888,9 @@ function bxPanel(){
  const field=(label,type,v)=>{const w=el('label',label),i=el('input');i.type=type;if(type==='number')i.inputMode='decimal';i.value=v??'';i.autocomplete='off';i.autocapitalize='off';i.spellcheck=false;w.append(i);box.append(w);return i};
  box.replaceChildren(el('b','Binance account (REAL MONEY)'),el('div',c.apiKey?`Connected key ending ${c.apiKey.slice(-4)}.`:'Orders from this page use your real funds.','mute'));
  const msg=el('p');msg.id='bxMsg';
+ const sig=(store.sig||[]).filter(g=>g.r!=null),won=sig.filter(g=>g.r>0).length;
+ box.append(el('p',practising()?'PRACTICE MODE is on: nothing is sent to Binance.':'Practice mode is OFF: orders use real money.',practising()?'up':'down'),el('div',sig.length?`Practice record: ${sig.length} finished calls, ${won} won, ${sig.length-won} lost.`:'Practice record: no finished calls yet. Keep the page open to collect them.','mute'));
+ let sure=false;const sw=button(practising()?'Turn practice mode off':'Turn practice mode on',()=>{if(practising()&&!sure){sure=true;sw.textContent='Tap again: allow real orders';return}store.practice=!practising();save();bxPanel()});
  const turn=++draws;
  bxLoadKey().then(key=>{
   if(turn!==draws)return;
@@ -904,6 +913,14 @@ function bxPanel(){
  }).catch(()=>{box.append(msg);bxNote('This browser blocks saving a key. Turn off private browsing.',true)});
 }
 let draws=0;
+/* GUARD */
+/* weak: these lost money on short charts in past-data tests. dayStop: two losing closes today. safeLev: highest leverage that keeps liquidation past the stop */
+const weak=(name,tfr)=>['1m','3m','5m'].includes(tfr)&&(name==='Score'||name==='Breakout');
+const dayStop=(closed,now)=>closed.filter(t=>t.roe<0&&new Date(t.at).toDateString()===new Date(now).toDateString()).length>=2;
+const safeLev=(gap,px)=>Math.floor(1/(gap/px+.005));
+/* END-GUARD */
+const stopped=()=>dayStop(store.closed||[],Date.now()),practising=()=>store.practice!==false;
+const DONE_TEXT='2 losing trades today. No more ENTER alerts or orders until tomorrow.';
 /* MY-PNL */
 /* move in your favour, less 0.05% fee each side, times leverage = result on the money you put in */
 function myPnl(d,entry,px,lev,margin){
@@ -920,7 +937,7 @@ function openMine(d,recordOnly){
  choosing=false;const atr=A?.X.I.atr[A.n],q=onChart&&onChart.d===d&&onChart.name!=='Mine'?onChart:null,st=q?.first??q?.stop;
  if(!tick||!atr||stale())return toast('Wait until it says Live.');
  const stop=st&&d*(tick-st)>0?st:+(tick-d*1.5*atr).toFixed(1),m=newMine(d,tick,stop);if(!m)return;
- if(store.bx?.apiKey&&!recordOnly){drawBoard();return bxAsk(d,stop,q?.name??null)}
+ if(store.bx?.apiKey&&!practising()&&!recordOnly){drawBoard();return bxAsk(d,stop,q?.name??null)}
  store.mine=store.mine||{};store.mine[a]={...m,tf,setup:q?.name??null,time:C.at(-1)[0],lev:store.lastLev||100,margin:store.lastMargin||null};
  save();picked='Mine';shown='';plansPanel();paint();drawBoard();
  toast(`Tracking your ${d>0?'buy':'sell'} at ${usd(tick)}. Stop ${usd(stop)}. Put the same stop on your exchange. Tap Edit if your price was different.`);
@@ -1056,7 +1073,7 @@ function safeTick(){
   if(x.name!=='Mine'&&s!=null&&x.d*(tick-s)<=0&&x.d*(s-x.stop)>0&&x.d*(tick-x.stop)>0){const key=['safe',x.name,a,tf,x.time].join();if(!told.has(key)){told.add(key);$('banner').textContent=`${names[x.name]}: price reached the safe exit ${usd(s)}. Consider closing. Tap to close.`;$('banner').hidden=false;ring()}}}
 }
 setInterval(safeTick,1000);
-const VERSION='17.12-29';
+const VERSION='17.12-30';
 async function newer(){try{const r=await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'});if(!r.ok)return;const m=(await r.text()).match(/const VERSION='([^']+)'/);if(m&&m[1]!==VERSION)$('update').hidden=false}catch(e){}}
 $('update').onclick=()=>location.replace(location.pathname+'?v='+Date.now());
 setTimeout(newer,3000);setInterval(newer,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)newer()});
@@ -1090,18 +1107,19 @@ function alarm(rank,key,cls,title,line,rows,note,extra,test){
 }
 /* one tap from the ENTER screen: track the fill so the exit alarms follow your price */
 function takeIt(q){
- if(store.bx?.apiKey)return bxAsk(q.d,q.stop,q.name);
+ if(store.bx?.apiKey&&!practising())return bxAsk(q.d,q.stop,q.name);
  const m=newMine(q.d,tick,q.stop);silence();if(!m)return toast('Price is already past the stop. Do not enter.');
  store.mine=store.mine||{};store.mine[a]={...m,tf,setup:q.name,time:C.at(-1)[0]};save();picked='Mine';shown='';plansPanel();paint();
  toast(`Tracking your ${q.d>0?'buy':'sell'} at ${usd(tick)}. You will be alerted to book or exit.`);
 }
 function enterShow(q,key,test){
  const far=Math.abs(q.entry-q.stop)/q.entry>.006;let mine=null;
- if(!test&&!store.mine?.[a]){mine=el('button',store.bx?.apiKey?'▶ Place REAL order':'✚ I entered, watch my exit');mine.id='eTake';mine.onclick=()=>takeIt(q)}
+ if(!test&&!store.mine?.[a]){mine=el('button',store.bx?.apiKey&&!practising()?'▶ Place REAL order':'✚ I entered, watch my exit');mine.id='eTake';mine.onclick=()=>takeIt(q)}
  return alarm(1,key,q.d>0?'buy':'sell',`ENTER NOW · ${q.d>0?'BUY':'SELL'}`,`${a} · ${names[q.name]||q.name} · ${tf}`,[`Entry ${usd(q.entry)}`,`Stop ${usd(q.stop)}`,`${q.t1==null?'':'TP1 '+usd(q.t1)+' · '}TP2 ${usd(q.t2)}`],
   far?'At 100x you would be liquidated before this stop. Use 10x or less.':'Set the stop on your exchange first.',mine,test);
 }
 function enterWatch(px){
+ if(stopped())return;
  const soon=upcoming(Date.now())[0],quiet=soon&&soon.t-Date.now()<=QUIET,acts=makePlans().act.filter(q=>q.status.startsWith('ENTER'));
  for(const q of acts){const key=[q.name,a,tf,q.time].join();if(told.has(key))continue;
   if(quiet){told.add(key);$('banner').textContent=`${names[q.name]} signalled, but ${soon.name} is close. Do not enter. Tap to close.`;$('banner').hidden=false}else if(enterShow(q,key))told.add(key)}
@@ -1136,7 +1154,7 @@ function leanPlan(B,atr,px,lean){
 }
 /* END-NEXT-PLAN */
 function nextPlan(){
- if(!A||stale()||!tick||A.brk.o)return null;
+ if(!A||stale()||!tick||A.brk.o||weak('Breakout',tf))return null;
  return{...leanPlan(A.brk,A.X.I.atr[A.n],tick,trendOf(HR,tick)+trendOf(HT.H4,tick)),time:C.at(-1)[0]};
 }
 /* what to say above the chart while there is nothing to hold */
@@ -1223,6 +1241,8 @@ function chartLine(){
  if(near)sub.className='down';$('planLine').replaceChildren(head,sub);
  if(!near&&A&&!off&&!A.brk.o)$('planLine').append(el('span',`Next: buy above ${usd(A.brk.up)} · sell below ${usd(A.brk.down)}`));
  if(!near&&q.act.length&&!store.mine?.[a]&&q.act.every(x=>x.status.startsWith('HOLD')))$('planLine').append(el('span','Not in this trade? Do not join late. Wait for the next ENTER.'));
+ if(!near&&!off&&!c&&weak('Breakout',tf))$('planLine').replaceChildren(el('b',`WAIT · ${tf} chart`),el('span','Only ★ Core Setup gives entries here. Use 15m for more.'));
+ if(stopped()&&!store.mine?.[a])$('planLine').replaceChildren(el('b','DONE FOR TODAY','down'),el('span',DONE_TEXT));
  $('mIn').hidden=!!store.mine?.[a];
  if(!$('mTest')){const b=el('button','🔔');b.id='mTest';b.setAttribute('aria-label','Test alert');b.onclick=()=>{try{audio=audio||new AudioContext();audio.resume()}catch(e){}const px=tick||C.at(-1)?.[4];if(px)enterShow({name:'Sample',d:1,entry:px,stop:px*.996,t1:px*1.006,t2:px*1.012},'test',true)};$('mineRow').append(b)}
  if(!near&&c&&!q.act.some(x=>x.name===c.name))$('planLine').replaceChildren(...waitLines(c));
