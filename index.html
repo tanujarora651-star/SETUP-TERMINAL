@@ -287,7 +287,7 @@ function overlay(){
   const per=HR_MS/(C.at(-1)[0]-C.at(-2)[0]);K.boxes.slice(-9).forEach(b=>area(b.i,b.i+per,b.bot,b.top,'rgba(255,209,102,.20)','#ffd166',b===K.box?'hour box':null,b.mid));
  }g.restore();return}
  if(on.FVG)A.X.z.filter(z=>z.end==null).slice(-8).forEach(z=>{const x=X(z.i),y1=Y(z.hi),y2=Y(z.lo);if(x==null||y1==null||y2==null)return;g.fillStyle=z.d>0?'rgba(14,203,129,.17)':'rgba(246,70,93,.17)';g.fillRect(x,y1,right-x,Math.max(1,y2-y1));g.fillStyle=z.d>0?'#0ecb81':'#f6465d';g.fillText('FVG',Math.max(2,x),y1+9)});
- if(on.Patterns){const p=A.pats.find(q=>q.lines.length);if(p){g.strokeStyle='#35d6ff';g.lineWidth=2;p.lines.forEach(([u,v])=>{const x1=X(u[0]),x2=X(v[0]),y1=Y(u[1]),y2=Y(v[1]);if([x1,x2,y1,y2].some(q=>q==null))return;g.beginPath();g.moveTo(x1,y1);g.lineTo(x2,y2);g.stroke()});g.fillStyle='#35d6ff';g.fillText(p.name,8,14)}}
+ if(on.Patterns){const p=A.pats.find(q=>q.lines.length);if(p){g.strokeStyle='#35d6ff';g.lineWidth=2;p.lines.forEach(([u,v])=>{const x1=X(u[0]),x2=X(v[0]),y1=Y(u[1]),y2=Y(v[1]);if([x1,x2,y1,y2].some(q=>q==null))return;g.beginPath();g.moveTo(x1,y1);g.lineTo(x2,y2);g.stroke()});g.fillStyle='#35d6ff';g.fillText(p.name,8,52)}}
  if(on.Liquidations)liqs.filter(q=>q.k===a).forEach(q=>{let i=C.length-1;while(i>0&&C[i][0]>q.t)i--;const x=X(i),y=Y(q.p);if(x==null||y==null)return;g.fillStyle=q.long?'rgba(246,70,93,.7)':'rgba(14,203,129,.7)';g.beginPath();g.arc(x,y,Math.min(14,2+Math.sqrt(q.usd)/80),0,7);g.fill()});
  g.restore();
 }
@@ -624,6 +624,9 @@ function chartLine(){
  const q=makePlans(),c=chosen(q),soon=upcoming(Date.now())[0],near=soon&&soon.t-Date.now()<=QUIET,waiting=c&&q.pend.some(x=>x.name===c.name);
  const off=stale(),head=el('b',c?`${names[c.name]} · ${c.d>0?'BUY':'SELL'} · ${c.status}`:off?'Waiting for live data':'No open or pending setup',c?tone(c.d):'');
  const sub=el('span',near?`News: ${soon.name}. Do not open a new trade.`:c?`${waiting?'Entry about':'Entry'} ${usd(c.entry)} · Stop ${usd(c.stop)} · TP ${c.t1==null?'':usd(c.t1)+' / '}${usd(c.t2)}`:off?'Do not trade until it says Live.':'Tap to see why');
+ const px=tick||C.at(-1)?.[4];
+ if(!near&&c&&px&&c.status.startsWith('HOLD')){const move=c.d*(px-c.entry),next=c.t1??c.t2;
+  sub.textContent=`Already in. Now ${move>=0?'profit':'loss'} ${usd(Math.abs(move))} · ${c.t1==null?'TP2':'TP1'} ${usd(Math.abs(next-px))} away · Stop ${usd(Math.abs(px-c.stop))} away`;sub.className=move>=0?'up':'down'}
  if(near)sub.className='down';$('planLine').replaceChildren(head,sub);
  const n=q.act.length;$('bSetups').querySelector('span').textContent=n?`Setups (${n})`:'Setups';
 }
