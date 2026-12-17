@@ -28,11 +28,14 @@ nav{position:fixed;left:0;right:0;bottom:0;z-index:5;background:var(--panel);bor
 .two{display:grid;gap:8px}@media(min-width:900px){.two{grid-template-columns:1fr 1fr}}
 #chartwrap,#chartwrap *{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}#main{height:56vh;min-height:360px}#tv{overscroll-behavior:contain;touch-action:none}
 .line{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;text-align:left;margin-top:6px}.line small{display:block;color:var(--mute);font-weight:400}.line>b{text-align:right}summary{margin-top:8px}
+#mkts{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px}#mkts div{border:1px solid var(--line);border-radius:8px;padding:6px 8px;background:var(--panel);min-width:0}#mkts div.open{border-color:var(--up)}#mkts small{display:block;color:var(--mute)}#mktNote{font-size:11px;margin:4px 0 8px}@media(min-width:900px){#mkts{grid-template-columns:repeat(4,1fr)}}
 </style></head><body>
 <div class="app">
+ <div id="mkts"></div><div class="mute" id="mktNote">Stock market hours, shown in India time. Holidays are not included. BTC trades all day, every day.</div>
  <div class="row between"><div class="row"><button id="wBTC">BTCUSDT</button><button id="wXAU">Gold XAUUSDT</button></div><div style="text-align:right"><div class="num" id="price">–</div><div class="num" id="chg"></div></div></div>
  <div class="mute" id="status">Connecting to Binance…</div><div id="banner" hidden></div>
  <section class="box" id="now"><div class="row between"><b>Right now</b><span class="mute">tap a line to open it</span></div>
+  <button class="line" id="nNews"><span><b>Next big news</b><small id="nNewsWhen">–</small></span><b id="nNewsAct">–</b></button>
   <button class="line" id="nCore"><span><b>★ Core Setup</b><small id="nCoreRec"></small></span><b id="nCoreAct">–</b></button>
   <button class="line" id="nMine"><span><b>Score setup</b><small id="nMineRec"></small></span><b id="nMineAct">–</b></button>
   <button class="line" id="nLiq"><span><b>Order book</b><small>orders waiting near price</small></span><b id="nLiqAct">–</b></button>
@@ -49,6 +52,8 @@ nav{position:fixed;left:0;right:0;bottom:0;z-index:5;background:var(--panel);bor
  <section class="box" id="core" hidden><div class="row between"><span class="mute">CORE SETUP</span><span id="bias">–</span></div><div id="dots" style="display:flex;gap:14px;margin:6px 0"></div><div id="cAct" style="font-size:30px;font-weight:800">–</div><p id="cText"></p><div class="grid" id="cLv"></div><p class="mute" id="cRec"></p><p class="mute">Each box is made from the hour before it and does not move for the whole hour. Buys only when the hour opens above the box and the hourly trend is up; sells are the reverse. Price must tap the box, then a candle must close back out of it. Stop beyond the box, half off at 1.5 times risk, rest at 3 times. This is this app's own formula, not a copy of any paid service.</p></section>
  <section class="box" id="lc" hidden><b>Liquidation centre</b><div class="grid" id="lStats"></div><canvas id="heat" style="display:block;width:100%;height:300px;background:#12082b;border-radius:8px"></canvas><p class="mute">Liquidation totals count only what Binance sends while this page is open, at most one a second. The heatmap is an estimate from leverage maths, not real positions.</p></section>
  <section class="box"><b>Trade size</b><label for="cap">Capital (USD)</label><input id="cap" type="number" value="1000" min="0"><label for="risk">Risk per trade (%)</label><input id="risk" type="number" value="1" min="0" max="100" step="0.5"><label for="lev">Leverage</label><input id="lev" type="number" value="100" min="1" max="125" step="1"><p id="size"></p><p class="mute">Liquidation price is an estimate using 0.4% maintenance margin. Your exchange shows the real one. Fees assume 0.05% per side.</p></section>
+ <section class="box" id="news"><b>News and market events</b><div class="scroll"><table><thead><tr><th>India time</th><th>US release</th><th>In</th></tr></thead><tbody id="evBody"></tbody></table></div><p class="mute">All of these can move BTC and gold sharply in either direction. Dates are from the official US agencies, checked 17 Dec 2026, and can be changed by them.</p>
+  <b>Economic calendar (US, medium and high impact)</b><div id="evCal" style="height:420px;margin-top:6px"></div><b>Latest headlines</b><div id="evNews" style="height:460px;margin-top:6px"></div></section>
  <section class="box" id="liqbook"><b>Live liquidity (order book)</b><div id="bar" style="display:flex;height:12px;border-radius:6px;overflow:hidden;margin:8px 0;background:#22305a"><i id="barB" style="background:var(--up);width:50%"></i><i id="barS" style="background:var(--down);width:50%"></i></div><div class="mute" id="barText">Loading the order book…</div><div class="scroll"><table><thead><tr><th>Wall</th><th>Price</th><th>Size</th><th>Away</th></tr></thead><tbody id="walls"></tbody></table></div><p class="mute">Real orders waiting on Binance futures, refreshed every 3 seconds, nearest 1000 price steps each side. Anyone can cancel an order, so a wall can vanish.</p></section>
  <section class="box" id="bb"><div class="mute">BLACK BOX SETUP (every factor shown)</div><div id="action">–</div><p id="advice"></p><div class="grid" id="levels"></div><div class="scroll"><table><tbody id="factors"></tbody></table></div>
   <p class="mute" id="record"></p>
@@ -422,7 +427,8 @@ function plan(o,px,cap,risk,lev){
 const num=(id,lo,hi)=>Math.min(hi,Math.max(lo,+$(id).value||lo));
 function calls(){return[['Core',K&&K.o&&K.o.i===K.n?K.o:null,K&&K.c],['Score',A&&A.e.o&&A.e.o.i===A.n?A.e.o:null,A&&A.done]]}
 function sizePanel(){
- const px=tick||C.at(-1)?.[4],lev=num('lev',1,125),text=[],warn=[];
+ const px=tick||C.at(-1)?.[4],lev=num('lev',1,125),text=[],warn=[],soon=upcoming(Date.now())[0];
+ if(soon&&soon.t-Date.now()<=QUIET)warn.push(`${soon.name} ${soon.t>Date.now()?'is due within 30 minutes':'has just been released'}. Do not open a new trade.`);
  for(const [name] of calls()){const o=name==='Core'?K?.o:A?.e.o,act=$(name==='Core'?'cAct':'action').textContent;if(!o||!px||!act.startsWith('ENTER'))continue;
   const z=plan(o,px,num('cap',0,1e12),num('risk',0,100)/100,lev);
   text.push(`${name} setup: size ${z.u.toFixed(5)} (${usd(z.value)}), margin ${usd(z.margin)} at ${lev}x. A stop loses about ${usd(z.loss)} including ${usd(z.fees)} fees. Liquidation near ${usd(z.liq)}, stop ${usd(o.stop)}.`);
@@ -455,6 +461,46 @@ function logList(){
  $('sigBody').replaceChildren(...q.slice(-12).reverse().map(g=>tr([when(g.from),`${g.setup} ${g.d>0?'buy':'sell'} ${g.a} ${g.tf}`,usd(g.entry),g.out?(g.r==null?g.out:`${g.out} ${pct(g.r)}`):g.half?'target 1 hit':'open'],{3:g.r==null?'':tone(g.r)})));
 }
 $('sigClear').onclick=()=>{store.sig=[];logged='';save();logList()};
+/* news: official release times (UTC). Calendar and headlines come from TradingView widgets. */
+const EVENTS=[['2026-12-23T13:30','US GDP and PCE inflation'],['2027-01-08T13:30','Jobs report'],['2027-01-13T13:30','CPI inflation'],['2027-01-27T19:00','Fed rate decision'],['2027-02-05T13:30','Jobs report'],['2027-02-11T13:30','CPI inflation'],['2027-03-05T13:30','Jobs report'],['2027-03-10T13:30','CPI inflation'],['2027-03-17T18:00','Fed rate decision'],['2027-04-02T12:30','Jobs report'],['2027-04-13T12:30','CPI inflation'],['2027-04-28T18:00','Fed rate decision'],['2027-05-07T12:30','Jobs report'],['2027-05-12T12:30','CPI inflation'],['2027-06-04T12:30','Jobs report'],['2027-06-09T18:00','Fed rate decision'],['2027-06-10T12:30','CPI inflation']].map(([t,name])=>({t:Date.parse(t+':00Z'),name}));
+const QUIET=30*60000,upcoming=now=>EVENTS.filter(e=>e.t+QUIET>now);
+const inTime=ms=>{const m=Math.max(0,Math.round(ms/60000));return m>=2880?Math.round(m/1440)+' days':m>=60?Math.floor(m/60)+' h '+m%60+' min':m+' min'};
+function newsPanel(){
+ const now=Date.now(),q=upcoming(now),e=q[0],near=e&&e.t-now<=QUIET;
+ $('nNewsWhen').textContent=e?`${e.name} · ${when(e.t)}`:'The event list has run out and needs updating.';
+ $('nNewsAct').textContent=!e?'–':near?'NEWS: STAY OUT':'in '+inTime(e.t-now);$('nNewsAct').className=near?'down':'';
+ $('evBody').replaceChildren(...q.slice(0,5).map(x=>tr([when(x.t),x.name,x.t<=now?'just out':inTime(x.t-now)],{2:x.t-now<=QUIET?'down':''})));
+}
+function widget(id,name,conf){
+ const box=document.createElement('div');box.className='tradingview-widget-container';box.style.cssText='height:100%';
+ const inner=document.createElement('div');inner.className='tradingview-widget-container__widget';inner.style.cssText='height:100%';
+ const sc=document.createElement('script');sc.async=true;sc.src=`https://s3.tradingview.com/external-embedding/embed-widget-${name}.js`;sc.textContent=JSON.stringify({colorTheme:'dark',isTransparent:true,locale:'en',width:'100%',height:'100%',...conf});
+ sc.onerror=()=>{inner.textContent='Could not load. Check your connection and refresh.';inner.className='mute'};
+ box.append(inner,sc);$(id).replaceChildren(box);
+}
+let newsFor='';
+function newsWidgets(){
+ if(!newsFor)widget('evCal','events',{countryFilter:'us',importanceFilter:'0,1'});
+ if(newsFor!==a){newsFor=a;widget('evNews','timeline',{feedMode:'symbol',symbol:a==='BTC'?'BINANCE:BTCUSDT':'OANDA:XAUUSD',displayMode:'regular'})}
+}
+let newsSeen=false;
+new IntersectionObserver(x=>{if(x.some(q=>q.isIntersecting)){newsSeen=true;newsWidgets()}},{rootMargin:'300px'}).observe($('news'));
+$('nNews').onclick=()=>$('news').scrollIntoView({behavior:'smooth'});
+/* market sessions: each exchange's own clock, so daylight saving is handled */
+const MARKETS=[['India (NSE)','Asia/Kolkata',555,930],['Japan (Tokyo)','Asia/Tokyo',540,930],['UK (London)','Europe/London',480,990],['US (New York)','America/New_York',570,960]];
+function wall(t,zone){const p=Object.fromEntries(new Intl.DateTimeFormat('en-US',{timeZone:zone,hourCycle:'h23',year:'numeric',month:'numeric',day:'numeric',hour:'numeric',minute:'numeric'}).formatToParts(t).map(x=>[x.type,+x.value]));return Date.UTC(p.year,p.month-1,p.day,p.hour,p.minute)}
+function session(now,zone,open,close){
+ const local=new Date(wall(now,zone));
+ for(let k=0;k<8;k++){const day=Date.UTC(local.getUTCFullYear(),local.getUTCMonth(),local.getUTCDate()+k),wd=new Date(day).getUTCDay();if(wd===0||wd===6)continue;
+  const at=m=>{const guess=day+m*60000;let t=guess-(wall(now,zone)-Math.floor(now/60000)*60000);return guess-(wall(t,zone)-t)},o=at(open),c=at(close);
+  if(now<c)return{open:now>=o,from:o,to:c}}
+}
+const clock=t=>new Date(t).toLocaleTimeString('en-IN',{timeZone:'Asia/Kolkata',hour:'numeric',minute:'2-digit'});
+function marketStrip(){
+ const now=Date.now();
+ $('mkts').replaceChildren(...MARKETS.map(([name,zone,o,c])=>{const s=session(now,zone,o,c),d=el('div',null,s.open?'open':'');
+  d.append(el('b',name),el('span',s.open?' ● OPEN':' ○ closed',s.open?'up':'mute'),el('small',s.open?`closes in ${inTime(s.to-now)} (${clock(s.to)})`:`opens in ${inTime(s.from-now)} (${clock(s.from)})`));return d}));
+}
 /* the summary card */
 function nowCard(){
  for(const [id,from] of [['nCoreAct','cAct'],['nMineAct','action']]){$(id).textContent=$(from).textContent;$(id).className=$(from).className}
@@ -503,7 +549,7 @@ function show(v){view=v;if(v==='core'){try{audio=audio||new AudioContext()}catch
 // fingers on the chart belong to the chart, not to the page
 for(const t of ['touchmove','gesturestart','gesturechange'])$('chartwrap').addEventListener(t,e=>e.preventDefault(),{passive:false});
 $('vTV').onclick=()=>show('tv');$('vMine').onclick=()=>show('mine');$('vCore').onclick=()=>show('core');
-async function load(){K=null;mkt={};book=null;$('cRec').textContent=$('record').textContent='';setTimeout(depth,300);setTimeout(()=>market().then(liqPanel),1500);autoFit();tvDraw();
+async function load(){if(newsSeen)newsWidgets();K=null;mkt={};book=null;$('cRec').textContent=$('record').textContent='';setTimeout(depth,300);setTimeout(()=>market().then(liqPanel),1500);autoFit();tvDraw();
  const g=++gen;if(ws){ws.close();ws=null}C=[];D=[];HR=[];HT={W:[],M:[],H4:[]};M={};A=null;tick=null;fail='';flow=[];lastMsg=0;$('price').textContent='–';$('chg').textContent='';
  S.c.setData([]);S.c.setMarkers([]);[S.vol,S.e20,S.e50,S.bu,S.bl,S.vw,P.h,P.a,P.b].forEach(s=>s.setData([]));lines.forEach(l=>S.c.removePriceLine(l));lines=[];panels();
  try{const sym=SYM[a],extra=(i,n)=>klines(sym,i,n).catch(()=>[]);const [c,d,h,h4,w,mo]=await Promise.all([klines(sym,tf,1500),klines(sym,'1d',120),klines(sym,'1h',500),extra('4h',200),extra('1w',60),extra('1M',36)]);if(g!==gen)return;C=c;D=d;HR=h;HT={H4:h4,W:w,M:mo};analyse();paint();header();main.timeScale().setVisibleLogicalRange({from:C.length-110,to:C.length+8});connect(g);higher(g)}
@@ -520,5 +566,5 @@ $('setAl').onclick=()=>{const p=+$('al').value,px=tick||C.at(-1)?.[4];if(!(p>0)|
 $('banner').onclick=()=>$('banner').hidden=true;
 $('log').onclick=()=>{const o=A?.e.o;if(!o||stale())return;store.journal.push({time:Date.now(),name:(o.d>0?'Buy ':'Sell ')+a+' '+tf,entry:o.entry,stop:o.stop,t1:o.t1,out:'Open'});save();lists()};
 setInterval(panels,500);setInterval(corePanel,500);setInterval(liqPanel,2000);setInterval(()=>market(),60000);setInterval(()=>higher(gen),60000);setInterval(()=>{if(C.length){analyse();paint()}},15000);
-lists();logList();show('tv');load();setInterval(logRun,1000);setInterval(sizePanel,500);depth();setInterval(depth,3000);setInterval(bookPanel,1000);setInterval(nowCard,500);overlay();frame();
+lists();logList();show('tv');load();newsPanel();setInterval(newsPanel,1000);marketStrip();setInterval(marketStrip,1000);setInterval(logRun,1000);setInterval(sizePanel,500);depth();setInterval(depth,3000);setInterval(bookPanel,1000);setInterval(nowCard,500);overlay();frame();
 </script></body></html>
