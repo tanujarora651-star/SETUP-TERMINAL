@@ -427,7 +427,7 @@ function overlay(){
  const g=cv.getContext('2d');g.setTransform(dp,0,0,dp,0,0);g.clearRect(0,0,W,Hh);if(!A)return;
  const ts=main.timeScale(),X=i=>ts.logicalToCoordinate(i),Y=p=>S.c.priceToCoordinate(p),right=ts.width();
  g.save();g.beginPath();g.rect(0,0,right,Hh-28);g.clip();g.font='9px system-ui,sans-serif';
- shade(g,Y,X,right);
+ if(!planShade(g,Y,X,right))shade(g,Y,X,right);
  if(view==='snipe'){priceTags(g,Y,right);zoneDraw(g,Y,right,Hh);liqTags(g,Y);g.restore();return}
  if(view==='ai'){blackBoxes(g,Y,X,right);priceTags(g,Y,right);zonesDraw(g,Y,right,Hh);zoneDraw(g,Y,right,Hh);liqTags(g,Y);g.restore();return}
  if(view==='core'){if(K){
@@ -841,7 +841,7 @@ function marketStrip(){
 /* trade plans: what is open, what is forming, and which one is drawn on the chart */
 let picked=null,drawn=null,shown='',onChart=null;
 // keep the whole trade, stop to last target, inside the price scale
-S.c.applyOptions({autoscaleInfoProvider:original=>{const r=original(),q=alertedNow()||claudePlan(tick||C.at(-1)?.[4])||onChart;if(!r?.priceRange||!q)return r;const v=[q.entry,q.stop,q.t1,q.t2].filter(x=>x!=null);return{...r,priceRange:{minValue:Math.min(r.priceRange.minValue,...v),maxValue:Math.max(r.priceRange.maxValue,...v)}}}});
+S.c.applyOptions({autoscaleInfoProvider:original=>{const r=original(),q=tradePlan()||onChart;if(!r?.priceRange||!q)return r;const v=[q.entry,q.stop,q.t1,q.t2].filter(x=>x!=null);return{...r,priceRange:{minValue:Math.min(r.priceRange.minValue,...v),maxValue:Math.max(r.priceRange.maxValue,...v)}}}});
 /* ADVICE-ENGINE */
 /* Managing an open trade. Each rule is used only where it helped, or did no harm, in tests on past BTC prices. */
 const COST_OK={Core:['5m','15m'],Score:['15m'],Breakout:['5m','15m']};
@@ -1298,7 +1298,7 @@ function bookFor(q){
 }
 let bookLine=null,watched=null;
 function bookTick(){
- const q=onChart&&makePlans().act.find(x=>x.name===onChart.name),b=bookFor(q),v=b?.level;
+ const waiting=tradePlan()?.live===false,q=!waiting&&onChart&&makePlans().act.find(x=>x.name===onChart.name),b=bookFor(q),v=b?.level;
  if(!v){if(bookLine){S.c.removePriceLine(bookLine);bookLine=null}}
  else{const o={price:v.p,color:'#c77dff',lineWidth:2,lineStyle:2,axisLabelVisible:true,title:'BOOK HERE'};bookLine?bookLine.applyOptions(o):bookLine=S.c.createPriceLine(o)}
  const say=(key,text)=>{if(told.has(key))return;told.add(key);$('banner').textContent=text+' Tap to close.';$('banner').hidden=false;ring()};
@@ -1314,14 +1314,14 @@ let safeLine=null;
 // what closing at the safe exit would mean, per 1 coin, before fees
 const safeText=(q,v)=>{const m=q.d*(v-q.entry);return m>0?`locks ${usd(m)} profit`:m<0?`limits loss to ${usd(-m)}`:'at entry, no loss'};
 function safeTick(){
- const q=onChart&&makePlans().act.find(x=>x.name===onChart.name),v=safeFor(q);
+ const waiting=tradePlan()?.live===false,q=!waiting&&onChart&&makePlans().act.find(x=>x.name===onChart.name),v=safeFor(q);
  if(v==null){if(safeLine){S.c.removePriceLine(safeLine);safeLine=null}}
  else{const o={price:v,color:'#ffd166',lineWidth:2,lineStyle:0,axisLabelVisible:true,title:'SAFE EXIT '+(q.d*(v-q.entry)>=0?'profit':'loss')};safeLine?safeLine.applyOptions(o):safeLine=S.c.createPriceLine(o)}
  for(const x of makePlans().act){const s=safeFor(x),cellEl=document.querySelector(`.plan[data-name="${x.name}"] [data-safe] b`);if(cellEl)cellEl.textContent=s==null?'–':`${usd(s)} (${safeText(x,s)})`;
   if(x.name!=='Mine'&&view!=='mine'&&!muted(x.name)&&s!=null&&x.d*(tick-s)<=0&&x.d*(s-x.stop)>0&&x.d*(tick-x.stop)>0){const key=['safe',x.name,a,tf,x.time].join();if(!told.has(key)){told.add(key);$('banner').textContent=`${names[x.name]}: price reached the safe exit ${usd(s)}. Consider closing. Tap to close.`;$('banner').hidden=false;ring()}}}
 }
 setInterval(safeTick,1000);
-const VERSION='17.12-55';
+const VERSION='17.12-56';
 async function newer(){try{const r=await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'});if(!r.ok)return;const m=(await r.text()).match(/const VERSION='([^']+)'/);if(m&&m[1]!==VERSION)$('update').hidden=false}catch(e){}}
 $('update').onclick=()=>location.replace(location.pathname+'?v='+Date.now());
 setTimeout(newer,3000);setInterval(newer,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)newer()});
@@ -1386,7 +1386,7 @@ function enterWatch(px){
 function drawTraps(t,pl){
  const d=snap();keyLevels().forEach(([title,price,color])=>lines.push(S.c.createPriceLine({price,color,title,lineStyle:2,lineWidth:1,axisLabelVisible:true})));
  if(!d){S.c.setMarkers([]);return}
- if(!sniperOpen()){const x=sniperPast().good;if(x)for(const[title,price,color]of[['prev '+(x.q.d>0?'BUY':'SELL')+' ENTRY',x.q.entry,'#eef3ff'],['prev STOP',x.q.first,'#ff4d6d'],['prev TP1',x.q.t1,'#00d9a3']])lines.push(S.c.createPriceLine({price,color,title,lineStyle:1,lineWidth:1,axisLabelVisible:true}))}
+ if(!sniperOpen()&&!tradePlan()){const x=sniperPast().good;if(x)for(const[title,price,color]of[['prev '+(x.q.d>0?'BUY':'SELL')+' ENTRY',x.q.entry,'#eef3ff'],['prev STOP',x.q.first,'#ff4d6d'],['prev TP1',x.q.t1,'#00d9a3']])lines.push(S.c.createPriceLine({price,color,title,lineStyle:1,lineWidth:1,axisLabelVisible:true}))}
  const bar=C.length>1?C[1][0]-C[0][0]:1,at=new Map(C.map((k,i)=>[k[0],i])),ok=armedSet(d),mk=new Map();
  for(const x of d.run.traps.slice(-60)){const i=at.get(Math.floor(d.c[x.i][0]/bar)*bar);if(i==null)continue;mk.set(i,{time:t[i],position:x.d>0?'belowBar':'aboveBar',shape:x.d>0?'arrowUp':'arrowDown',color:ok.has(x.kind+' · '+x.type)?(x.d>0?'#00d9a3':'#ff4d6d'):'#8d9bc4',text:ok.has(x.kind+' · '+x.type)?(x.d>0?'Buy':'Sell'):'trap'})}
  S.c.setMarkers([...mk].sort((x,y)=>x[0]-y[0]).map(x=>x[1]).slice(-14));
@@ -1570,7 +1570,7 @@ function zoneWatch(){
 }
 setInterval(zoneWatch,1000);
 function zoneDraw(g,Y,right,H){
- const px=tick||C.at(-1)?.[4];if(store.mine?.[a]||!px||alertedNow())return;const z=nextZone(px);if(!z)return;
+ const px=tick||C.at(-1)?.[4];if(store.mine?.[a]||!px||tradePlan())return;const z=nextZone(px);if(!z)return;
  const y1=Y(z.hi),y2=Y(z.lo);if(y1==null||y2==null)return;
  g.save();g.fillStyle='rgba(255,176,0,.16)';g.fillRect(0,y1,right,Math.max(3,y2-y1));
  g.strokeStyle='#e09600';g.lineWidth=1.2;g.setLineDash([5,3]);g.strokeRect(.5,y1,right-1,Math.max(3,y2-y1));
@@ -1691,6 +1691,35 @@ function claudeBox(px){
   el('span',run?(run.status.startsWith('ENTER')?'Signal is on. Set the stop first.':'Already running. Do not join late.'):`Do not enter yet. Vote ${vote}. You get an alert if it becomes a trade.`));
 }
 /* END-CLAUDE-PLAN */
+/* NEXT-PLAN */
+/* The trade each signal terminal is in, or is planning, for the green and red boxes on the chart. live: a signal or alert exists. */
+const PLAN_OF={core:'Core',ai:'Claude',snipe:'Sniper'};
+let planMemo={};
+function tradePlan(){
+ const px=tick||C.at(-1)?.[4],name=PLAN_OF[view],key=[view,a,tf].join();
+ if(!name||!px||!A||stale()||store.mine?.[a])return null;
+ if(planMemo.key===key&&Date.now()-planMemo.at<500)return planMemo.v;
+ let v=null;const r=alertedNow(),q=makePlans(),run=q.act.find(x=>x.name===name),wait=q.pend.find(x=>x.name===name&&!x.moving);
+ if(r)v={...r,live:true};
+ else if(run)v={...run,live:true};
+ else if(view==='ai'){const p=claudePlan(px);if(p)v={...p,live:false}}
+ else if(wait)v={...wait,live:false};
+ else{const z=nextZone(px);
+  /* trap or box zone: in at the near edge, stop just past the far edge, targets at 1x (Sniper) or 1.5x, then 2x or 3x the risk */
+  if(z){const atr=A.X.I.atr[A.n],d=z.d,entry=d>0?z.hi:z.lo,far=d>0?z.lo:z.hi,R=Math.max(d*(entry-far)+.25*atr,atr),m=view==='snipe'?[1,2]:[1.5,3];v={d,entry,stop:entry-d*R,t1:entry+d*m[0]*R,t2:entry+d*m[1]*R,live:false}}}
+ planMemo={key,at:Date.now(),v};return v;
+}
+function planShade(g,Y,X,right){
+ const p=tradePlan();if(!p)return false;
+ let x=right*.55;if(p.live){let i=C.length-1;while(i>0&&C[i][0]>p.time)i--;x=Math.max(0,Math.min(right*.6,X(i)??0))}
+ const e=Y(p.entry),st=Y(p.stop),t2=Y(p.t2);if(e==null||st==null||t2==null)return false;
+ const box=(y,fill,line)=>{g.fillStyle=fill;g.fillRect(x,Math.min(e,y),right-x,Math.abs(y-e));g.strokeStyle=line;g.lineWidth=1;g.setLineDash(p.live?[]:[5,3]);g.strokeRect(x,Math.min(e,y),right-x,Math.abs(y-e));g.setLineDash([])};
+ g.save();box(st,'rgba(255,61,90,.28)','#ff3d5a');box(t2,'rgba(0,200,130,.24)','#00b87a');
+ const text=(t,y,color)=>{g.font='bold 10px system-ui,sans-serif';g.lineWidth=3;g.strokeStyle=HALO();g.strokeText(t,x+5,y);g.fillStyle=color;g.fillText(t,x+5,y)},word=p.d>0?'BUY':'SELL',up=t2<e;
+ text(p.live?`${word} TRADE`:`PLANNED ${word} · WAIT`,e+(up?-4:12),lightOn?'#10131f':'#fff');
+ text('TARGET',up?t2+12:t2-4,'#00b87a');text('STOP',up?st-4:st+12,'#ff3d5a');g.restore();return true;
+}
+/* END-NEXT-PLAN */
 /* SCANNER */
 /* While you have no trade, look at BTC and gold on 15m and 1h, whatever chart is open, and alarm when a setup fires. */
 const SCAN_TF=['15m','30m','1h'];
@@ -1814,9 +1843,8 @@ function plansPanel(){
 }
 function current(){return drawn?chosen(makePlans()):null}
 function planLines(pl){
- const p=claudePlan(tick||C.at(-1)?.[4]);if(p){pl(p.entry,'#e09600','PLAN ENTRY',2);pl(p.stop,'#ff4d6d','PLAN STOP',2);pl(p.t1,'#00a37a','PLAN TP1',2);pl(p.t2,'#00a37a','PLAN TP2',2)}
  if(!newView()&&A&&!A.brk.o){pl(A.brk.up,'#38d6ff','BUY above',3);pl(A.brk.down,'#ff9f43','SELL below',3)}
- const r=alertedNow(),q=r||current();if(!q)return;const open=!!r||makePlans().act.some(x=>x.name===q.name),st=open?0:2,tag=r?r.tfr+' ':open?'':'plan ';
+ const p=tradePlan(),q=p||current();if(!q)return;const open=p?p.live:makePlans().act.some(x=>x.name===q.name),st=open?0:2,tag=p?.tfr&&alertedNow()?p.tfr+' ':open?'':'PLAN ';
  pl(q.entry,'#eef3ff',tag+'ENTRY',st);pl(q.stop,'#ff4d6d',tag+'STOP',st);if(q.t1!=null)pl(q.t1,'#00d9a3',tag+'TP1',st);pl(q.t2,'#00d9a3',tag+'TP2',st);
 }
 function shade(g,Y,X,right){
@@ -1875,6 +1903,7 @@ function chartLine(){
  if(view==='ai'&&!near&&!off&&!c&&A)$('planLine').replaceChildren(el('b','◆ Claude · WAIT'),el('span',aiText()),el('span','Tap to see the 10 votes'));
  $('planLine').classList.toggle('story',view==='snipe');
  if(view==='snipe'&&!near&&!off&&A&&px&&c?.name!=='Mine'){const st=sniperStory(px);$('planLine').replaceChildren(el('b',st.title,tone(st.dir)),...[...st.lines.filter(t=>!/^(Paying now|Last trap|Previous setup|Last one)/.test(t)),...[st.lines.find(t=>t.startsWith('Last one'))||st.lines.find(t=>t.startsWith('Previous setup'))].filter(Boolean)].slice(0,3).map(t=>el('span',t)))}
+ if(view==='snipe'&&!near&&!off&&A){const p=tradePlan();if(p&&!p.live)$('planLine').firstChild.after(el('span',`Plan (wait): Entry ${usd(p.entry)} · Stop ${usd(p.stop)} · TP ${usd(p.t1)} / ${usd(p.t2)}`,tone(p.d)))}
  if(!newView()&&!near&&!off&&!c&&weak('Breakout',tf))$('planLine').replaceChildren(el('b',`WAIT · ${tf} chart`),el('span','Only ★ Core Setup gives entries here. Use 15m for more.'));
  if(view!=='snipe'&&view!=='tv'&&!store.mine?.[a]&&!near&&!off&&A&&!q.act.some(x=>x.status.startsWith('ENTER'))){const z=nextZone(px);if(z){$('planLine').classList.add('story');
   $('planLine').replaceChildren(el('b',`⏳ NEXT ${z.d>0?'BUY':'SELL'} ZONE ${usd(z.lo)} – ${usd(z.hi)}`,tone(z.d)),el('span',z.need),...z.running?[el('span',z.running)]:[])}}
