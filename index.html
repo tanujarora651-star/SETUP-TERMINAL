@@ -65,7 +65,7 @@ body.full #top,body.full #tabbar,body.full #planLine{display:none}
 body.full.p-Chart .app{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 #enter{position:fixed;left:12px;right:12px;top:calc(60px + env(safe-area-inset-top,0px));z-index:50;border-radius:14px;padding:18px;background:#0d1117;color:#fff;border:4px solid #26a69a;box-shadow:0 10px 40px #000c;text-align:center}
 #eTake{background:#178a70;color:#fff;border:0;font-weight:800}#enter.sell{border-color:#ef5350}#enter h2{margin:0 0 6px;font-size:30px;color:#26a69a}#enter.sell h2{color:#ef5350}#enter p{margin:6px 0;font-size:22px;font-weight:700}#enter small{display:block;margin:10px 0;color:#ffd166}#enter button{margin-top:8px;width:100%;padding:14px;font-size:18px}
-.votes{display:grid;grid-template-columns:1fr 1fr;column-gap:12px;font-size:11.5px;margin-top:6px}.votes .vote{flex-wrap:nowrap;gap:6px}.votes .vote span{min-width:0}.vote{padding:5px 0;border-bottom:1px solid var(--line)}#tools .v{white-space:nowrap}#histBox table{width:100%;border-collapse:collapse;font-size:12px;margin-top:6px}#histBox td{padding:4px 2px;border-bottom:1px solid var(--line);text-align:right}#histBox td:first-child{text-align:left}#histBox tr:first-child td{opacity:.6;font-size:11px}#histBox .vote{font-size:11.5px;gap:8px;flex-wrap:nowrap}#histBox .vote span{min-width:0}#histBox .vote b{white-space:nowrap}#planLine.story>*{white-space:normal!important;overflow:visible!important;text-overflow:clip!important;max-width:100%}#planLine.story{height:auto!important;max-height:none!important;flex-shrink:0}#planLine.story span{font-size:11.5px}#pChart #planLine.story>:nth-child(n+2){display:block}@media(max-width:600px){#tools{gap:3px}#tools .v{padding-left:3px!important;padding-right:3px!important;font-size:11px!important;min-width:0}#tools select{padding-left:2px;padding-right:2px;font-size:11px}#tools #full{padding-left:5px;padding-right:5px}}#seeLead{width:100%;margin-top:10px;padding:12px;font-size:16px;font-weight:800;border-color:var(--acc)}#leadBox>b{display:block;font-size:20px;margin:4px 0}#leadBox .grid{grid-template-columns:1fr 1fr}#leadBox .grid b{font-size:19px}
+.votes{display:grid;grid-template-columns:1fr 1fr;column-gap:12px;font-size:11.5px;margin-top:6px}.votes .vote{flex-wrap:nowrap;gap:6px}.votes .vote span{min-width:0}.vote{padding:5px 0;border-bottom:1px solid var(--line)}#tools .v{white-space:nowrap}#histBox table{width:100%;border-collapse:collapse;font-size:12px;margin-top:6px}#histBox td{padding:4px 2px;border-bottom:1px solid var(--line);text-align:right}#histBox td:first-child{text-align:left}#histBox tr:first-child td{opacity:.6;font-size:11px}#histBox .vote{font-size:11.5px;gap:8px;flex-wrap:nowrap}#histBox .vote span{min-width:0}#histBox .vote b{white-space:nowrap}#enter .where{font-size:15px;font-weight:800;padding:7px 14px;border-radius:999px;border:2px solid currentColor}#enter small.quiet{display:block;color:#ffd166}#enter .acts{display:flex;flex-direction:column;gap:8px;align-self:stretch}#tools .v.ready{position:relative;box-shadow:0 0 0 2px #ff4d6d;animation:pulse 1s infinite}#tools .v.ready::after{content:'';position:absolute;top:2px;right:2px;width:8px;height:8px;border-radius:50%;background:#ff4d6d}@keyframes pulse{50%{box-shadow:0 0 0 2px transparent}}#planLine.story>*{white-space:normal!important;overflow:visible!important;text-overflow:clip!important;max-width:100%}#planLine.story{height:auto!important;max-height:none!important;flex-shrink:0}#planLine.story span{font-size:11.5px}#pChart #planLine.story>:nth-child(n+2){display:block}@media(max-width:600px){#tools{gap:3px}#tools .v{padding-left:3px!important;padding-right:3px!important;font-size:11px!important;min-width:0}#tools select{padding-left:2px;padding-right:2px;font-size:11px}#tools #full{padding-left:5px;padding-right:5px}}#seeLead{width:100%;margin-top:10px;padding:12px;font-size:16px;font-weight:800;border-color:var(--acc)}#leadBox>b{display:block;font-size:20px;margin:4px 0}#leadBox .grid{grid-template-columns:1fr 1fr}#leadBox .grid b{font-size:19px}
 #board{flex:none;max-height:40dvh;overflow:auto;margin-top:4px;font-size:12px}body.full #board{display:none}
 .trade{background:#0e1630;border:1px solid var(--line);border-radius:10px;margin-top:3px;padding:0 4px}.tline{display:flex;align-items:center;gap:4px}
 .tline .tmain{flex:1;display:flex;align-items:center;gap:8px;min-width:0;min-height:34px;padding:0 6px;border:0;background:none;font-weight:800;font-size:13px}.tmain small{color:#8b93b0;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tmain small.down{color:var(--down)}.tmain small.up{color:var(--up)}.tmain b{margin-left:auto;font-size:15px;white-space:nowrap}
@@ -1314,7 +1314,7 @@ function safeTick(){
   if(x.name!=='Mine'&&s!=null&&x.d*(tick-s)<=0&&x.d*(s-x.stop)>0&&x.d*(tick-x.stop)>0){const key=['safe',x.name,a,tf,x.time].join();if(!told.has(key)){told.add(key);$('banner').textContent=`${names[x.name]}: price reached the safe exit ${usd(s)}. Consider closing. Tap to close.`;$('banner').hidden=false;ring()}}}
 }
 setInterval(safeTick,1000);
-const VERSION='17.12-46';
+const VERSION='17.12-47';
 async function newer(){try{const r=await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'});if(!r.ok)return;const m=(await r.text()).match(/const VERSION='([^']+)'/);if(m&&m[1]!==VERSION)$('update').hidden=false}catch(e){}}
 $('update').onclick=()=>location.replace(location.pathname+'?v='+Date.now());
 setTimeout(newer,3000);setInterval(newer,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)newer()});
@@ -1327,21 +1327,29 @@ function announce(){
  for(const q of makePlans().act)if(!(q.name==='Mine'&&q.advice?.act==='EXIT EARLY')&&q.advice&&(q.advice.act==='MOVE STOP TO COST'||q.advice.act==='EXIT EARLY'))say([q.advice.act,q.name,a,tf,q.time].join(),`${names[q.name]}: ${q.advice.act} on ${a}.`);
  const up=px>A.brk.up,dn=px<A.brk.down;if(!newView()&&!A.brk.o&&(up||dn))say(['break',a,tf,C.at(-1)[0]].join(),`${a} broke ${up?'above '+usd(A.brk.up):'below '+usd(A.brk.down)}. Wait for the ${tf} candle to close before entering.`);
 }
-for(const e of ['touchend','click'])addEventListener(e,()=>{try{audio=audio||new AudioContext();audio.resume()}catch(x){}keepAwake()},{passive:true});
+for(const e of ['touchend','click'])addEventListener(e,()=>{try{if(navigator.audioSession)navigator.audioSession.type='playback';audio=audio||new AudioContext();audio.resume()}catch(x){}keepAwake()},{passive:true});
 /* ENTER NOW: full screen, repeating sound, stays until closed */
 let ringing=null,lock=null,asking=false;
 async function keepAwake(){if(asking||document.hidden||lock&&!lock.released||!navigator.wakeLock)return;asking=true;try{lock=await navigator.wakeLock.request('screen')}catch(e){}asking=false}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)keepAwake()});
-function ring(){try{audio.resume();for(let i=0;i<4;i++){const o=audio.createOscillator(),t=audio.currentTime+i*.25;o.type='square';o.frequency.value=i%2?1320:880;o.connect(audio.destination);o.start(t);o.stop(t+.18)}}catch(e){}navigator.vibrate?.([300,100,300])}
+function ring(){try{if(navigator.audioSession)navigator.audioSession.type='playback';audio=audio||new AudioContext();audio.resume();for(let i=0;i<4;i++){const o=audio.createOscillator(),t=audio.currentTime+i*.25;o.type='square';o.frequency.value=i%2?1320:880;o.connect(audio.destination);o.start(t);o.stop(t+.18)}}catch(e){}navigator.vibrate?.([300,100,300])}
 function silence(){clearInterval(ringing?.timer);ringing=null;$('enter').hidden=true}
+/* which terminal a setup belongs to. Its button keeps a red dot until you open it */
+const TERM={Core:['★ Setup','vCore','core'],Claude:['◆ Claude','vAI','ai'],Sniper:['🎯 Sniper','vSnipe','snipe'],Score:['Levels','vMine','mine'],Breakout:['Levels','vMine','mine']};
+function markTerm(name){
+ const t=TERM[name];if(!t)return;$(t[1]).classList.add('ready');
+ const tag=el('div',`Ready on the ${t[0]} terminal`,'where');$('enter').querySelector('h2').after(tag);
+}
+function goTerm(name){silence();picked=name;view=TERM[name][2];tab('Chart')}
 /* one full screen alarm. rank: 1 enter, 2 book profit, 3 get out. A lower rank never covers a higher one */
 function alarm(rank,key,cls,title,line,rows,note,extra,test){
  if(ringing&&rank<ringing.rank&&!test)return false;
  clearInterval(ringing?.timer);
  const ok=el('button','OK, close');ok.onclick=silence;
+ const quiet=!audio||audio.state!=='running';
  $('enter').className=cls;
  const head=el('h2',(test?'TEST · ':'')+title);
- $('enter').replaceChildren(head,el('b',line),...rows.map(t=>el('p',t)),el('small',note),...extra?[extra]:[],ok);
+ $('enter').replaceChildren(head,el('b',line),...rows.map(t=>el('p',t)),el('small',note),...quiet?[el('small','Sound is off until you tap the screen once.','quiet')]:[],...extra?[extra]:[],ok);
  $('enter').hidden=false;ring();
  let n=0;ringing={rank,key,head,timer:setInterval(()=>{if(++n<8)ring()},4000)};
  return true;
@@ -1356,8 +1364,11 @@ function takeIt(q){
 function enterShow(q,key,test){
  const far=Math.abs(q.entry-q.stop)/q.entry>.006;let mine=null;
  if(!test&&!store.mine?.[a]){mine=el('button',store.bx?.apiKey&&!practising()&&!stopped()?'▶ Place REAL order':'✚ I entered, watch my exit');mine.id='eTake';mine.onclick=()=>takeIt(q)}
- return alarm(1,key,q.d>0?'buy':'sell',`ENTER NOW · ${q.d>0?'BUY':'SELL'}`,`${a} · ${names[q.name]||q.name} · ${q.tfr||tf}`,[`Entry ${usd(q.entry)}`,`Stop ${usd(q.stop)}`,`${q.t1==null?'':'TP1 '+usd(q.t1)+' · '}TP2 ${usd(q.t2)}`],
-  (stopped()&&!test?'You have 2 losses today. Skipping this is fine. ':'')+(far?'At 100x you would be liquidated before this stop. Use 10x or less.':'Set the stop on your exchange first.'),mine,test);
+ const open=!test&&TERM[q.name]&&el('button',`📈 Open ${TERM[q.name][0]} terminal`);if(open){open.id='eTerm';open.onclick=()=>goTerm(q.name)}
+ const extra=el('div',null,'acts');extra.append(...[mine,open].filter(Boolean));
+ const shown=alarm(1,key,q.d>0?'buy':'sell',`ENTER NOW · ${q.d>0?'BUY':'SELL'}`,`${a} · ${names[q.name]||q.name} · ${q.tfr||tf}`,[`Entry ${usd(q.entry)}`,`Stop ${usd(q.stop)}`,`${q.t1==null?'':'TP1 '+usd(q.t1)+' · '}TP2 ${usd(q.t2)}`],
+  (stopped()&&!test?'You have 2 losses today. Skipping this is fine. ':'')+(far?'At 100x you would be liquidated before this stop. Use 10x or less.':'Set the stop on your exchange first.'),extra,test);
+ if(shown&&!test)markTerm(q.name);return shown;
 }
 function enterWatch(px){
  const soon=upcoming(Date.now())[0],quiet=soon&&soon.t-Date.now()<=QUIET,acts=makePlans().act.filter(q=>q.status.startsWith('ENTER'));
@@ -1552,9 +1563,9 @@ async function scanTraps(){
     const px=k===a&&tick?tick:d.px;if(Math.abs(px-q.entry)>.5*q.R)continue;
     const key=['Sniper',k,tfr,d.c[last][0]].join();if(told.has(key)||inTrade()||ringing&&!ringing.done)continue;
     const soon=upcoming(Date.now())[0];if(soon&&soon.t-Date.now()<=QUIET){told.add(key);continue}
-    const go=el('button','📈 Open this chart');go.id='eOpen';go.onclick=()=>openSetup(k,tfr,'Sniper');
+    const go=el('button','📈 Open 🎯 Sniper terminal');go.id='eOpen';go.onclick=()=>openSetup(k,tfr,'Sniper');
     if(alarm(1,key,q.d>0?'buy':'sell',`🎯 ${q.kind?'TRAP SPRUNG':'SNIPER SIGNAL'} · ${q.d>0?'BUY':'SELL'}`,`${k==='XAU'?'Gold':'BTC'} · ${tfr} · ${q.key2}`,[`Entry ${usd(q.entry)}`,`Stop ${usd(q.stop)}`,`TP1 ${usd(q.t1)} · TP2 ${usd(q.t2)}`],
-     (stopped()?'You have 2 losses today. Skipping this is fine. ':'')+(q.R/q.entry>.006?'At 100x you would be liquidated before this stop. Use 10x or less.':'A rule signal, not a sure win. Set the stop first.'),go))told.add(key);
+     (stopped()?'You have 2 losses today. Skipping this is fine. ':'')+(q.R/q.entry>.006?'At 100x you would be liquidated before this stop. Use 10x or less.':'A rule signal, not a sure win. Set the stop first.'),go)){markTerm('Sniper');told.add(key)}
    }
   }catch(e){}
  }
@@ -1570,10 +1581,10 @@ async function scan(){
     const key=[q.name,k,tfr,q.time].join();if(told.has(key)||inTrade()||ringing&&!ringing.done)continue;
     const soon=upcoming(Date.now())[0];
     if(soon&&soon.t-Date.now()<=QUIET){told.add(key);$('banner').textContent=`${names[q.name]} signalled on ${k} ${tfr}, but ${soon.name} is close. Do not enter. Tap to close.`;$('banner').hidden=false;continue}
-    const go=el('button','📈 Open this chart');go.id='eOpen';go.onclick=()=>openSetup(k,tfr,q.name);
+    const go=el('button',`📈 Open ${TERM[q.name][0]} terminal`);go.id='eOpen';go.onclick=()=>openSetup(k,tfr,q.name);
     const far=Math.abs(q.entry-q.stop)/q.entry>.006;
     if(alarm(1,key,q.d>0?'buy':'sell',`SETUP READY · ${q.d>0?'BUY':'SELL'}`,`${k==='XAU'?'Gold':'BTC'} · ${tfr} · ${names[q.name]}`,[`Entry ${usd(q.entry)}`,`Stop ${usd(q.stop)}`,`TP1 ${usd(q.t1)} · TP2 ${usd(q.t2)}`],
-     (stopped()?'You have 2 losses today. Skipping this is fine. ':'')+(far?'At 100x you would be liquidated before this stop. Use 10x or less.':'A rule signal, not a sure win. Set the stop first.'),go)){told.add(key);ringing.scan=true;ringing.from=k+tfr}
+     (stopped()?'You have 2 losses today. Skipping this is fine. ':'')+(far?'At 100x you would be liquidated before this stop. Use 10x or less.':'A rule signal, not a sure win. Set the stop first.'),go)){markTerm(q.name);told.add(key);ringing.scan=true;ringing.from=k+tfr}
    }
   }catch(e){bad=true}
  }
@@ -1778,7 +1789,7 @@ function theme(on){
  const o={layout:{background:{color:on?'#ffffff':'#080d1f'},textColor:on?'#374151':'#7f8bb0'},grid:{vertLines:{color:on?'rgba(15,23,42,.05)':'rgba(148,163,210,.05)'},horzLines:{color:on?'rgba(15,23,42,.07)':'rgba(148,163,210,.07)'}}};
  main.applyOptions(o);low.applyOptions(o);S.c.applyOptions(on?{upColor:'#089981',downColor:'#e5384f',wickUpColor:'#089981',wickDownColor:'#e5384f'}:{upColor:'#00d9a3',downColor:'#ff4d6d',wickUpColor:'#00d9a3',wickDownColor:'#ff4d6d'});
 }
-function show(v){view=v;theme(v==='ai');press($('vSnipe'),v==='snipe');if(v==='snipe'){if(!SNIPE_TF.includes(tf)){tf='15m';setTimeout(load,0)}Promise.all(SNIPE_TF.map(t=>sniperLoad(a,t))).then(()=>{if(view==='snipe'){shown='';paint()}}).catch(()=>{})}if(v==='core'){try{audio=audio||new AudioContext()}catch(e){}if(!TRIG.includes(tf)){tf='5m';setTimeout(load,0)}}$('tv').hidden=v!=='tv';$('mine').hidden=v==='tv';$('core').hidden=$('lc').hidden=v!=='core';$('bb').hidden=v==='core'||v==='ai'||v==='snipe';$('inds').hidden=v==='core'||v==='ai'||v==='snipe';press($('vAI'),v==='ai');press($('vTV'),v==='tv');press($('vMine'),v==='mine');press($('vCore'),v==='core');
+function show(v){view=v;const btn={core:'vCore',ai:'vAI',snipe:'vSnipe',mine:'vMine',tv:'vTV'}[v];$(btn).classList.remove('ready');theme(v==='ai');press($('vSnipe'),v==='snipe');if(v==='snipe'){if(!SNIPE_TF.includes(tf)){tf='15m';setTimeout(load,0)}Promise.all(SNIPE_TF.map(t=>sniperLoad(a,t))).then(()=>{if(view==='snipe'){shown='';paint()}}).catch(()=>{})}if(v==='core'){try{audio=audio||new AudioContext()}catch(e){}if(!TRIG.includes(tf)){tf='5m';setTimeout(load,0)}}$('tv').hidden=v!=='tv';$('mine').hidden=v==='tv';$('core').hidden=$('lc').hidden=v!=='core';$('bb').hidden=v==='core'||v==='ai'||v==='snipe';$('inds').hidden=v==='core'||v==='ai'||v==='snipe';press($('vAI'),v==='ai');press($('vTV'),v==='tv');press($('vMine'),v==='mine');press($('vCore'),v==='core');
  if(v==='core')setTimeout(()=>{market().then(liqPanel);heat()},100);
  if(v==='tv')tvDraw();else{autoFit();paint();setTimeout(()=>{if(C.length)main.timeScale().setVisibleLogicalRange(range())},80)}}
 // fingers on the chart belong to the chart, not to the page
