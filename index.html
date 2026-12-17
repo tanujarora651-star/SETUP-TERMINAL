@@ -66,6 +66,7 @@ body.full.p-Chart .app{padding-top:env(safe-area-inset-top,0px);padding-bottom:e
 #banner{position:fixed;left:8px;right:8px;bottom:calc(70px + env(safe-area-inset-bottom,0px));z-index:30;margin:0}
 .advice{margin-top:10px;padding:9px;border:1px solid var(--acc);border-radius:8px}.advice p{margin-top:4px}
 #update{width:100%;background:#ffd166;color:#111;font-weight:800;margin-top:6px;flex:none}
+.myrow{display:grid;grid-template-columns:auto 1fr 1fr;gap:8px;margin-top:8px}.myrow label{display:block;min-width:0;font-size:11px;color:var(--mute)}.myrow input,.myrow select{display:block;width:100%;box-sizing:border-box;margin-top:3px;font:inherit;font-size:16px;color:var(--fg);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:6px}
 </style></head><body>
 <div class="app">
  <header id="top"></header><button id="update" hidden>New version ready. Tap to update.</button><div id="pChart"></div><div id="pSetups" hidden></div><div id="pLiq" hidden></div><div id="pNews" hidden></div>
@@ -77,6 +78,9 @@ body.full.p-Chart .app{padding-top:env(safe-area-inset-top,0px);padding-bottom:e
   <button class="line" id="nLiq"><span><b>Order book</b><small>orders waiting near price</small></span><b id="nLiqAct">–</b></button>
   <div id="levWarn" class="down" style="margin-top:8px;font-weight:700" hidden></div>
   <details><summary class="mute">How to read this</summary><p class="mute"><b>WAIT</b> means do nothing. <b>ENTER BUY / SELL</b> is a new signal: place the stop first. <b>HOLD</b> means the signal has passed, do not chase. <b>EXIT NOW</b> or <b>TAKE PROFIT</b> means close. The two setups use different rules and can disagree. When they do, waiting is the safer choice.</p><p class="mute"><b>ENTRY</b> start price. <b>STOP</b> exit here to limit the loss. <b>TP1 / TP2</b> take profit. <b>Y-HIGH / Y-LOW</b> yesterday's high and low. <b>Hour box</b> the Core Setup's zone for this hour. <b>Busy zone</b> where most trading happened. <b>Wall</b> a large waiting order. <b>Book here</b> a purple line at the next place price may turn. Taking profit there is optional. <b>Safe exit</b> a yellow line that follows price from behind; closing there is your choice, your stop still protects you. <b>FVG</b> a price gap left by a fast move. <b>Score setup</b> the one that counts seven chart signals. <b>Breakout</b> a candle closing past the last 20 candles. Sound works after you tap the screen once, and only while this page is open.</p></details></section>
+ <section class="box" id="myBox"><b>Track my trade</b><div class="mute">Enter your own fill price. It will tell you to hold or exit.</div>
+  <div class="myrow"><label>Side<select id="mySide"><option value="1">Buy</option><option value="-1">Sell</option></select></label><label>My entry<input id="myEntry" type="number" inputmode="decimal"></label><label>My stop<input id="myStop" type="number" inputmode="decimal" placeholder="auto"></label></div>
+  <button id="myStart" style="width:100%;margin-top:8px">Track my trade</button><div id="myMsg" class="down"></div></section>
  <section class="box" id="actBox"><b>Active trades</b><div id="actList"></div></section>
  <section class="box" id="pendBox"><b>Pending setups</b><div class="mute">not a signal yet, levels are estimates</div><div id="pendList"></div></section>
  <section class="box" id="nextBox"><b>Next possible setup</b><div class="mute">where the next signal could come. Not a signal yet.</div><div id="nextList"></div></section>
@@ -612,10 +616,12 @@ function makePlans(){
  for(let i=act.length-1;i>=0;i--)if(store.exits?.[exitKey(act[i].name,act[i].time)]!=null)act.splice(i,1);
  const sum=A.f.reduce((q,v)=>q+v,0);act.forEach(x=>{if(x.first!=null&&/^(HOLD|ENTER)/.test(x.status))x.advice=advise(x,tf,px,C.slice(0,-1).filter(c=>c[0]>x.time).map(c=>c[4]),sum);if(x.advice&&x.status.startsWith('ENTER')&&x.advice.act==='HOLD')x.advice.act='ENTER AND SET THE STOP'});
  act.sort((x,y)=>y.status.startsWith('ENTER')-x.status.startsWith('ENTER')||y.time-x.time);
+ const own=mineTrade(px);if(own)act.unshift(own);
  return{act,pend,notes};
 }
-const names={Core:'★ Core Setup',Score:'Score setup',Breakout:'Breakout'};
+const names={Mine:'My trade',Core:'★ Core Setup',Score:'Score setup',Breakout:'Breakout'};
 function recordOf(name){
+ if(name==='Mine')return null;
  if(name!=='Breakout')return(name==='Core'?$('cRec'):$('record')).textContent.match(/(\d+) trades, (\d+) won.*?net (\S+)/);
  const t=A?.brk.trades;return t?[0,t.length,t.filter(x=>x.r>0).length,pct(t.reduce((q,x)=>q*(1+x.r),1)-1)]:null;
 }
@@ -660,10 +666,40 @@ function userOut(name,c,oi,i){const at=store.exits?.[exitKey(name,c[oi][0])];ret
 let asked=0;
 function iExited(q){
  if(Date.now()-asked>4000){asked=Date.now();$('banner').textContent=`Tap "I exited" again to remove the ${names[q.name]} trade.`;$('banner').hidden=false;return}
- asked=0;store.exits=store.exits||{};store.exits[exitKey(q.name,q.time)]=Date.now();save();
+ asked=0;if(q.name==='Mine'){delete store.mine[a];save();picked=null;shown='';plansPanel();paint();$('banner').textContent='Your trade is no longer tracked.';$('banner').hidden=false;return}
+ store.exits=store.exits||{};store.exits[exitKey(q.name,q.time)]=Date.now();save();
  if(picked===q.name)picked=null;analyse();shown='';nextShown='';plansPanel();paint();
  $('banner').textContent='Removed. Wait for the next ENTER before trading again.';$('banner').hidden=false;
 }
+/* MY-TRADE */
+/* Your own fill. TP1 and TP2 sit 1.5 and 3 times your risk away. Stop and targets are judged on live price. */
+function newMine(d,entry,stop){const R=d*(entry-stop);return entry>0&&stop>0&&R>0?{d,entry,first:stop,t1:entry+d*1.5*R,t2:entry+d*3*R,hit1:false}:null}
+function judgeMine(m,px,highs,lows){
+ const d=m.d,reach=(level)=>d*(px-level)>=0||(d>0?highs.some(h=>h>=level):lows.some(l=>l<=level));
+ if(!m.hit1&&reach(m.t1))m.hit1=true;
+ const stop=m.hit1?m.entry:m.first;
+ if(d*(px-stop)<=0)return{stop,out:'EXIT NOW',why:m.hit1?'TP1 was reached and price is back at your entry. Close the rest.':'Price is at your stop. Close the trade.'};
+ if(d*(px-m.t2)>=0)return{stop,out:'TAKE PROFIT',why:'Price reached TP2. Close all.'};
+ return{stop,out:null};
+}
+/* END-MY-TRADE */
+function mineTrade(px){
+ const m=store.mine?.[a];if(!m)return null;
+ const same=m.tf===tf,after=same?C.filter(c=>c[0]>m.time):[],j=judgeMine(m,px,after.map(c=>c[2]),after.map(c=>c[3]));
+ const q={name:'Mine',d:m.d,entry:m.entry,first:m.first,stop:j.stop,t1:m.hit1?null:m.t1,t2:m.t2,time:m.time,tf:m.tf,why:`Your trade, taken on the ${m.tf} chart.${same?'':` Switch back to ${m.tf} for signal warnings and the safe exit.`}`};
+ let adv;
+ if(j.out)adv={act:j.out,cls:j.out==='TAKE PROFIT'?'up':'down',text:j.why};
+ else adv=advise({...q,name:m.setup||'Core'},m.tf,px,same?C.slice(0,-1).filter(c=>c[0]>m.time).map(c=>c[4]):[],same?A.f.reduce((x,v)=>x+v,0):0);
+ q.status=adv.act;q.advice=adv;return q;
+}
+$('myStart').onclick=()=>{
+ const d=+$('mySide').value,entry=+$('myEntry').value||tick,atr=A?.X.I.atr[A.n],stop=+$('myStop').value||(atr&&entry?+(entry-d*1.5*atr).toFixed(1):0),m=newMine(d,entry,stop);
+ if(!m){$('myMsg').textContent=d>0?'For a buy, the stop must be below your entry.':'For a sell, the stop must be above your entry.';return}
+ $('myMsg').textContent='';store.mine=store.mine||{};store.mine[a]={...m,tf,setup:onChart&&onChart.d===d&&onChart.name!=='Mine'?onChart.name:null,time:C.at(-1)[0]};save();picked='Mine';shown='';plansPanel();paint();
+ $('myEntry').value=$('myStop').value='';$('banner').textContent=`Tracking your ${d>0?'buy':'sell'} at ${usd(entry)}. Stop ${usd(stop)}. Put the same stop on your exchange.`;$('banner').hidden=false;
+};
+/* fill the form from a setup card, then correct the price to your real fill */
+function fillMine(q){$('mySide').value=String(q.d);$('myEntry').value=(tick||q.entry).toFixed(1);$('myStop').value=(q.first??q.stop).toFixed(1);picked=q.name;onChart=q;tab('Setups');$('myBox').scrollIntoView({behavior:'smooth',block:'center'})}
 /* SAFE-EXIT */
 /* A trailing exit: three average candle ranges behind the best price since entry. It only moves toward profit, never back. */
 function safeExit(q,candles,atr,live){
@@ -674,7 +710,7 @@ function safeExit(q,candles,atr,live){
 }
 /* END-SAFE-EXIT */
 function safeFor(q){
- if(!q||q.first==null||!A||!tick||stale())return null;
+ if(!q||q.first==null||!A||!tick||stale()||q.name==='Mine'&&q.tf!==tf)return null;
  const k=C.at(-1),live=[tick];if(k&&k[0]>q.time)live.push(q.d>0?k[2]:k[3]);
  return safeExit(q,A.done,A.X.I.atr,live);
 }
@@ -727,7 +763,7 @@ function safeTick(){
   if(s!=null&&x.d*(tick-s)<=0&&x.d*(s-x.stop)>0&&x.d*(tick-x.stop)>0){const key=['safe',x.name,a,tf,x.time].join();if(!told.has(key)){told.add(key);$('banner').textContent=`${names[x.name]}: price reached the safe exit ${usd(s)}. Consider closing. Tap to close.`;$('banner').hidden=false;beep()}}}
 }
 setInterval(safeTick,1000);
-const VERSION='17.12-16';
+const VERSION='17.12-17';
 async function newer(){try{const r=await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'});if(!r.ok)return;const m=(await r.text()).match(/const VERSION='([^']+)'/);if(m&&m[1]!==VERSION)$('update').hidden=false}catch(e){}}
 $('update').onclick=()=>location.replace(location.pathname+'?v='+Date.now());
 setTimeout(newer,3000);setInterval(newer,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)newer()});
@@ -750,8 +786,9 @@ function planCard(q,pending){
  d.append(head,g);if(q.advice){const box=el('div',null,'advice');box.append(el('b','What to do now: '+q.advice.act,q.advice.cls),el('p',q.advice.text));d.append(box)}d.append(el('p',q.why));
  if(pending||q.status.startsWith('ENTER')){const z=plan(q,q.entry,num('cap',0,1e12),num('risk',0,100)/100,lev);d.append(el('p',z.unsafe?`At ${lev}x you are liquidated before the stop. Use ${z.safe}x or less.`:`At ${lev}x liquidation is near ${usd(z.liq)}, beyond the stop.`,z.unsafe?'down':'mute'))}
  if(rec)d.append(el('p',`Recent record on ${tf}: ${rec[2]} of ${rec[1]} won, ${rec[3]} after fees, no leverage.`,'mute'));
+ if(q.name!=='Mine'){const inn=el('button','I entered this trade');inn.onclick=()=>fillMine(q);d.append(inn)}
  if(!pending){const out=el('button','I exited this trade');out.onclick=()=>iExited(q);d.append(out)}
- const b=el('button',drawn===q.name?'Shown on chart':'Show on chart');b.onclick=()=>{picked=q.name;view=q.name==='Core'?'core':'mine';tab('Chart')};d.append(b);return d;
+ const b=el('button',drawn===q.name?'Shown on chart':'Show on chart');b.onclick=()=>{picked=q.name;view=q.name==='Core'||q.name==='Mine'?'core':'mine';tab('Chart')};d.append(b);return d;
 }
 function regime(){
  if(C.length<60)return'';const q=C.slice(-41,-1).map(k=>k[4]),moved=q.slice(1).reduce((t,v,i)=>t+Math.abs(v-q[i]),0),er=moved?Math.abs(q.at(-1)-q[0])/moved:0;
@@ -788,7 +825,7 @@ const PAGES={Chart:$('pChart'),Setups:$('pSetups'),Liq:$('pLiq'),News:$('pNews')
  const line=el('button');line.id='planLine';
  PAGES.Chart.append(views,$('tfs'),line,$('tv'),$('mine'));
  const warn=el('section',null,'box');warn.append($('levWarn'),help);
- PAGES.Setups.append($('actBox'),$('pendBox'),$('nextBox'),$('regime'),warn,size,$('core'),$('bb'),log,alert,journal);
+ PAGES.Setups.append($('actBox'),$('myBox'),$('pendBox'),$('nextBox'),$('regime'),warn,size,$('core'),$('bb'),log,alert,journal);
  PAGES.Liq.append($('nLiq'),$('liqbook'),$('lc'),real,key,far,pat,mtf);
  PAGES.News.append($('nNews'),$('mkts'),$('mktNote'),$('news'));
  if(foot)PAGES.Setups.append(foot);
@@ -806,7 +843,7 @@ function chartLine(){
  const off=stale(),head=el('b',c?`${names[c.name]} · ${c.d>0?'BUY':'SELL'} · ${c.status}`:off?'Waiting for live data':'No open or pending setup',c?tone(c.d):'');
  const sub=el('span',near?`News: ${soon.name}. Do not open a new trade.`:c?`${waiting?'Entry about':'Entry'} ${usd(c.entry)} · Stop ${usd(c.stop)} · TP ${c.t1==null?'':usd(c.t1)+' / '}${usd(c.t2)}`:off?'Do not trade until it says Live.':Object.values(store.exits||{}).some(t=>Date.now()-t<1800000)?'You exited. New setups appear as candles close.':'Tap to see why');
  const px=tick||C.at(-1)?.[4];
- if(!near&&c&&px&&c.status.startsWith('HOLD')){const move=c.d*(px-c.entry),next=c.t1??c.t2;
+ if(!near&&c&&px&&(c.status.startsWith('HOLD')||c.name==='Mine')){const move=c.d*(px-c.entry),next=c.t1??c.t2;
   const bk=bookFor(c);sub.textContent=`Now ${move>=0?'profit':'loss'} ${usd(Math.abs(move))}`+(bk?.sign?' · BOOK NOW?':bk?.level?` · Book near ${usd(bk.level.p)}`:'');sub.className=move>=0?'up':'down'}
  if(!near&&c?.advice&&!/^(HOLD|ENTER)/.test(c.advice.act)||!near&&c?.advice?.act==='HOLD THE REST'){sub.textContent=c.advice.act+' · '+sub.textContent;sub.className=c.advice.cls}
  const safe=!near&&c&&q.act.some(x=>x.name===c.name)?safeFor(c):null;if(safe!=null){sub.textContent+=` · Safe exit ${usd(safe)}`}
