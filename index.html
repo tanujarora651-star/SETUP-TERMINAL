@@ -26,6 +26,7 @@ nav{position:fixed;left:0;right:0;bottom:0;z-index:5;background:var(--panel);bor
 
 body{margin:0}#main{position:relative;height:62vh;min-height:400px}#ov{position:absolute;left:0;top:0;z-index:2;pointer-events:none}
 .two{display:grid;gap:8px}@media(min-width:900px){.two{grid-template-columns:1fr 1fr}}
+#chartwrap,#chartwrap *{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}#main{height:56vh;min-height:360px}#tv{overscroll-behavior:contain;touch-action:none}
 </style></head><body>
 <div class="app">
  <div class="row between"><div class="row"><button id="wBTC">BTCUSDT</button><button id="wXAU">Gold XAUUSDT</button></div><div style="text-align:right"><div class="num" id="price">–</div><div class="num" id="chg"></div></div></div>
@@ -170,7 +171,6 @@ function analyse(){
 
 /* chart */
 const L=window.LightweightCharts,base={autoSize:true,layout:{background:{color:'#0b0e11'},textColor:'#848e9c',fontSize:11},grid:{vertLines:{color:'#1a2029'},horzLines:{color:'#1a2029'}},rightPriceScale:{borderColor:'#2a313c',minimumWidth:80},timeScale:{borderColor:'#2a313c',timeVisible:true},crosshair:{mode:0},localization:{priceFormatter:p=>p.toFixed(p<10000?2:1)}};
-base.handleScroll={vertTouchDrag:false};
 const main=L.createChart($('main'),base),low=L.createChart($('sub'),base),T=t=>Math.floor(t/1000)+19800;
 const S={c:main.addCandlestickSeries({upColor:'#0ecb81',downColor:'#f6465d',wickUpColor:'#0ecb81',wickDownColor:'#f6465d',borderVisible:false}),vol:main.addHistogramSeries({priceScaleId:'v',priceFormat:{type:'volume'},lastValueVisible:false,priceLineVisible:false})};
 main.priceScale('v').applyOptions({scaleMargins:{top:.84,bottom:0}});
@@ -282,7 +282,9 @@ function tvDraw(){
  box.append(inner,sc);$('tv').replaceChildren(box);
 }
 function show(v){view=v;$('tv').hidden=v!=='tv';$('mine').hidden=v!=='mine';press($('vTV'),v==='tv');press($('vMine'),v==='mine');
- if(v==='tv')tvDraw();else{autoFit();paint();if(C.length)main.timeScale().setVisibleLogicalRange({from:C.length-110,to:C.length+8})}}
+ if(v==='tv')tvDraw();else{autoFit();paint();setTimeout(()=>{if(C.length)main.timeScale().setVisibleLogicalRange({from:C.length-110,to:C.length+8})},80)}}
+// fingers on the chart belong to the chart, not to the page
+for(const t of ['touchmove','gesturestart','gesturechange'])$('chartwrap').addEventListener(t,e=>e.preventDefault(),{passive:false});
 $('vTV').onclick=()=>show('tv');$('vMine').onclick=()=>show('mine');
 async function load(){autoFit();tvDraw();
  const g=++gen;if(ws){ws.close();ws=null}C=[];D=[];M={};A=null;tick=null;fail='';flow=[];lastMsg=0;$('price').textContent='–';$('chg').textContent='';
