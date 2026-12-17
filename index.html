@@ -1187,7 +1187,7 @@ function safeTick(){
   if(x.name!=='Mine'&&s!=null&&x.d*(tick-s)<=0&&x.d*(s-x.stop)>0&&x.d*(tick-x.stop)>0){const key=['safe',x.name,a,tf,x.time].join();if(!told.has(key)){told.add(key);$('banner').textContent=`${names[x.name]}: price reached the safe exit ${usd(s)}. Consider closing. Tap to close.`;$('banner').hidden=false;ring()}}}
 }
 setInterval(safeTick,1000);
-const VERSION='17.12-37';
+const VERSION='17.12-38';
 async function newer(){try{const r=await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'});if(!r.ok)return;const m=(await r.text()).match(/const VERSION='([^']+)'/);if(m&&m[1]!==VERSION)$('update').hidden=false}catch(e){}}
 $('update').onclick=()=>location.replace(location.pathname+'?v='+Date.now());
 setTimeout(newer,3000);setInterval(newer,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)newer()});
@@ -1236,7 +1236,48 @@ function enterWatch(px){
  const soon=upcoming(Date.now())[0],quiet=soon&&soon.t-Date.now()<=QUIET,acts=makePlans().act.filter(q=>q.status.startsWith('ENTER'));
  for(const q of acts){const key=[q.name,a,tf,q.time].join();if(told.has(key))continue;
   if(quiet){told.add(key);$('banner').textContent=`${names[q.name]} signalled, but ${soon.name} is close. Do not enter. Tap to close.`;$('banner').hidden=false}else if(enterShow(q,key))told.add(key)}
- if(ringing&&ringing.rank===1&&ringing.key!=='test'&&!acts.some(q=>[q.name,a,tf,q.time].join()===ringing.key)){clearInterval(ringing.timer);ringing.head.textContent='ENTRY PASSED · do not chase'}
+ if(ringing&&ringing.rank===1&&ringing.key!=='test'&&!ringing.scan&&!ringing.done&&!acts.some(q=>[q.name,a,tf,q.time].join()===ringing.key)){clearInterval(ringing.timer);ringing.head.textContent='ENTRY PASSED · do not chase'}
+}
+/* SCANNER */
+/* While you have no trade, look at BTC and gold on 15m and 1h, whatever chart is open, and alarm when a setup fires. */
+const SCAN_TF=['15m','1h'];
+/* fresh: it fired on the candle that just closed and price is still within half the risk of the entry */
+function freshSignal(o,n,px){return !!o&&o.i===n-1&&Math.abs(px-o.entry)<=.5*Math.abs(o.entry-o.first)&&o.d*(px-o.stop)>0}
+function scanSetups(c){
+ const done=c.slice(0,-1),X=context(done),px=c.at(-1)[4];
+ return[['Claude',aiRun(done,X.I).o],['Score',engine(done,X).o],['Breakout',breakRun(done,X.I.atr).o]]
+  .filter(([,o])=>freshSignal(o,done.length,px)).map(([name,o])=>({name,d:o.d,entry:o.entry,stop:o.stop,t1:o.t1,t2:o.t2,time:done[o.i][0]}));
+}
+/* END-SCANNER */
+let scanning=false,scanAt=null,scanBad=false;
+const inTrade=()=>Object.values(store.mine||{}).some(Boolean);
+function openSetup(k,tfr,name){
+ silence();tf=tfr;view=name==='Claude'?'ai':'mine';picked=name;
+ if(k!==a)$(k==='BTC'?'wBTC':'wXAU').click();else load();
+ tab('Chart');
+}
+function scanNote(){
+ $('scanNote').textContent=inTrade()?'Next-setup search is paused while you are in a trade.':!scanAt?'Searching BTC and Gold on 15m and 1h for the next setup…':`${scanBad?'Some data did not load. ':''}Searching BTC and Gold on 15m and 1h · last check ${new Date(scanAt).toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'})} · you get an alert when a setup is ready.`;
+}
+async function scan(){
+ if(scanning)return;if(!$('scanNote'))return;if(inTrade())return scanNote();scanning=true;let bad=false,live=false,got=0;
+ for(const k of ['BTC','XAU'])for(const tfr of SCAN_TF){
+  try{
+   const c=await klines(SYM[k],tfr,500);if(c.length<220)continue;got++;
+   const list=scanSetups(c);
+   if(ringing?.scan&&ringing.from===k+tfr)if(!list.some(q=>[q.name,k,tfr,q.time].join()===ringing.key)){clearInterval(ringing.timer);ringing.head.textContent='ENTRY PASSED · do not chase';ringing.scan=false;ringing.done=true}
+   for(const q of list){
+    const key=[q.name,k,tfr,q.time].join();if(told.has(key)||inTrade()||ringing&&!ringing.done)continue;
+    const soon=upcoming(Date.now())[0];
+    if(soon&&soon.t-Date.now()<=QUIET){told.add(key);$('banner').textContent=`${names[q.name]} signalled on ${k} ${tfr}, but ${soon.name} is close. Do not enter. Tap to close.`;$('banner').hidden=false;continue}
+    const go=el('button','📈 Open this chart');go.id='eOpen';go.onclick=()=>openSetup(k,tfr,q.name);
+    const far=Math.abs(q.entry-q.stop)/q.entry>.006;
+    if(alarm(1,key,q.d>0?'buy':'sell',`SETUP READY · ${q.d>0?'BUY':'SELL'}`,`${k==='XAU'?'Gold':'BTC'} · ${tfr} · ${names[q.name]}`,[`Entry ${usd(q.entry)}`,`Stop ${usd(q.stop)}`,`TP1 ${usd(q.t1)} · TP2 ${usd(q.t2)}`],
+     (stopped()?'You have 2 losses today. Skipping this is fine. ':'')+(far?'At 100x you would be liquidated before this stop. Use 10x or less.':'A rule signal, not a sure win. Set the stop first.'),go)){told.add(key);ringing.scan=true;ringing.from=k+tfr}
+   }
+  }catch(e){bad=true}
+ }
+ if(got){scanAt=Date.now()}scanBad=bad;scanning=false;scanNote();
 }
 /* your tracked trade: full screen when it is time to book or get out */
 let mineLevel=null;
@@ -1329,6 +1370,8 @@ const PAGES={Chart:$('pChart'),Setups:$('pSetups'),Liq:$('pLiq'),News:$('pNews')
  const bxb=el('section',null,'box');bxb.id='bxBox';
  const aib=el('section',null,'box');aib.id='aiBox';aib.hidden=true;
  PAGES.Setups.append(lead,aib,bxb,$('actBox'),$('myBox'),$('pendBox'),$('nextBox'),$('regime'),warn,size,$('core'),$('bb'),log,alert,journal);
+ {const n=el('div',null,'mute');n.id='scanNote';n.style.cssText='font-size:11px;margin:6px 2px';lead.after(n);scanNote()}
+ setTimeout(scan,4000);setInterval(scan,20000);
  PAGES.Liq.append($('nLiq'),$('liqbook'),$('lc'),real,key,far,pat,mtf);
  PAGES.News.append($('nNews'),$('mkts'),$('mktNote'),$('news'));
  if(foot)PAGES.Setups.append(foot);
