@@ -660,7 +660,7 @@ function alphaPlans(px){
  return{act,pend:[],notes:o?[]:[alphaText()]};
 }
 function alphaTop(px){
- if(store.mine?.[a]||!A)return;const run=makePlans().act.find(x=>x.name==='Alpha'),g=alphaStage(),p=run||tradePlan(),word=g.d>0?'BUY':'SELL';
+ if(store.mine?.[a]||!A||alertedLine(px))return;const run=makePlans().act.find(x=>x.name==='Alpha'),g=alphaStage(),p=run||tradePlan(),word=g.d>0?'BUY':'SELL';
  $('planLine').classList.add('story');const kids=[];
  const title=g.stage==='ACTIVE'?`🟢 α ${run?.status||'ACTIVE'}`:g.stage==='ABOUT TO ACTIVATE'?`🟡 α ABOUT TO ACTIVATE · ${word}`:g.stage==='WAIT'?`⏳ α WAIT · ${word} pullback`:`👀 α WATCHING · tentative ${word}`;
  kids.push(el('b',title,tone(g.d)));
@@ -722,7 +722,7 @@ function infPlans(px){
  return{act,pend:[],notes:o?[]:[infStage().text]};
 }
 function infTop(px){
- if(store.mine?.[a]||!A)return;const run=makePlans().act.find(x=>x.name==='Infinity'),g=infStage(),p=run||tradePlan(),word=g.d>0?'BUY':'SELL';
+ if(store.mine?.[a]||!A||alertedLine(px))return;const run=makePlans().act.find(x=>x.name==='Infinity'),g=infStage(),p=run||tradePlan(),word=g.d>0?'BUY':'SELL';
  $('planLine').classList.add('story');const kids=[];
  kids.push(el('b',g.stage==='ACTIVE'?`🟢 ∞ ${run?.status||'ACTIVE'}`:g.stage==='ABOUT TO ACTIVATE'?`🟡 ∞ ABOUT TO ACTIVATE · ${word}`:`👀 ∞ WATCHING · tentative ${word}`,tone(g.d)));
  if(p){const pct=Math.abs(p.entry-(p.first??p.stop))/p.entry*100;kids.push(el('span',`${run?'':'Plan: '}Entry ${usd(p.entry)} · Stop ${usd(p.stop)} · Target ${usd(p.t2)}`));kids.push(el('span',`Stop ${pct.toFixed(2)}% away. Leverage up to about ${alphaLev(pct)}x keeps liquidation beyond it.`))}
@@ -1428,7 +1428,7 @@ async function otherPrice(){
 setInterval(otherPrice,2000);
 function bindMineRow(){
  $('mIn').onclick=()=>{if(!tick||stale())return toast('Wait until it says Live.');choosing=true;drawBoard()};
- $('mOut').onclick=()=>{const act=makePlans().act,q=act.find(x=>x.name==='Mine')||act.find(x=>x.name===onChart?.name);if(q)iExited(q);else if(alertedNow()){delete store.alerted[a];save();shown='';plansPanel();paint();toast('Alerted setup removed from the chart.')}else toast('No open trade is being tracked.')};
+ $('mOut').onclick=()=>{const act=makePlans().act,q=act.find(x=>x.name==='Mine')||act.find(x=>x.name===onChart?.name);if(q)iExited(q);else if(alertedNow()){delete store.alerted[PLAN_OF[view]+'|'+a];save();shown='';plansPanel();paint();toast('Alerted setup removed from the chart.')}else toast('No open trade is being tracked.')};
 }
 /* fill the form from a setup card, then correct the price to your real fill */
 function fillMine(q){$('mySide').value=String(q.d);$('myEntry').value=(tick||q.entry).toFixed(1);$('myStop').value=(q.first??q.stop).toFixed(1);picked=q.name;onChart=q;tab('Setups');$('myBox').scrollIntoView({behavior:'smooth',block:'center'})}
@@ -1495,7 +1495,7 @@ function safeTick(){
   if(x.name!=='Mine'&&view!=='mine'&&!muted(x.name)&&s!=null&&x.d*(tick-s)<=0&&x.d*(s-x.stop)>0&&x.d*(tick-x.stop)>0){const key=['safe',x.name,a,tf,x.time].join();if(!told.has(key)){told.add(key);$('banner').textContent=`${names[x.name]}: price reached the safe exit ${usd(s)}. Consider closing. Tap to close.`;$('banner').hidden=false;ring()}}}
 }
 setInterval(safeTick,1000);
-const VERSION='18.12-62';
+const VERSION='18.12-63';
 async function newer(){try{const r=await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'});if(!r.ok)return;const m=(await r.text()).match(/const VERSION='([^']+)'/);if(m&&m[1]!==VERSION)$('update').hidden=false}catch(e){}}
 $('update').onclick=()=>location.replace(location.pathname+'?v='+Date.now());
 setTimeout(newer,3000);setInterval(newer,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)newer()});
@@ -1852,31 +1852,32 @@ function anaPanel(){
 setInterval(anaPanel,1000);
 /* END-ANALYSIS */
 /* ALERTED */
-/* A Claude setup you were alerted to stays on the Claude chart, whatever chart length is open, until its stop or TP2 is reached. */
-function remember(k,tfr,q){if(q.name!=='Claude')return;store.alerted=store.alerted||{};store.alerted[k]={name:'Claude',d:q.d,entry:q.entry,first:q.stop,stop:q.stop,t1:q.t1,t2:q.t2,time:q.time,tfr,at:Date.now()};save()}
-function alertedAt(k){
- const r=store.alerted?.[k];if(!r)return null;
- let over=Date.now()-r.at>432e5||Object.entries(store.exits||{}).some(([key,t])=>key.startsWith(['Claude',k,r.tfr,r.time].join()));
+/* A setup you were alerted to stays on that terminal's chart, whatever chart length is open, until its stop or TP2 is reached. */
+const ALERTED=['Claude','Alpha','Infinity','Sniper','Core'];
+function remember(k,tfr,q){if(!ALERTED.includes(q.name))return;store.alerted=store.alerted||{};store.alerted[q.name+'|'+k]={name:q.name,d:q.d,entry:q.entry,first:q.stop,stop:q.stop,t1:q.t1,t2:q.t2,time:q.time,tfr,at:Date.now()};save()}
+function alertedAt(k,name){
+ const id=name+'|'+k,r=store.alerted?.[id];if(!r)return null;
+ let over=Date.now()-r.at>432e5||Object.entries(store.exits||{}).some(([key,t])=>key.startsWith([name,k,r.tfr,r.time].join()));
  if(!over&&k===a&&tick&&!stale())for(const[,,h,l]of[...C.filter(c=>c[0]>=r.at),[0,0,tick,tick]]){
   if(r.d>0?l<=r.stop:h>=r.stop){over=true;break}
   if(r.t1!=null&&(r.d>0?h>=r.t1:l<=r.t1)){r.t1=null;r.stop=r.entry;save();continue}
   if(r.d>0?h>=r.t2:l<=r.t2){over=true;break}}
- if(over){delete store.alerted[k];save();return null}
+ if(over){delete store.alerted[id];save();return null}
  return r;
 }
-/* the alerted setup to draw: only on the Claude terminal, and only if this chart does not already show it */
+/* the alerted setup to draw on this terminal's chart, unless this chart already shows a running trade of its own */
 function alertedNow(){
- if(view!=='ai'||store.mine?.[a])return null;const r=alertedAt(a);
- return r&&!(r.tfr===tf&&A?.ai.o&&A.done[A.ai.o.i]?.[0]===r.time)?r:null;
+ const name=PLAN_OF[view];if(!name||!A||store.mine?.[a])return null;
+ const r=alertedAt(a,name);return r&&!makePlans().act.some(x=>x.name===name)?r:null;
 }
 function alertedLine(px){
- if(view!=='ai'||store.mine?.[a])return false;
- const k=alertedNow()?a:!store.alerted?.[a]&&alertedAt(a==='BTC'?'XAU':'BTC')?(a==='BTC'?'XAU':'BTC'):null;if(!k)return false;
- const r=store.alerted[k],late=k===a&&r.d*(px-r.entry)>.5*Math.abs(r.entry-r.first);
+ const name=PLAN_OF[view];if(!name||store.mine?.[a])return false;
+ const other=a==='BTC'?'XAU':'BTC',k=alertedNow()?a:!alertedAt(a,name)&&alertedAt(other,name)?other:null;if(!k)return false;
+ const r=store.alerted[name+'|'+k],late=k===a&&r.d*(px-r.entry)>.5*Math.abs(r.entry-r.first),word=r.d>0?'BUY':'SELL',tn=TNAME[view]||name;
  $('planLine').classList.add('story');
- $('planLine').replaceChildren(el('b',`◆ ${r.d>0?'BUY':'SELL'} setup · ${k==='XAU'?'Gold':'BTC'} ${r.tfr}`,tone(r.d)),
-  el('span',`Entry ${usd(r.entry)} · Stop ${usd(r.stop)} · TP ${r.t1==null?'':usd(r.t1)+' / '}${usd(r.t2)}`),
-  el('span',late?'Price has already run from the entry. Do not join late.':`Alerted ${new Date(r.at).toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'})}.${k!==a||r.tfr!==tf?` Tap to open the ${r.tfr} chart.`:''}`));
+ $('planLine').replaceChildren(el('b',late?`${tn} · ${word} setup running`:`🟢 ${word} NOW · ${tn}`,tone(r.d)),
+  el('span',`${k==='XAU'?'Gold':'BTC'} ${r.tfr} · Entry ${usd(r.entry)} · Stop ${usd(r.stop)} · TP ${r.t1==null?'':usd(r.t1)+' / '}${usd(r.t2)}`),
+  el('span',late?'Price has already run from the entry. Do not join late.':`Alerted ${new Date(r.at).toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Kolkata'})} IST. Set the stop first.${k!==a||r.tfr!==tf?` Tap to open the ${r.tfr} chart.`:''}`));
  return k;
 }
 /* END-ALERTED */
@@ -2097,7 +2098,7 @@ function tab(name){
  scrollTo(0,0);if(name==='Chart')show(view);if(name==='Liq')requestAnimationFrame(()=>{heat();bookPanel()});
 }
 for(const k in PAGES)$('b'+k).onclick=()=>tab(k);
-$('planLine').onclick=()=>{if(view==='ai'&&!store.mine?.[a])for(const k of [a,a==='BTC'?'XAU':'BTC']){const r=store.alerted?.[k];if(r&&(k!==a||r.tfr!==tf))return openSetup(k,r.tfr,'Claude')}tab('Setups')};
+$('planLine').onclick=()=>{const n=PLAN_OF[view];if(n&&!store.mine?.[a])for(const k of [a,a==='BTC'?'XAU':'BTC']){const r=alertedAt(k,n);if(r&&(k!==a||r.tfr!==tf))return openSetup(k,r.tfr,n)}tab('Setups')};
 bindMineRow();
 bxPanel();
 function chartLine(){
@@ -2122,6 +2123,7 @@ function chartLine(){
  if(view==='ai'&&!near&&!off&&A&&px)claudeBox(px);
  if(view==='alpha'&&!near&&!off&&A&&px)alphaTop(px);
  if(view==='inf'&&!near&&!off&&A&&px)infTop(px);
+ if((view==='core'||view==='snipe')&&!near&&!off&&A&&px)alertedLine(px);
  if(view==='mine'&&!store.mine?.[a]&&!off&&A){const x=anaNow();if(x){const m=studies();$('planLine').classList.add('story');
   $('planLine').replaceChildren(el('b',`📐 ${tf} · ${x.trend} · ${x.shape}`,tone(x.dir)),el('span',`Following ${lineText(x.follow)}.`),el('span',`${x.chart?x.chart.name:x.candle?x.candle.name:'No clear pattern'} · ${ANA_TF.filter(t=>m[t]).map(t=>t+' '+arrow(m[t].dir)).join('  ')}`))}}
  if(stopped()&&!store.mine?.[a])$('planLine').prepend(el('span',DONE_TEXT,'down'));
