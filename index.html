@@ -1430,7 +1430,7 @@ function safeTick(){
   if(x.name!=='Mine'&&view!=='mine'&&!muted(x.name)&&s!=null&&x.d*(tick-s)<=0&&x.d*(s-x.stop)>0&&x.d*(tick-x.stop)>0){const key=['safe',x.name,a,tf,x.time].join();if(!told.has(key)){told.add(key);$('banner').textContent=`${names[x.name]}: price reached the safe exit ${usd(s)}. Consider closing. Tap to close.`;$('banner').hidden=false;ring()}}}
 }
 setInterval(safeTick,1000);
-const VERSION='18.12-58';
+const VERSION='18.12-59';
 async function newer(){try{const r=await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'});if(!r.ok)return;const m=(await r.text()).match(/const VERSION='([^']+)'/);if(m&&m[1]!==VERSION)$('update').hidden=false}catch(e){}}
 $('update').onclick=()=>location.replace(location.pathname+'?v='+Date.now());
 setTimeout(newer,3000);setInterval(newer,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)newer()});
@@ -1635,7 +1635,7 @@ function histPanel(){
  got.forEach((g,i)=>{const t=HIST_TF[i];if(!g)return table.append(tr([t,histBad[kind+k+t]?'retrying…':'loading…','','','']));if(g.none)return table.append(tr([t,'–','–','–','–']));
   const x=stats(g.list);all=all.concat(g.list);table.append(tr([t,x.n,x.won,x.n?Math.round(100*x.won/x.n)+'%':'–',plusPct(x.pnl)],{4:tone(x.pnl)}))});
  const x=stats(all);table.append(tr(['All',x.n,x.won,x.n?Math.round(100*x.won/x.n)+'%':'–',plusPct(x.pnl)],{4:tone(x.pnl)}));
- const last=all.sort((p,q)=>q.at-p.at).slice(0,12).map(t=>{const r=el('div',null,'row between vote');r.append(el('span',`${trapTime(t.at)} · ${t.tfr} · ${t.d>0?'BUY':'SELL'} ${usd(t.entry)} · ${t.name}`),el('b',`${t.pct>0?'✓':'✗'} ${plusPct(t.pct)}`,tone(t.pct)));return r});
+ const last=[].map(t=>{const r=el('div',null,'row between vote');r.append(el('span',`${trapTime(t.at)} · ${t.tfr} · ${t.d>0?'BUY':'SELL'} ${usd(t.entry)} · ${t.name}`),el('b',`${t.pct>0?'✓':'✗'} ${plusPct(t.pct)}`,tone(t.pct)));return r});
  box.replaceChildren(el('b',`📒 ${HIST_NAME[kind]} history · ${k} · last 4 weeks`),table,
   el('p',`Finished setups, replayed on past candles. P&L adds up each trade's price move after fees, with no leverage.${kind==='sniper'?' Includes every Sniper signal, also from kinds marked skip.':''}${kind==='core'?' Core Setup is not used on 30m and 1h.':''}`,'mute'),
   ...last.length?[el('b','Last trades'),...last]:[]);
@@ -1648,6 +1648,33 @@ function sniperPast(){
  all.sort((x,y)=>y.end-x.end);return{last:all[0],good:all.find(x=>x.pct>0)};
 }
 const pastLine=(label,x)=>`${label}: ${x.q.d>0?'BUY':'SELL'} ${usd(x.q.entry)} on ${x.tfr}, ${trapTime(x.at)} · ${x.pct>0?'worked':'failed'} ${x.pct>0?'+':''}${x.pct.toFixed(2)}% · ${x.q.key2}`;
+/* TRADES-TOP */
+/* Top of the Setups tab: this terminal's active trade (or the next plan) and its latest finished trades. */
+const TNAME={core:'★ Setup',ai:'◆ Claude',snipe:'🎯 Sniper',alpha:'α Alpha'};
+let tradesShown='';
+function tradesPanel(){
+ const box=$('tradesBox');if(!box)return;const on=!!TNAME[view];box.hidden=!on;if(!on||page!=='Setups'||!A||!C.length)return;
+ const kind=histKind(),px=tick||C.at(-1)[4];histLoad(kind,a);
+ const run=makePlans().act.find(x=>x.name!=='Mine'),got=HIST_TF.map(t=>hist[kind+a+t]),plan=run?null:tradePlan(),g=view==='alpha'?alphaStage():null;
+ const pnl=run?run.d*(px-run.entry)/run.entry*100:0;
+ const key=JSON.stringify([view,a,tf,run&&[run.status,run.stop,Math.round(pnl*100)],plan&&[Math.round(plan.entry),Math.round(plan.stop)],g?.stage,got.map(x=>x?x.got:0)]);if(key===tradesShown)return;tradesShown=key;
+ const row=(k,v,cls)=>{const r=el('div',null,'row between vote');r.append(el('span',k,'mute'),el('b',v,cls));return r};
+ const parts=[el('b',`📋 ${TNAME[view]} trades · ${a}`),el('div','Active trade','mute')];
+ if(run){const w=run.d>0?'BUY':'SELL';parts.push(el('b',`${run.status.startsWith('ENTER')?'🟢':'🟢'} ${run.status}`,tone(run.d)),
+  row('Entry',usd(run.entry)),row('Stop',usd(run.stop)),row('Targets',`${run.t1==null?'':usd(run.t1)+' / '}${usd(run.t2)}`),
+  row('Right now',`${plusPct(pnl)} price · about ${plusPct(pnl*100)} of margin at 100x`,tone(pnl)),
+  ...run.time?[row('Opened',trapTime(run.time))]:[])}
+ else{parts.push(el('div','No active trade right now.'));
+  if(plan)parts.push(el('b',`⏳ Next: ${plan.d>0?'BUY':'SELL'} plan${plan.live===false?' (waiting)':''}`,tone(plan.d)),row('Entry',usd(plan.entry)),row('Stop',usd(plan.stop)),row('Targets',`${usd(plan.t1)} / ${usd(plan.t2)}`));
+  if(g)parts.push(el('div',`${g.stage}${g.tentative?' (tentative)':''}`,'mute'))}
+ parts.push(el('div','Previous trades','mute'));
+ const all=[];got.forEach(x=>{if(x?.list)all.push(...x.list)});all.sort((p,q)=>q.at-p.at);const seen=new Set();for(let i=all.length-1;i>=0;i--){const k=all[i].d+'|'+all[i].entry;if(seen.has(k))all.splice(i,1);else seen.add(k)}
+ if(!all.length)parts.push(el('div',got.some(x=>!x)?'Loading past trades…':'No finished trades in the last 4 weeks.','mute'));
+ else all.slice(0,8).forEach(t=>{const r=el('div',null,'row between vote'),l=el('span');l.append(el('b',`${t.d>0?'BUY':'SELL'} ${usd(t.entry)}`,tone(t.d)),el('div',`${trapTime(t.at)} · ${t.tfr}${t.name&&t.name!==TNAME[view]?' · '+t.name:''}`,'mute'));r.append(l,el('b',`${t.pct>0?'✓ worked':'✗ stopped'} ${plusPct(t.pct)}`,tone(t.pct)));parts.push(r)});
+ box.replaceChildren(...parts);
+}
+setInterval(tradesPanel,1000);
+/* END-TRADES-TOP */
 /* END-HISTORY */
 /* NEXT-ZONE */
 /* While you have no trade: where the next entry is likely on this terminal. Reaching the zone is a heads-up,
@@ -1981,9 +2008,10 @@ const PAGES={Chart:$('pChart'),Setups:$('pSetups'),Liq:$('pLiq'),News:$('pNews')
  const aib=el('section',null,'box');aib.id='aiBox';aib.hidden=true;
  const snb=el('section',null,'box');snb.id='snipeBox';snb.hidden=true;
  const alb=el('section',null,'box');alb.id='alphaBox';alb.hidden=true;
+ const trb=el('section',null,'box');trb.id='tradesBox';trb.hidden=true;
  const hsb=el('section',null,'box');hsb.id='histBox';
  const anb=el('section',null,'box');anb.id='anaBox';anb.hidden=true;
- PAGES.Setups.append(anb,lead,aib,snb,alb,hsb,bxb,$('actBox'),$('myBox'),$('pendBox'),$('nextBox'),$('regime'),warn,size,$('core'),$('bb'),log,alert,journal);
+ PAGES.Setups.append(trb,anb,lead,aib,snb,alb,hsb,bxb,$('actBox'),$('myBox'),$('pendBox'),$('nextBox'),$('regime'),warn,size,$('core'),$('bb'),log,alert,journal);
  {const n=el('div',null,'mute');n.id='scanNote';n.style.cssText='font-size:11px;margin:6px 2px';lead.after(n);scanNote()}
  setTimeout(scan,4000);setInterval(scan,20000);
  PAGES.Liq.append($('nLiq'),$('liqbook'),$('lc'),real,key,far,pat,mtf);
