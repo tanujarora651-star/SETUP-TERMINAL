@@ -109,6 +109,7 @@ body.p-Chart #mineRow button{min-height:40px;font-size:13.5px;font-weight:700;bo
 /* white, clear theme for the Claude view */
 body.sniper{--bg:#030604;--panel:rgba(57,255,136,.055);--line:rgba(57,255,136,.2);--fg:#e9fff0;--mute:#7ea68b;--up:#39ff88;--down:#ff5c5c;--acc:#ffb000;background:radial-gradient(700px 380px at 0 0,#0b2a16 0,transparent 70%),radial-gradient(600px 360px at 100% 0,#2a1d02 0,transparent 70%),#030604}body.sniper #top,body.sniper::before{background:#030604}body.sniper #chartwrap{background:#050a07;border:1px solid var(--line)}body.sniper #tabbar{background:rgba(3,6,4,.95)}body.sniper #float button{background:rgba(9,20,13,.92);color:#9fc7ab}body.sniper button[aria-pressed=true],body.sniper #float button[aria-pressed=true],body.sniper #tools button[aria-pressed=true],body.sniper #tabbar button[aria-pressed=true]{background:rgba(57,255,136,.14);color:#39ff88;border-color:rgba(57,255,136,.55)}body.sniper .box,body.sniper .plan,body.sniper .trade,body.sniper .choose{background:#07100a;border-color:var(--line)}body.sniper #pChart #planLine{background:#07100a;border-color:rgba(255,176,0,.45)}body.sniper #pChart #planLine b{letter-spacing:.02em}body.light{color-scheme:light;--bg:#ffffff;--panel:#f3f5f9;--line:#dde2ec;--fg:#0f172a;--mute:#566079;--up:#00875f;--down:#d6213f;--acc:#0369a1;background:#fff}
 body.alpha{--bg:#07050f;--panel:rgba(150,110,255,.055);--line:rgba(150,110,255,.2);--fg:#f1ecff;--mute:#9b8fc8;--up:#3be0a0;--down:#ff5c7a;--acc:#ffb000;background:radial-gradient(700px 380px at 0 0,#1b1040 0,transparent 70%),radial-gradient(600px 360px at 100% 0,#2a1a02 0,transparent 70%),#07050f}body.alpha #top,body.alpha::before{background:#07050f}body.alpha #chartwrap{background:#050a07;border:1px solid var(--line)}body.alpha #tabbar{background:rgba(3,6,4,.95)}body.alpha #float button{background:rgba(9,20,13,.92);color:#9fc7ab}body.alpha button[aria-pressed=true],body.alpha #float button[aria-pressed=true],body.alpha #tools button[aria-pressed=true],body.alpha #tabbar button[aria-pressed=true]{background:rgba(150,110,255,.14);color:#b794ff;border-color:rgba(150,110,255,.55)}body.alpha .box,body.alpha .plan,body.alpha .trade,body.alpha .choose{background:#07100a;border-color:var(--line)}body.alpha #pChart #planLine{background:#07100a;border-color:rgba(255,176,0,.45)}body.alpha #pChart #planLine b{letter-spacing:.02em}body.light{color-scheme:light;--bg:#ffffff;--panel:#f3f5f9;--line:#dde2ec;--fg:#0f172a;--mute:#566079;--up:#00875f;--down:#d6213f;--acc:#0369a1;background:#fff}
+body.inf{--bg:#0a0700;--panel:rgba(255,190,40,.055);--line:rgba(255,190,40,.2);--fg:#fff6e0;--mute:#b8a373;--up:#3be0a0;--down:#ff5c7a;--acc:#ffd45e;background:radial-gradient(700px 380px at 0 0,#2a1c00 0,transparent 70%),radial-gradient(600px 360px at 100% 0,#1f1400 0,transparent 70%),#0a0700}body.inf #top,body.inf::before{background:#0a0700}body.inf #chartwrap{background:#050a07;border:1px solid var(--line)}body.inf #tabbar{background:rgba(3,6,4,.95)}body.inf #float button{background:rgba(9,20,13,.92);color:#9fc7ab}body.inf button[aria-pressed=true],body.inf #float button[aria-pressed=true],body.inf #tools button[aria-pressed=true],body.inf #tabbar button[aria-pressed=true]{background:rgba(255,190,40,.14);color:#ffc83d;border-color:rgba(255,190,40,.55)}body.inf .box,body.inf .plan,body.inf .trade,body.inf .choose{background:#07100a;border-color:var(--line)}body.inf #pChart #planLine{background:#07100a;border-color:rgba(255,176,0,.45)}body.inf #pChart #planLine b{letter-spacing:.02em}body.light{color-scheme:light;--bg:#ffffff;--panel:#f3f5f9;--line:#dde2ec;--fg:#0f172a;--mute:#566079;--up:#00875f;--down:#d6213f;--acc:#0369a1;background:#fff}
 body.light input,body.light select,body.light textarea{color-scheme:light}
 body.light #top,body.light::before{background:#fff}
 body.light #chartwrap{background:#fff;border:1px solid var(--line)}
@@ -136,7 +137,7 @@ body.light #mIn{background:#e3f5ee}body.light #mOut{background:#fdeaed}body.ligh
  <section class="box" id="pendBox"><b>Pending setups</b><div class="mute">not a signal yet, levels are estimates</div><div id="pendList"></div></section>
  <section class="box" id="nextBox"><b>Next possible setup</b><div class="mute">where the next signal could come. Not a signal yet.</div><div id="nextList"></div></section>
  <div class="mute" id="regime" style="margin-top:6px"></div>
- <div class="row" style="margin-top:6px"><button id="vTV">TradingView</button><button id="vMine">Levels &amp; FVG</button><button id="vCore">★ Core Setup</button><button id="vAI">◆ Claude</button><button id="vAlpha">α Alpha</button><button id="vSnipe">🎯 Sniper</button></div>
+ <div class="row" style="margin-top:6px"><button id="vTV">TradingView</button><button id="vMine">Levels &amp; FVG</button><button id="vCore">★ Core Setup</button><button id="vAI">◆ Claude</button><button id="vAlpha">α Alpha</button><button id="vInf">∞ Infinity</button><button id="vSnipe">🎯 Sniper</button></div>
  <div class="strip" id="tfs"></div>
  <div id="tv" style="height:70vh;min-height:460px;margin-top:6px"></div>
  <div id="mine" hidden>
@@ -300,6 +301,7 @@ function analyse(){
  const done=C.slice(0,-1);if(done.length<120)return;
  const X=context(done),e=engine(done,X),n=done.length-1;
  A={done,X,e,n,f:factors(done,X,n),odds:odds(done,X.I),pats:patterns(done),per:periods(D),lv:levels(done),liq:liqZones(done),zones:zones(done),brk:breakRun(done,X.I.atr),ai:aiRun(done,X.I),al:alphaRun(done,X.I,['pullback'],ALPHA_OPT)};
+ A.brk.trades=A.brk.trades||[];A.inf=infinityRun(done,X.I,[A.ai,A.al,A.e,A.brk]);
  K=coreRun();
 }
 
@@ -379,8 +381,8 @@ function paint(){
   planLines(pl);return}
  if(view==='snipe'){[S.bu,S.bl,S.vw].forEach(q=>q.setData([]));S.e20.setData(ser(I.e20,true));S.e50.setData(ser(I.e50,true));S.e20.applyOptions({color:'#f0b90b'});S.e50.applyOptions({color:'#b07cff'});
   drawTraps(t,pl);planLines(pl);return}
- if(view==='alpha'){[S.bu,S.bl].forEach(q=>q.setData([]));S.e20.setData(ser(I.e20,true));S.e50.setData(ser(I.e50,true));S.vw.setData(ser(A.al.P.e200,true));S.e20.applyOptions({color:'#f0b90b'});S.e50.applyOptions({color:'#b794ff'});try{S.vw.applyOptions({color:'#ffffff',lineWidth:2})}catch(e){}
-  const o=A?.al.open;S.c.setMarkers((A?A.al.trades.slice(-8).concat(o?[o]:[]):[]).map(q=>({time:t[q.i],position:q.d>0?'belowBar':'aboveBar',shape:q.d>0?'arrowUp':'arrowDown',color:q.d>0?'#3be0a0':'#ff5c7a',text:q.d>0?'α Buy':'α Sell'})));planLines(pl);return}
+ if(view==='alpha'||view==='inf'){[S.bu,S.bl].forEach(q=>q.setData([]));S.e20.setData(ser(I.e20,true));S.e50.setData(ser(I.e50,true));S.vw.setData(ser(A.al.P.e200,true));S.e20.applyOptions({color:'#f0b90b'});S.e50.applyOptions({color:'#b794ff'});try{S.vw.applyOptions({color:'#ffffff',lineWidth:2})}catch(e){}
+  const RR=view==='inf'?A?.inf:A?.al,o=RR?.open,sym=view==='inf'?'∞':'α';S.c.setMarkers((A?RR.trades.slice(-8).concat(o?[o]:[]):[]).map(q=>({time:t[q.i],position:q.d>0?'belowBar':'aboveBar',shape:q.d>0?'arrowUp':'arrowDown',color:q.d>0?'#3be0a0':'#ff5c7a',text:q.d>0?sym+' Buy':sym+' Sell'})));planLines(pl);return}
  if(view==='core'){
   K=coreRun();[S.bu,S.bl,S.vw].forEach(q=>q.setData([]));S.c.setMarkers([]);
   if(!K){ // no hour boxes on this chart length: still draw the trade lines and key levels
@@ -431,7 +433,7 @@ function overlay(){
  const ts=main.timeScale(),X=i=>ts.logicalToCoordinate(i),Y=p=>S.c.priceToCoordinate(p),right=ts.width();
  g.save();g.beginPath();g.rect(0,0,right,Hh-28);g.clip();g.font='9px system-ui,sans-serif';
  if(!planShade(g,Y,X,right))shade(g,Y,X,right);
- if(view==='snipe'||view==='alpha'){priceTags(g,Y,right);zoneDraw(g,Y,right,Hh);liqTags(g,Y);g.restore();return}
+ if(view==='snipe'||view==='alpha'||view==='inf'){priceTags(g,Y,right);zoneDraw(g,Y,right,Hh);liqTags(g,Y);g.restore();return}
  if(view==='ai'){blackBoxes(g,Y,X,right);priceTags(g,Y,right);zonesDraw(g,Y,right,Hh);zoneDraw(g,Y,right,Hh);liqTags(g,Y);g.restore();return}
  if(view==='core'){if(K){
   const area=(i0,i1,lo,hi,fill,line,label,mid)=>{let x1=X(i0),x2=X(i1);const y1=Y(hi),y2=Y(lo);if(y1==null||y2==null)return;if(x1==null)x1=0;if(x2==null)x2=right;g.fillStyle=fill;g.fillRect(x1,y1,x2-x1,y2-y1);if(line){g.strokeStyle=line;g.lineWidth=1;g.strokeRect(x1,y1,x2-x1,y2-y1)}
@@ -687,6 +689,67 @@ function alphaPanel(){
 }
 setInterval(alphaPanel,1000);
 /* END-ALPHA-VIEW */
+/* INFINITY-ENGINE */
+/* Infinity: takes the first signal from Claude, Alpha, Score or Breakout, one trade at a time.
+   Stop 2 average candles away, one target at 2x the risk. On past BTC candles this was the best of the stop and target pairs
+   that stayed positive on 15m, 30m and 1h. It was chosen after looking at that data, so treat the results as optimistic. */
+function infinityRun(c,I,runs){
+ const sig=[];for(const r of runs){const o=r.o||r.open;for(const q of(r.trades||[]).concat(o?[o]:[]))sig.push({i:q.i,d:q.d})}
+ sig.sort((x,y)=>x.i-y.i);const trades=[];let busy=-1,open=null;
+ for(const s of sig){if(s.i<=busy)continue;const e=c[s.i][4],R=2*I.atr[s.i];if(!R)continue;const st=e-s.d*R,tp=e+s.d*2*R;let done=false;
+  for(let j=s.i+1;j<c.length;j++){const h=c[j][2],l=c[j][3];
+   if(s.d>0?l<=st:h>=st){trades.push({d:s.d,i:s.i,j,entry:e,first:st,stop:st,t2:tp,R,r:s.d*(st-e)/e-2*FEE});busy=j;done=true;break}
+   if(s.d>0?h>=tp:l<=tp){trades.push({d:s.d,i:s.i,j,entry:e,first:st,stop:st,t2:tp,R,r:s.d*(tp-e)/e-2*FEE});busy=j;done=true;break}}
+  if(!done){open={d:s.d,i:s.i,entry:e,first:st,stop:st,t1:null,t2:tp,R,half:false};break}}
+ return{trades,open};
+}
+/* END-INFINITY-ENGINE */
+/* INFINITY-VIEW */
+const infRuns=()=>[A.ai,A.al,A.e,A.brk];
+function infStage(){
+ const run=A.inf.open&&makePlans().act.some(x=>x.name==='Infinity'),sc=A.ai.score,al=alphaStage(),I=A.X.I,n=A.n,cl=I.cl[n];
+ const d=Math.sign(sc)||(al.st.d?al.d:0)||Math.sign(cl-A.al.P.e200[n])||1,word=d>0?'BUY':'SELL';
+ if(run)return{stage:'ACTIVE',d,text:'A trade is running.'};
+ const near=Math.abs(sc)>=8||al.stage==='ABOUT TO ACTIVATE';
+ return near?{stage:'ABOUT TO ACTIVATE',d,text:`A ${word} signal is close: Claude vote ${sc>0?'+':''}${sc} (a signal needs ±12), Alpha ${al.stage.toLowerCase()}. Any one of the four signals can fire it.`}
+  :{stage:'WATCHING',d,text:`Watching four signals for the next ${word}: Claude vote ${sc>0?'+':''}${sc} (needs ±12), Alpha ${al.stage.toLowerCase()}, Score and Breakout. Tentative direction only.`};
+}
+function infPlans(px){
+ const act=[],o=A.inf.open;
+ if(o){const d=o.d,fresh=o.i===A.n&&Math.abs(px-o.entry)<=.5*Math.abs(o.entry-o.first),status=d*(px-o.stop)<=0?'EXIT NOW':d*(px-o.t2)>=0?'TAKE PROFIT':(fresh?'ENTER ':'HOLD ')+(d>0?'BUY':'SELL'),time=A.done[o.i][0];
+  if(store.exits?.[exitKey('Infinity',time)]==null)act.push({name:'Infinity',d,status,first:o.first,entry:o.entry,stop:o.stop,t1:null,t2:o.t2,time,why:'First signal from Claude, Alpha, Score or Breakout.'})}
+ const own=mineTrade(px);if(own)act.unshift(own);
+ return{act,pend:[],notes:o?[]:[infStage().text]};
+}
+function infTop(px){
+ if(store.mine?.[a]||!A)return;const run=makePlans().act.find(x=>x.name==='Infinity'),g=infStage(),p=run||tradePlan(),word=g.d>0?'BUY':'SELL';
+ $('planLine').classList.add('story');const kids=[];
+ kids.push(el('b',g.stage==='ACTIVE'?`🟢 ∞ ${run?.status||'ACTIVE'}`:g.stage==='ABOUT TO ACTIVATE'?`🟡 ∞ ABOUT TO ACTIVATE · ${word}`:`👀 ∞ WATCHING · tentative ${word}`,tone(g.d)));
+ if(p){const pct=Math.abs(p.entry-(p.first??p.stop))/p.entry*100;kids.push(el('span',`${run?'':'Plan: '}Entry ${usd(p.entry)} · Stop ${usd(p.stop)} · Target ${usd(p.t2)}`));kids.push(el('span',`Stop ${pct.toFixed(2)}% away. Leverage up to about ${alphaLev(pct)}x keeps liquidation beyond it.`))}
+ kids.push(el('span',run?(run.status.startsWith('ENTER')?'Signal is on. Set the stop first.':'Already running. Do not join late.'):g.text));
+ $('planLine').replaceChildren(...kids);
+}
+/* Capital plan: size each trade so that a loss costs a fixed share of your capital. */
+const infSet=()=>Object.assign({cap:1000,risk:1,lev:20},store.inf||{});
+let infShown='';
+function infPanel(){
+ const box=$('infBox');if(!box)return;box.hidden=view!=='inf';if(box.hidden||page!=='Setups'||!A)return;
+ const S=infSet(),px=tick||C.at(-1)[4],run=makePlans().act.find(x=>x.name==='Infinity'),p=run||tradePlan(),t=A.inf.trades,out=$('infOut');
+ const wins=t.filter(x=>x.r>0),Rp=x=>x.R/x.entry,E=t.length?t.reduce((q,x)=>q+x.r/Rp(x),0)/t.length:0,span=(A.done.at(-1)[0]-A.done[0][0])/864e5/30,perMonth=t.length/Math.max(span,.1);
+ const key=JSON.stringify([S,p&&[Math.round(p.entry),Math.round(p.stop)],t.length,a,tf,Math.round(E*100)]);if(key===infShown)return;infShown=key;
+ const row=(k,v,c)=>{const r=el('div',null,'row between vote');r.append(el('span',k,'mute'),el('b',v,c));return r},kids=[];
+ if(p){const stopPct=Math.abs(p.entry-(p.first??p.stop))/p.entry*100,risk$=S.cap*S.risk/100,wantLev=risk$/(stopPct/100)/S.cap,lev=Math.max(1,Math.min(S.lev,alphaLev(stopPct),wantLev)),notional=Math.min(risk$/(stopPct/100),S.cap*lev),lose=notional*stopPct/100;
+  kids.push(el('b',`This ${p.d>0?'BUY':'SELL'} · ${tf} chart`,tone(p.d)),row('Position size',`$${Math.round(notional).toLocaleString('en-US')} (${(notional/p.entry).toFixed(4)} ${a==='BTC'?'BTC':'units'})`),row('Leverage to use',`about ${lev<10?lev.toFixed(1):Math.floor(lev)}x`),row('If the stop is hit you lose',`about $${Math.round(lose)} (${(lose/S.cap*100).toFixed(2)}% of capital)`,'down'),row('If the target is hit you gain',`about $${Math.round(notional*Math.abs(p.t2-p.entry)/p.entry)}`,'up'));
+  if(lose<risk$*.95)kids.push(el('p',`Leverage is capped at ${Math.floor(lev)}x so liquidation stays beyond the stop, so the loss is smaller than your ${S.risk}% risk.`,'mute'))}
+ const g=E*S.risk/100,need=X=>g>0?Math.ceil(Math.log(X)/Math.log(1+g)):null,months=n=>n==null?'never':perMonth>0?(n/perMonth<24?`${(n/perMonth).toFixed(1)} months`:`${(n/perMonth/12).toFixed(1)} years`):'-';
+ kids.push(el('b','What compounding would take'),el('div',`On the ${A.done.length} candles loaded here (${tf}): ${t.length} trades, ${wins.length} won, average ${E>=0?'+':''}${E.toFixed(2)} times the amount risked per trade, about ${perMonth.toFixed(0)} trades a month.`,E>0?'up':'down'));
+ if(g>0)kids.push(row('To double your capital',`${need(2)} trades · about ${months(need(2))}`),row('To reach 10 times',`${need(10)} trades · about ${months(need(10))}`),row('To reach 10,000 times',`${need(1e4)} trades · about ${months(need(1e4))}`));
+ else kids.push(el('p','On these candles Infinity shows no edge to compound.','down'));
+ kids.push(el('p','These are the best case. They assume the past edge continues and that you never take a larger loss. A 10,000x result is not a realistic plan, and raising the risk to speed it up raises the chance of losing everything.','mute'));
+ out.replaceChildren(...kids);
+}
+setInterval(infPanel,1000);
+/* END-INFINITY-VIEW */
 /* SNIPER-ENGINE */
 /* Sniper: finds traps. A trap is price pushing at least half an average candle through a level where stops and
    breakout orders sit, then closing back. It is traded only in the same direction as the last 24 hours.
@@ -971,6 +1034,7 @@ function makePlans(){
  if(view==='ai')return aiPlans(px);
  if(view==='snipe')return snipePlans(px);
  if(view==='alpha')return alphaPlans(px);
+ if(view==='inf')return infPlans(px);
  if(view==='mine'){const own=mineTrade(px);return{act:own?[own]:[],pend,notes}}
  if(!TRIG.includes(tf))notes.push('Core Setup works on 1m, 3m, 5m and 15m charts only.');
  else if(K){const o=K.o,b=K.box,status=$('cAct').textContent;
@@ -1002,10 +1066,11 @@ function aiPlans(px){
  return{act,pend:[],notes:o?[]:[aiText()]};
 }
 const aiText=()=>`Score ${A.ai.score>0?'+':''}${A.ai.score} of 20. Buy when it reaches +12, sell at −12.`;
-const names={Claude:'◆ Claude setup',Mine:'My trade',Core:'★ Core Setup',Score:'Score setup',Breakout:'Breakout',Sniper:'🎯 Sniper'};
+const names={Claude:'◆ Claude setup',Mine:'My trade',Core:'★ Core Setup',Score:'Score setup',Breakout:'Breakout',Sniper:'🎯 Sniper',Alpha:'α Alpha setup',Infinity:'∞ Infinity setup'};
 function recordOf(name){
  if(name==='Mine')return null;
  if(name==='Sniper')return null;
+ if(name==='Infinity'){const t=A?.inf.trades;return t?[0,t.length,t.filter(x=>x.r>0).length,pct(t.reduce((q,x)=>q*(1+x.r),1)-1)]:null}
  if(name==='Alpha'){const t=A?.al.trades;return t?[0,t.length,t.filter(x=>x.r>0).length,pct(t.reduce((q,x)=>q*(1+x.r),1)-1)]:null}
  if(name==='Claude'){const t=A?.ai.trades;return t?[0,t.length,t.filter(x=>x.r>0).length,pct(t.reduce((q,x)=>q*(1+x.r),1)-1)]:null}
  if(name!=='Breakout')return(name==='Core'?$('cRec'):$('record')).textContent.match(/(\d+) trades, (\d+) won.*?net (\S+)/);
@@ -1026,7 +1091,7 @@ function breakPlan(px,act,pend,notes){
 }
 /* next possible setups: what would trigger each one next */
 function nextSetups(){
- const out=[];if(!A||stale()||!C.length)return out;if(view==='alpha')return[{name:'Alpha',when:alphaText()}];if(view==='snipe')return[{name:'Sniper',when:sniperText()}];if(view==='ai')return[{name:'Claude',when:aiText()}];const n=A.n,atr=A.X.I.atr[n],B=A.brk;
+ const out=[];if(!A||stale()||!C.length)return out;if(view==='alpha')return[{name:'Alpha',when:alphaText()}];if(view==='inf')return[{name:'Infinity',when:infStage().text}];if(view==='snipe')return[{name:'Sniper',when:sniperText()}];if(view==='ai')return[{name:'Claude',when:aiText()}];const n=A.n,atr=A.X.I.atr[n],B=A.brk;
  const side=(d,level,R)=>({d,entry:level,stop:level-d*R,t1:level+d*1.5*R,t2:level+d*3*R});
  out.push({name:'Breakout',when:B.o?'Only after the open Breakout trade ends.':`Needs a ${tf} candle to close past the level.`,sides:[side(1,B.up,Math.max(.5*atr,.0012*B.up)),side(-1,B.down,Math.max(.5*atr,.0012*B.down))]});
  const h=HR.at(-1),now=C.at(-1)[0];
@@ -1058,7 +1123,7 @@ function leadPanel(){
   how=x===now?'The rule is met. Set the stop first.':x!==wait?(x.status.startsWith('SKIP')?'Weak in testing on this chart. Do not take it.':'This trade is already running. Do not join late.'):x.next?`${side} only if a ${tf} candle closes ${where} the entry price.`:`${side} only if price taps the entry and a ${tf} candle confirms.`;
   rows=[cell('Entry',usd(x.entry)),cell('Exit if wrong (stop)',usd(x.stop)),cell('Exit 1: sell half',x.t1==null?'done':usd(x.t1)),cell('Exit 2: close all',usd(x.t2))];
   if(x.d<0)rows[2].firstChild.textContent='Exit 1: buy back half'}
- else if(!off){title=newView()&&A?'WAIT':'NO SETUP YET';how=view==='snipe'&&A?sniperText():view==='alpha'&&A?alphaText():view==='ai'&&A?aiText():'Tap a timeframe on the Chart tab, or wait for the next candle.'}
+ else if(!off){title=newView()&&A?'WAIT':'NO SETUP YET';how=view==='snipe'&&A?sniperText():view==='alpha'&&A?alphaText():view==='inf'&&A?infStage().text:view==='ai'&&A?aiText():'Tap a timeframe on the Chart tab, or wait for the next candle.'}
  const want=x?(x===wait&&x.next?'Next':x.name):null;
  const key=JSON.stringify([title,how,rows.map(r=>r.textContent),a,tf,want]);if(key===leadShown)return;leadShown=key;
  if(stopped())how=`${DONE_TEXT} ${how}`;
@@ -1430,7 +1495,7 @@ function safeTick(){
   if(x.name!=='Mine'&&view!=='mine'&&!muted(x.name)&&s!=null&&x.d*(tick-s)<=0&&x.d*(s-x.stop)>0&&x.d*(tick-x.stop)>0){const key=['safe',x.name,a,tf,x.time].join();if(!told.has(key)){told.add(key);$('banner').textContent=`${names[x.name]}: price reached the safe exit ${usd(s)}. Consider closing. Tap to close.`;$('banner').hidden=false;ring()}}}
 }
 setInterval(safeTick,1000);
-const VERSION='18.12-60';
+const VERSION='18.12-61';
 async function newer(){try{const r=await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'});if(!r.ok)return;const m=(await r.text()).match(/const VERSION='([^']+)'/);if(m&&m[1]!==VERSION)$('update').hidden=false}catch(e){}}
 $('update').onclick=()=>location.replace(location.pathname+'?v='+Date.now());
 setTimeout(newer,3000);setInterval(newer,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)newer()});
@@ -1450,7 +1515,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)keepAwake(
 function ring(){try{if(navigator.audioSession)navigator.audioSession.type='playback';audio=audio||new AudioContext();audio.resume();for(let i=0;i<4;i++){const o=audio.createOscillator(),t=audio.currentTime+i*.25;o.type='square';o.frequency.value=i%2?1320:880;o.connect(audio.destination);o.start(t);o.stop(t+.18)}}catch(e){}navigator.vibrate?.([300,100,300])}
 function silence(){clearInterval(ringing?.timer);ringing=null;$('enter').hidden=true}
 /* which terminal a setup belongs to. Its button keeps a red dot until you open it */
-const TERM={Core:['★ Setup','vCore','core'],Claude:['◆ Claude','vAI','ai'],Sniper:['🎯 Sniper','vSnipe','snipe'],Alpha:['α Alpha','vAlpha','alpha'],Score:['Levels','vMine','mine'],Breakout:['Levels','vMine','mine']};
+const TERM={Core:['★ Setup','vCore','core'],Claude:['◆ Claude','vAI','ai'],Sniper:['🎯 Sniper','vSnipe','snipe'],Alpha:['α Alpha','vAlpha','alpha'],Infinity:['∞ Infinity','vInf','inf'],Score:['Levels','vMine','mine'],Breakout:['Levels','vMine','mine']};
 function markTerm(name){
  const t=TERM[name];if(!t)return;$(t[1]).classList.add('ready');
  const tag=el('div',`Ready on the ${t[0]} terminal`,'where');$('enter').querySelector('h2').after(tag);
@@ -1518,7 +1583,7 @@ function addStrategies(c,run){
 /* END-SNIPER-STRATEGIES */
 /* Sniper terminal: four weeks of candles for each coin and chart length */
 const SNIPE_TF=['15m','30m'],BAR={'15m':9e5,'30m':18e5},snaps={},pending={};
-const newView=()=>view==='ai'||view==='snipe'||view==='alpha';
+const newView=()=>view==='ai'||view==='snipe'||view==='alpha'||view==='inf';
 function sniperLoad(k,tfr){
  const id=k+tfr,have=snaps[id];if(have&&Date.now()<have.next)return Promise.resolve(have);
  return pending[id]||(pending[id]=(async()=>{try{
@@ -1605,8 +1670,8 @@ async function monthOf(k,tfr){
   const older=(await r.json()).map(row).filter(x=>x[0]<c[0][0]);if(!older.length)break;c=older.concat(c)}
  return c.slice(0,-1).slice(-want);
 }
-const histKind=()=>view==='alpha'?'alpha':view==='snipe'?'sniper':view==='ai'?'claude':view==='core'?'core':'mine';
-const HIST_NAME={alpha:'α Alpha',sniper:'🎯 Sniper',claude:'◆ Claude',core:'★ Core Setup',mine:'Score and Breakout'};
+const histKind=()=>view==='inf'?'inf':view==='alpha'?'alpha':view==='snipe'?'sniper':view==='ai'?'claude':view==='core'?'core':'mine';
+const HIST_NAME={inf:'∞ Infinity',alpha:'α Alpha',sniper:'🎯 Sniper',claude:'◆ Claude',core:'★ Core Setup',mine:'Score and Breakout'};
 async function histRun(kind,k,tfr){
  if(kind==='core'&&!TRIG.includes(tfr))return{none:'not used on this length'};
  const c=await monthOf(k,tfr);if(c.length<300)return{none:'not enough candles'};
@@ -1614,6 +1679,7 @@ async function histRun(kind,k,tfr){
  const take=(name,trades)=>trades.forEach(q=>list.push({name,d:q.d,entry:q.entry,at:c[q.i][0]+HIST_BAR[tfr],pct:q.r*100,tfr}));
  if(kind==='core'){const h=await klines(SYM[k],'1h',1000);take('Core',boxRun(c,hourBoxes(h.slice(0,-1))).trades)}
  else if(kind==='claude')take('Claude',aiRun(c,context(c).I).trades);
+ else if(kind==='inf'){const X=context(c),al=alphaRun(c,X.I,['pullback'],ALPHA_OPT);take('Infinity',infinityRun(c,X.I,[aiRun(c,X.I),al,engine(c,X),breakRun(c,X.I.atr)]).trades)}
  else if(kind==='alpha')take('Alpha',alphaRun(c,context(c).I,['pullback'],ALPHA_OPT).trades);
  else if(kind==='mine'){const X=context(c);take('Score',engine(c,X).trades);take('Breakout',breakRun(c,X.I.atr).trades)}
  else addStrategies(c,sniperRun(c,k)).trades.filter(q=>q.r!=null).forEach(q=>list.push({name:q.key2,d:q.d,entry:q.entry,at:c[q.i][0]+HIST_BAR[tfr],pct:q.r*q.R/q.entry*100,tfr}));
@@ -1650,14 +1716,14 @@ function sniperPast(){
 const pastLine=(label,x)=>`${label}: ${x.q.d>0?'BUY':'SELL'} ${usd(x.q.entry)} on ${x.tfr}, ${trapTime(x.at)} · ${x.pct>0?'worked':'failed'} ${x.pct>0?'+':''}${x.pct.toFixed(2)}% · ${x.q.key2}`;
 /* TRADES-TOP */
 /* Top of the Setups tab: this terminal's active trade (or the next plan) and its latest finished trades. */
-const TNAME={core:'★ Setup',ai:'◆ Claude',snipe:'🎯 Sniper',alpha:'α Alpha'};
+const TNAME={core:'★ Setup',ai:'◆ Claude',snipe:'🎯 Sniper',alpha:'α Alpha',inf:'∞ Infinity'};
 const IST=new Intl.DateTimeFormat('en-IN',{timeZone:'Asia/Kolkata',day:'numeric',month:'short',hour:'numeric',minute:'2-digit',hour12:true});
 const istTime=t=>IST.format(new Date(t)).replace(',','').replace(/\b(am|pm)\b/i,m=>m.toUpperCase())+' IST';
 let tradesShown='';
 function tradesPanel(){
  const box=$('tradesBox');if(!box)return;const on=!!TNAME[view];box.hidden=!on;if(!on||page!=='Setups'||!A||!C.length)return;
  const kind=histKind(),px=tick||C.at(-1)[4];histLoad(kind,a);
- const run=makePlans().act.find(x=>x.name!=='Mine'),got=HIST_TF.map(t=>hist[kind+a+t]),plan=run?null:tradePlan(),g=view==='alpha'?alphaStage():null;
+ const run=makePlans().act.find(x=>x.name!=='Mine'),got=HIST_TF.map(t=>hist[kind+a+t]),plan=run?null:tradePlan(),g=view==='alpha'?alphaStage():view==='inf'?infStage():null;
  const pnl=run?run.d*(px-run.entry)/run.entry*100:0;
  const key=JSON.stringify([view,a,tf,run&&[run.status,run.stop,Math.round(pnl*100)],plan&&[Math.round(plan.entry),Math.round(plan.stop)],g?.stage,got.map(x=>x?x.got:0)]);if(key===tradesShown)return;tradesShown=key;
  const row=(k,v,cls)=>{const r=el('div',null,'row between vote');r.append(el('span',k,'mute'),el('b',v,cls));return r};
@@ -1667,7 +1733,7 @@ function tradesPanel(){
   row('Right now',`${plusPct(pnl)} price · about ${plusPct(pnl*100)} of margin at 100x`,tone(pnl)),
   ...run.time?[row('Became active',istTime(run.time+(BAR[tf]||0)))]:[])}
  else{parts.push(el('div','No active trade right now.'));
-  if(plan)parts.push(el('b',`⏳ Next: ${plan.d>0?'BUY':'SELL'} plan${plan.live===false?' (waiting)':''}`,tone(plan.d)),row('Entry',usd(plan.entry)),row('Stop',usd(plan.stop)),row('Targets',`${usd(plan.t1)} / ${usd(plan.t2)}`));
+  if(plan)parts.push(el('b',`⏳ Next: ${plan.d>0?'BUY':'SELL'} plan${plan.live===false?' (waiting)':''}`,tone(plan.d)),row('Entry',usd(plan.entry)),row('Stop',usd(plan.stop)),row('Targets',`${plan.t1==null?'':usd(plan.t1)+' / '}${usd(plan.t2)}`));
   if(g)parts.push(el('div',`${g.stage}${g.tentative?' (tentative)':''}`,'mute'))}
  parts.push(el('div','Previous trades','mute'));
  const all=[];got.forEach(x=>{if(x?.list)all.push(...x.list)});all.sort((p,q)=>q.at-p.at);const seen=new Set();for(let i=all.length-1;i>=0;i--){const k=all[i].d+'|'+all[i].entry;if(seen.has(k))all.splice(i,1);else seen.add(k)}
@@ -1684,7 +1750,7 @@ setInterval(tradesPanel,1000);
 function nextZone(px){
  if(!A||!px||view==='tv'||view==='mine')return null;
  if(view==='snipe')return sniperStory(px).zone||null;
- if(view==='alpha'){const g=alphaStage(),e=A.X.I.e20[A.n],atr=A.X.I.atr[A.n];return{d:g.d,lo:e-.15*atr,hi:e+.15*atr,need:g.text,running:g.stage==='ACTIVE'?`A ${g.d>0?'BUY':'SELL'} signal is already running. Do not join it late.`:''}}
+ if(view==='alpha'||view==='inf'){const g=view==='inf'?infStage():alphaStage(),e=A.X.I.e20[A.n],atr=A.X.I.atr[A.n];return{d:g.d,lo:e-.15*atr,hi:e+.15*atr,need:g.text,running:g.stage==='ACTIVE'?`A ${g.d>0?'BUY':'SELL'} signal is already running. Do not join it late.`:''}}
  const atr=A.X.I.atr[A.n],q=makePlans(),at=(d,p,need)=>({d,lo:p-.15*atr,hi:p+.15*atr,need});
  if(view==='core'){const x=q.pend.find(p=>!p.moving);if(x)return at(x.d,x.entry,x.why);if(!TRIG.includes(tf))return null}
  const run=q.act.find(x=>x.name!=='Mine'),sum=view==='ai'?A.ai.score:A.f.reduce((s,v)=>s+v,0),d=run?run.d:Math.sign(sum)||Math.sign(A.X.I.e20[A.n]-A.X.I.e50[A.n])||1;
@@ -1704,7 +1770,7 @@ function zoneWatch(){
  if(inside&&s.was===false&&Date.now()-s.at>9e5){
   const soon=upcoming(Date.now())[0];
   if(!(soon&&soon.t-Date.now()<=QUIET)&&!ringing){
-   const word=z.d>0?'BUY':'SELL',name={core:'Core',ai:'Claude',snipe:'Sniper',alpha:'Alpha',mine:'Score'}[view];
+   const word=z.d>0?'BUY':'SELL',name={core:'Core',ai:'Claude',snipe:'Sniper',alpha:'Alpha',inf:'Infinity',mine:'Score'}[view];
    if(alarm(1,'zone'+id,z.d>0?'buy':'sell',`AT THE ${word} ZONE`,`${a} · ${tf}`,[`Zone ${usd(z.lo)} – ${usd(z.hi)}`,`Price ${usd(tick)}`],'Get ready. Not an entry yet. '+z.need)){ringing.done=true;markTerm(name);s.at=Date.now()}}}
  s.was=inside;
 }
@@ -1833,7 +1899,7 @@ function claudeBox(px){
 /* END-CLAUDE-PLAN */
 /* NEXT-PLAN */
 /* The trade each signal terminal is in, or is planning, for the green and red boxes on the chart. live: a signal or alert exists. */
-const PLAN_OF={core:'Core',ai:'Claude',snipe:'Sniper',alpha:'Alpha'};
+const PLAN_OF={core:'Core',ai:'Claude',snipe:'Sniper',alpha:'Alpha',inf:'Infinity'};
 let planMemo={};
 function tradePlan(){
  const px=tick||C.at(-1)?.[4],name=PLAN_OF[view],key=[view,a,tf].join();
@@ -1846,7 +1912,7 @@ function tradePlan(){
  else if(wait)v={...wait,live:false};
  else{const z=nextZone(px);
   /* trap or box zone: in at the near edge, stop just past the far edge, targets at 1x (Sniper) or 1.5x, then 2x or 3x the risk */
-  if(z){const atr=A.X.I.atr[A.n],d=z.d,entry=d>0?z.hi:z.lo,far=d>0?z.lo:z.hi,R=view==='alpha'?alphaStop(A.done,A.X.I,A.n,d,'pullback'):Math.max(d*(entry-far)+.25*atr,atr),m=view==='snipe'?[1,2]:[1.5,3];v={d,entry,stop:entry-d*R,t1:entry+d*m[0]*R,t2:entry+d*m[1]*R,live:false}}}
+  if(z){const atr=A.X.I.atr[A.n],d=z.d,entry=d>0?z.hi:z.lo,far=d>0?z.lo:z.hi,R=view==='inf'?2*A.X.I.atr[A.n]:view==='alpha'?alphaStop(A.done,A.X.I,A.n,d,'pullback'):Math.max(d*(entry-far)+.25*atr,atr),m=view==='snipe'?[1,2]:[1.5,3];v={d,entry,stop:entry-d*R,t1:view==='inf'?null:entry+d*m[0]*R,t2:entry+d*(view==='inf'?2:m[1])*R,live:false}}}
  planMemo={key,at:Date.now(),v};return v;
 }
 function planShade(g,Y,X,right){
@@ -1867,14 +1933,15 @@ const SCAN_TF=['15m','30m','1h'];
 function freshSignal(o,n,px){return !!o&&o.i===n-1&&Math.abs(px-o.entry)<=.5*Math.abs(o.entry-o.first)&&o.d*(px-o.stop)>0}
 function scanSetups(c){
  const done=c.slice(0,-1),X=context(done),px=c.at(-1)[4];
- return[['Claude',aiRun(done,X.I).o],['Alpha',alphaRun(done,X.I,['pullback'],ALPHA_OPT).open]]
+ const ai=aiRun(done,X.I),al=alphaRun(done,X.I,['pullback'],ALPHA_OPT);
+ return[['Claude',ai.o],['Alpha',al.open],['Infinity',infinityRun(done,X.I,[ai,al,engine(done,X),breakRun(done,X.I.atr)]).open]]
   .filter(([,o])=>freshSignal(o,done.length,px)).map(([name,o])=>({name,d:o.d,entry:o.entry,stop:o.stop,t1:o.t1,t2:o.t2,time:done[o.i][0]}));
 }
 /* END-SCANNER */
 let scanning=false,scanAt=null,scanBad=false;
 const inTrade=()=>Object.values(store.mine||{}).some(Boolean);
 function openSetup(k,tfr,name){
- silence();tf=tfr;view=name==='Claude'?'ai':name==='Sniper'?'snipe':name==='Alpha'?'alpha':'mine';picked=name;
+ silence();tf=tfr;view=name==='Claude'?'ai':name==='Sniper'?'snipe':name==='Alpha'?'alpha':name==='Infinity'?'inf':'mine';picked=name;
  if(k!==a)$(k==='BTC'?'wBTC':'wXAU').click();else load();
  tab('Chart');
 }
@@ -1891,7 +1958,7 @@ async function scanTraps(){
     const key=['Sniper',k,tfr,d.c[last][0]].join();if(told.has(key)||inTrade()||ringing&&!ringing.done)continue;
     const soon=upcoming(Date.now())[0];if(soon&&soon.t-Date.now()<=QUIET){told.add(key);continue}
     const go=el('button','📈 Open 🎯 Sniper terminal');go.id='eOpen';go.onclick=()=>openSetup(k,tfr,'Sniper');
-    if(alarm(1,key,q.d>0?'buy':'sell',`🎯 ${q.kind?'TRAP SPRUNG':'SNIPER SIGNAL'} · ${q.d>0?'BUY':'SELL'}`,`${k==='XAU'?'Gold':'BTC'} · ${tfr} · ${q.key2}`,[`Entry ${usd(q.entry)}`,`Stop ${usd(q.stop)}`,`TP1 ${usd(q.t1)} · TP2 ${usd(q.t2)}`],
+    if(alarm(1,key,q.d>0?'buy':'sell',`🎯 ${q.kind?'TRAP SPRUNG':'SNIPER SIGNAL'} · ${q.d>0?'BUY':'SELL'}`,`${k==='XAU'?'Gold':'BTC'} · ${tfr} · ${q.key2}`,[`Entry ${usd(q.entry)}`,`Stop ${usd(q.stop)}`,`${q.t1==null?'Target':'TP1 '+usd(q.t1)+' · TP2'} ${usd(q.t2)}`],
      (stopped()?'You have 2 losses today. Skipping this is fine. ':'')+(q.R/q.entry>.006?'At 100x you would be liquidated before this stop. Use 10x or less.':'A rule signal, not a sure win. Set the stop first.'),go)){markTerm('Sniper');told.add(key)}
    }
   }catch(e){}
@@ -1910,7 +1977,7 @@ async function scan(){
     if(soon&&soon.t-Date.now()<=QUIET){told.add(key);$('banner').textContent=`${names[q.name]} signalled on ${k} ${tfr}, but ${soon.name} is close. Do not enter. Tap to close.`;$('banner').hidden=false;continue}
     remember(k,tfr,q);const go=el('button',`📈 Open ${TERM[q.name][0]} terminal`);go.id='eOpen';go.onclick=()=>openSetup(k,tfr,q.name);
     const far=Math.abs(q.entry-q.stop)/q.entry>.006;
-    if(alarm(1,key,q.d>0?'buy':'sell',`SETUP READY · ${q.d>0?'BUY':'SELL'}`,`${k==='XAU'?'Gold':'BTC'} · ${tfr} · ${names[q.name]}`,[`Entry ${usd(q.entry)}`,`Stop ${usd(q.stop)}`,`TP1 ${usd(q.t1)} · TP2 ${usd(q.t2)}`],
+    if(alarm(1,key,q.d>0?'buy':'sell',`SETUP READY · ${q.d>0?'BUY':'SELL'}`,`${k==='XAU'?'Gold':'BTC'} · ${tfr} · ${names[q.name]}`,[`Entry ${usd(q.entry)}`,`Stop ${usd(q.stop)}`,`${q.t1==null?'Target':'TP1 '+usd(q.t1)+' · TP2'} ${usd(q.t2)}`],
      (stopped()?'You have 2 losses today. Skipping this is fine. ':'')+(far?'At 100x you would be liquidated before this stop. Use 10x or less.':'A rule signal, not a sure win. Set the stop first.'),go)){markTerm(q.name);told.add(key);ringing.scan=true;ringing.from=k+tfr}
    }
   }catch(e){bad=true}
@@ -1955,7 +2022,7 @@ function waitLines(c){
  const side=c.d>0?'BUY':'SELL',where=c.d>0?'above':'below';
  const how=c.next?`${side} only if a ${tf} candle closes ${where} ${usd(c.entry)}`:`${side} if price taps ${usd(c.entry)} and a ${tf} candle confirms`;
  const note=c.next?`1H and 4H trend: ${c.lean>0?'up':c.lean<0?'down':'mixed'} · other way: ${c.d>0?'sell below':'buy above'} ${usd(c.other)}${['1m','3m','5m'].includes(tf)?' · breakouts lost on short charts, check 15m':''}`:'Core Setup box for this hour';
- return[el('b',`WAIT · do not enter yet`),el('b',how,tone(c.d)),el('span',`Stop ${usd(c.stop)} · TP1 ${usd(c.t1)} · TP2 ${usd(c.t2)}`),el('span',note)];
+ return[el('b',`WAIT · do not enter yet`),el('b',how,tone(c.d)),el('span',`Stop ${usd(c.stop)} · ${c.t1==null?'Target':'TP1 '+usd(c.t1)+' · TP2'} ${usd(c.t2)}`),el('span',note)];
 }
 function planCard(q,pending){
  const d=el('div',null,'plan '+(q.d>0?'up':'down')),head=el('div',null,'head');head.append(el('span',`${names[q.name]} · ${q.d>0?'BUY':'SELL'}`),el('span',q.status,q.status.startsWith('EXIT')?'down':tone(q.d)));
@@ -2010,10 +2077,13 @@ const PAGES={Chart:$('pChart'),Setups:$('pSetups'),Liq:$('pLiq'),News:$('pNews')
  const aib=el('section',null,'box');aib.id='aiBox';aib.hidden=true;
  const snb=el('section',null,'box');snb.id='snipeBox';snb.hidden=true;
  const alb=el('section',null,'box');alb.id='alphaBox';alb.hidden=true;
+ const ifb=el('section',null,'box');ifb.id='infBox';ifb.hidden=true;
+ {const f=(id,label,k,min,max,step)=>{const w=el('label',label,'mute'),i=document.createElement('input');i.type='number';i.id=id;i.min=min;i.max=max;i.step=step;i.value=infSet()[k];i.style.cssText='width:90px;margin-left:8px';i.onchange=()=>{const v=parseFloat(i.value);if(v>=+min&&v<=+max){store.inf={...infSet(),[k]:v};save();infShown=''}else i.value=infSet()[k]};w.append(i);return w};
+  const head=el('b','∞ Infinity: first signal from four methods'),how=el('p','Takes the first signal from Claude, Alpha, Score or Breakout, one trade at a time. Stop 2 average candles away, one target at twice the risk. Pick your capital and how much one loss may cost, and it sizes each trade.','mute'),form=el('div');form.style.cssText='display:flex;flex-wrap:wrap;gap:10px;margin:8px 0';form.append(f('infCap','Capital $','cap',10,1e7,10),f('infRisk','Risk per trade %','risk',.1,5,.1),f('infLev','Max leverage x','lev',1,100,1));const out=el('div');out.id='infOut';ifb.append(head,how,form,out)}
  const trb=el('section',null,'box');trb.id='tradesBox';trb.hidden=true;
  const hsb=el('section',null,'box');hsb.id='histBox';
  const anb=el('section',null,'box');anb.id='anaBox';anb.hidden=true;
- PAGES.Setups.append(trb,anb,lead,aib,snb,alb,hsb,bxb,$('actBox'),$('myBox'),$('pendBox'),$('nextBox'),$('regime'),warn,size,$('core'),$('bb'),log,alert,journal);
+ PAGES.Setups.append(trb,anb,lead,aib,snb,alb,ifb,hsb,bxb,$('actBox'),$('myBox'),$('pendBox'),$('nextBox'),$('regime'),warn,size,$('core'),$('bb'),log,alert,journal);
  {const n=el('div',null,'mute');n.id='scanNote';n.style.cssText='font-size:11px;margin:6px 2px';lead.after(n);scanNote()}
  setTimeout(scan,4000);setInterval(scan,20000);
  PAGES.Liq.append($('nLiq'),$('liqbook'),$('lc'),real,key,far,pat,mtf);
@@ -2051,6 +2121,7 @@ function chartLine(){
   $('planLine').replaceChildren(el('b',`⏳ NEXT ${z.d>0?'BUY':'SELL'} ZONE ${usd(z.lo)} – ${usd(z.hi)}`,tone(z.d)),el('span',z.need),...z.running?[el('span',z.running)]:[])}}
  if(view==='ai'&&!near&&!off&&A&&px)claudeBox(px);
  if(view==='alpha'&&!near&&!off&&A&&px)alphaTop(px);
+ if(view==='inf'&&!near&&!off&&A&&px)infTop(px);
  if(view==='mine'&&!store.mine?.[a]&&!off&&A){const x=anaNow();if(x){const m=studies();$('planLine').classList.add('story');
   $('planLine').replaceChildren(el('b',`📐 ${tf} · ${x.trend} · ${x.shape}`,tone(x.dir)),el('span',`Following ${lineText(x.follow)}.`),el('span',`${x.chart?x.chart.name:x.candle?x.candle.name:'No clear pattern'} · ${ANA_TF.filter(t=>m[t]).map(t=>t+' '+arrow(m[t].dir)).join('  ')}`))}}
  if(stopped()&&!store.mine?.[a])$('planLine').prepend(el('span',DONE_TEXT,'down'));
@@ -2066,7 +2137,7 @@ function miniMarkets(){
 /* chart toolbar: view, timeframe, full screen; small buttons sit on the chart */
 (()=>{
  const bar=el('div');bar.id='tools';
- for(const [id,label] of [['vCore','★ Setup'],['vAI','◆ Claude'],['vSnipe','🎯 Sniper'],['vAlpha','α Alpha'],['vMine','Levels'],['vTV','TV']]){const b=$(id);b.textContent=label;b.className='v';bar.append(b)}
+ for(const [id,label] of [['vCore','★ Setup'],['vAI','◆ Claude'],['vSnipe','🎯 Sniper'],['vAlpha','α Alpha'],['vInf','∞ Infinity'],['vMine','Levels'],['vTV','TV']]){const b=$(id);b.textContent=label;b.className='v';bar.append(b)}
  const sel=el('select');sel.id='tfSel';sel.setAttribute('aria-label','Timeframe');TF.forEach(([v,l])=>{const o=el('option',l);o.value=v;sel.append(o)});sel.value=tf;sel.onchange=()=>{tf=sel.value;load()};
  const full=el('button','⛶');full.id='full';full.setAttribute('aria-label','Full screen chart');full.onclick=()=>{const on=document.body.classList.toggle('full');full.textContent=on?'✕':'⛶'};
  bar.append(sel,full);$('vrow').replaceWith(bar);
@@ -2121,20 +2192,21 @@ function tvDraw(){
  sc.onerror=()=>{tvKey='';inner.textContent='TradingView did not load. Use the Levels & FVG chart.'};
  box.append(inner,sc);$('tv').replaceChildren(box);
 }
-let proOn=false;
-function theme(on,scope=false,pro=false){
- if(on===lightOn&&scope===scopeOn&&pro===proOn)return;lightOn=on;scopeOn=scope;proOn=pro;document.body.classList.toggle('light',on);document.body.classList.toggle('sniper',scope);document.body.classList.toggle('alpha',pro);
+let proOn='';
+function theme(on,scope=false,pro=''){
+ if(on===lightOn&&scope===scopeOn&&pro===proOn)return;lightOn=on;scopeOn=scope;proOn=pro;document.body.classList.toggle('light',on);document.body.classList.toggle('sniper',scope);document.body.classList.toggle('alpha',pro==='alpha');document.body.classList.toggle('inf',pro==='inf');
  const o={layout:{background:{color:on?'#ffffff':'#080d1f'},textColor:on?'#374151':'#7f8bb0'},grid:{vertLines:{color:on?'rgba(15,23,42,.05)':'rgba(148,163,210,.05)'},horzLines:{color:on?'rgba(15,23,42,.07)':'rgba(148,163,210,.07)'}}};
  if(scope){o.layout={background:{color:'#050a07'},textColor:'#7ea68b'};o.grid={vertLines:{color:'rgba(57,255,136,.07)'},horzLines:{color:'rgba(57,255,136,.09)'}}}
- if(pro){o.layout={background:{color:'#0a0716'},textColor:'#9b8fc8'};o.grid={vertLines:{color:'rgba(150,110,255,.07)'},horzLines:{color:'rgba(150,110,255,.09)'}}}
+ if(pro==='alpha'){o.layout={background:{color:'#0a0716'},textColor:'#9b8fc8'};o.grid={vertLines:{color:'rgba(150,110,255,.07)'},horzLines:{color:'rgba(150,110,255,.09)'}}}
+ if(pro==='inf'){o.layout={background:{color:'#0b0802'},textColor:'#b8a373'};o.grid={vertLines:{color:'rgba(255,190,40,.07)'},horzLines:{color:'rgba(255,190,40,.09)'}}}
  main.applyOptions(o);low.applyOptions(o);S.c.applyOptions(pro?{upColor:'#3be0a0',downColor:'#ff5c7a',wickUpColor:'#3be0a0',wickDownColor:'#ff5c7a'}:scope?{upColor:'#39ff88',downColor:'#ff5c5c',wickUpColor:'#39ff88',wickDownColor:'#ff5c5c'}:on?{upColor:'#089981',downColor:'#e5384f',wickUpColor:'#089981',wickDownColor:'#e5384f'}:{upColor:'#00d9a3',downColor:'#ff4d6d',wickUpColor:'#00d9a3',wickDownColor:'#ff4d6d'});
 }
-function show(v){view=v;document.body.classList.toggle('analysis',v==='mine');const btn={core:'vCore',ai:'vAI',snipe:'vSnipe',mine:'vMine',tv:'vTV',alpha:'vAlpha'}[v];$(btn).classList.remove('ready');theme(v==='ai',v==='snipe',v==='alpha');press($('vSnipe'),v==='snipe');press($('vAlpha'),v==='alpha');if(v==='snipe'){if(!SNIPE_TF.includes(tf)){tf='15m';setTimeout(load,0)}Promise.all(SNIPE_TF.map(t=>sniperLoad(a,t))).then(()=>{if(view==='snipe'){shown='';paint()}}).catch(()=>{})}if(v==='core'){try{audio=audio||new AudioContext()}catch(e){}if(!TRIG.includes(tf)){tf='5m';setTimeout(load,0)}}$('tv').hidden=v!=='tv';$('mine').hidden=v==='tv';$('core').hidden=$('lc').hidden=v!=='core';$('bb').hidden=v==='core'||v==='ai'||v==='snipe'||v==='alpha';$('inds').hidden=v==='core'||v==='ai'||v==='snipe'||v==='alpha';press($('vAI'),v==='ai');press($('vTV'),v==='tv');press($('vMine'),v==='mine');press($('vCore'),v==='core');
+function show(v){view=v;document.body.classList.toggle('analysis',v==='mine');const btn={core:'vCore',ai:'vAI',snipe:'vSnipe',mine:'vMine',tv:'vTV',alpha:'vAlpha',inf:'vInf'}[v];$(btn).classList.remove('ready');theme(v==='ai',v==='snipe',v==='alpha'?'alpha':v==='inf'?'inf':'');press($('vSnipe'),v==='snipe');press($('vAlpha'),v==='alpha');press($('vInf'),v==='inf');if(v==='snipe'){if(!SNIPE_TF.includes(tf)){tf='15m';setTimeout(load,0)}Promise.all(SNIPE_TF.map(t=>sniperLoad(a,t))).then(()=>{if(view==='snipe'){shown='';paint()}}).catch(()=>{})}if(v==='core'){try{audio=audio||new AudioContext()}catch(e){}if(!TRIG.includes(tf)){tf='5m';setTimeout(load,0)}}$('tv').hidden=v!=='tv';$('mine').hidden=v==='tv';$('core').hidden=$('lc').hidden=v!=='core';$('bb').hidden=v==='core'||v==='ai'||v==='snipe'||v==='alpha'||v==='inf';$('inds').hidden=v==='core'||v==='ai'||v==='snipe'||v==='alpha'||v==='inf';press($('vAI'),v==='ai');press($('vTV'),v==='tv');press($('vMine'),v==='mine');press($('vCore'),v==='core');
  if(v==='core')setTimeout(()=>{market().then(liqPanel);heat()},100);
  if(v==='tv')tvDraw();else{autoFit();paint();setTimeout(()=>{if(C.length)main.timeScale().setVisibleLogicalRange(range())},80)}}
 // fingers on the chart belong to the chart, not to the page
 for(const t of ['touchmove','gesturestart','gesturechange'])$('chartwrap').addEventListener(t,e=>e.preventDefault(),{passive:false});
-$('vTV').onclick=()=>show('tv');$('vMine').onclick=()=>show('mine');$('vCore').onclick=()=>show('core');$('vAI').onclick=()=>show('ai');$('vSnipe').onclick=()=>show('snipe');$('vAlpha').onclick=()=>show('alpha');
+$('vTV').onclick=()=>show('tv');$('vMine').onclick=()=>show('mine');$('vCore').onclick=()=>show('core');$('vAI').onclick=()=>show('ai');$('vSnipe').onclick=()=>show('snipe');$('vAlpha').onclick=()=>show('alpha');$('vInf').onclick=()=>show('inf');
 async function load(){$('banner').hidden=true;onChart=null;if(newsSeen)newsWidgets();K=null;mkt={};book=null;$('cRec').textContent=$('record').textContent='';setTimeout(depth,300);setTimeout(()=>market().then(liqPanel),1500);autoFit();tvDraw();
  const g=++gen;if(ws){ws.close();ws=null}C=[];D=[];HR=[];HT={W:[],M:[],H4:[]};M={};A=null;tick=null;fail='';flow=[];lastMsg=0;$('price').textContent='–';$('chg').textContent='';
  S.c.setData([]);S.c.setMarkers([]);[S.vol,S.e20,S.e50,S.bu,S.bl,S.vw,P.h,P.a,P.b].forEach(s=>s.setData([]));lines.forEach(l=>S.c.removePriceLine(l));lines=[];panels();
