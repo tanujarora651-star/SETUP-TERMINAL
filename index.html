@@ -1498,7 +1498,7 @@ function safeTick(){
   if(x.name!=='Mine'&&view!=='mine'&&!muted(x.name)&&s!=null&&x.d*(tick-s)<=0&&x.d*(s-x.stop)>0&&x.d*(tick-x.stop)>0){const key=['safe',x.name,a,tf,x.time].join();if(!told.has(key)){told.add(key);$('banner').textContent=`${names[x.name]}: price reached the safe exit ${usd(s)}. Consider closing. Tap to close.`;$('banner').hidden=false;ring()}}}
 }
 setInterval(safeTick,1000);
-const VERSION='18.12-69';
+const VERSION='18.12-70';
 async function newer(){try{const r=await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'});if(!r.ok)return;const m=(await r.text()).match(/const VERSION='([^']+)'/);if(m&&m[1]!==VERSION)$('update').hidden=false}catch(e){}}
 $('update').onclick=()=>location.replace(location.pathname+'?v='+Date.now());
 setTimeout(newer,3000);setInterval(newer,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)newer()});
@@ -1952,6 +1952,23 @@ function anaDraw(g,Y,X,right){
  for(const[t,color,name]of[[x.res,'#ff7d93','Resistance line'],[x.sup,'#3fe0b5','Support line']]){if(!t)continue;const x1=X(t.a.i),x2=X(end),y1=Y(t.a.p),y2=Y(t.at(end));if([x1,x2,y1,y2].some(v=>v==null))continue;
   g.strokeStyle=color;g.lineWidth=t===x.follow?2.5:1.5;g.beginPath();g.moveTo(x1,y1);g.lineTo(x2,y2);g.stroke();g.fillStyle=color;for(const v of t.pts||[]){const dx=X(v.i),dy=Y(v.p);if(dx!=null&&dy!=null){g.beginPath();g.arc(dx,dy,3.5,0,7);g.fill()}}
   const tx=right*.62,i=C.length-10,ty=Y(t.at(i));if(ty!=null){g.lineWidth=3;g.strokeStyle=HALO();g.strokeText(name,tx,ty-4);g.fillStyle=color;g.fillText(name,tx,ty-4)}}
+ g.restore();
+ anaHigher(g,Y,X,right);
+}
+/* the same reading on the longer timeframes, drawn on this chart in their own colour, so you see each timeframe's lines and patterns */
+const TF_MS={'5m':3e5,'15m':9e5,'30m':18e5,'1h':36e5,'4h':144e5,'1d':864e5},TF_COL={'15m':'#35d6ff','30m':'#b794ff','1h':'#ffb000','4h':'#ff9f5a','1d':'#e8ecf8'};
+function anaHigher(g,Y,X,right){
+ const ms=TF_MS[tf];if(!ms||!C.length)return;const m=studies(),t0=C[0][0],lx=i=>X((i-t0)/ms),H=g.canvas?g.canvas.clientHeight:600;let row=0;
+ g.save();g.font='700 9px system-ui,sans-serif';
+ for(const t of ['15m','30m','1h','4h','1d']){if(TF_MS[t]<=ms||!m[t])continue;const v=m[t],raw=M[t],col=TF_COL[t];if(!raw?.length)continue;
+  const T=i=>i<raw.length?raw[i][0]:raw.at(-1)[0]+(i-raw.length+1)*TF_MS[t],pt=(i,p)=>[lx(T(i)),Y(p)],ok=q=>q.every(z=>z!=null&&isFinite(z));let shown=0;
+  g.strokeStyle=col;g.fillStyle=col;g.lineWidth=1.4;g.setLineDash([6,4]);
+  for(const[ln,nm]of[[v.res,'resistance'],[v.sup,'support']]){if(!ln)continue;const e=raw.length+6,[x1,y1]=pt(ln.a.i,ln.a.p),[x2,y2]=pt(e,ln.at(e));if(!ok([x1,y1,x2,y2]))continue;
+   if(Math.max(y1,y2)<0||Math.min(y1,y2)>H)continue;g.beginPath();g.moveTo(x1,y1);g.lineTo(x2,y2);g.stroke();shown++;
+   const ty=Y(ln.at(raw.length-1));if(ty!=null&&ty>10&&ty<H-30){g.setLineDash([]);g.lineWidth=3;g.strokeStyle=HALO();g.strokeText(`${t} ${nm}`,Math.max(4,right-84),ty-3);g.fillText(`${t} ${nm}`,Math.max(4,right-84),ty-3);g.strokeStyle=col;g.lineWidth=1.4;g.setLineDash([6,4])}}
+  const ch=v.chart;if(ch){g.setLineDash([]);g.lineWidth=2;for(const[u,w]of ch.lines){const[x1,y1]=pt(u[0],u[1]),[x2,y2]=pt(w[0],w[1]);if(!ok([x1,y1,x2,y2]))continue;g.beginPath();g.moveTo(x1,y1);g.lineTo(x2,y2);g.stroke();shown++}
+   const f=ch.lines[0],[fx,fy]=pt(f[0][0],f[0][1]);if(ok([fx,fy])){g.lineWidth=3;g.strokeStyle=HALO();const lab=`${t} ${ch.name} · ${ch.bias}`,yy=Math.max(14,Math.min(H-40,fy-8));g.strokeText(lab,Math.max(4,Math.min(right-150,fx)),yy);g.fillText(lab,Math.max(4,Math.min(right-150,fx)),yy)}}
+  g.setLineDash([])}
  g.restore();
 }
 let anaShown='';
