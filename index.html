@@ -638,7 +638,7 @@ function alphaRun(c,I,fams,o){
 const ALPHA_OPT={adx:22,vol:1.2};
 function alphaState(){const P=A.al.P,I=A.X.I,i=A.n,cl=I.cl[i],up=cl>P.e200[i]&&I.e50[i]>P.e200[i]&&P.e200[i]>P.e200[i-10],dn=cl<P.e200[i]&&I.e50[i]<P.e200[i]&&P.e200[i]<P.e200[i-10];return{up,dn,d:up?1:dn?-1:0,adx:P.adx[i],trending:P.adx[i]>=ALPHA_OPT.adx}}
 function alphaStage(){
- const st=alphaState(),I=A.X.I,P=A.al.P,c=A.done,n=A.n,cl=I.cl[n],run=A.al.open&&makePlans().act.some(x=>x.name==='Alpha');
+ const st=alphaState(),I=A.X.I,P=A.al.P,c=A.done,n=A.n,cl=I.cl[n],run=!!A.al.open&&store.exits?.[exitKey('Alpha',A.done[A.al.open.i][0])]==null;
  const d=st.d||Math.sign(cl-P.e200[n])||1;let touched=false;for(let j=n-6;j<n;j++)if(d>0?c[j][3]<=I.e20[j]:c[j][2]>=I.e20[j])touched=true;
  const back=d>0?cl>I.e20[n]&&cl>c[n][1]:cl<I.e20[n]&&cl<c[n][1],mom=d>0?I.rsi[n]>42&&I.rsi[n]<66&&I.hist[n]>I.hist[n-1]:I.rsi[n]<58&&I.rsi[n]>34&&I.hist[n]<I.hist[n-1];
  const word=d>0?'BUY':'SELL',e200=usd(P.e200[n]);let stage,text;
@@ -707,7 +707,7 @@ function infinityRun(c,I,runs){
 /* INFINITY-VIEW */
 const infRuns=()=>[A.ai,A.al,A.e,A.brk];
 function infStage(){
- const run=A.inf.open&&makePlans().act.some(x=>x.name==='Infinity'),sc=A.ai.score,al=alphaStage(),I=A.X.I,n=A.n,cl=I.cl[n];
+ const run=!!A.inf.open&&store.exits?.[exitKey('Infinity',A.done[A.inf.open.i][0])]==null,sc=A.ai.score,al=alphaStage(),I=A.X.I,n=A.n,cl=I.cl[n];
  const d=Math.sign(sc)||(al.st.d?al.d:0)||Math.sign(cl-A.al.P.e200[n])||1,word=d>0?'BUY':'SELL';
  if(run)return{stage:'ACTIVE',d,text:'A trade is running.'};
  const near=Math.abs(sc)>=8||al.stage==='ABOUT TO ACTIVATE';
@@ -1495,7 +1495,7 @@ function safeTick(){
   if(x.name!=='Mine'&&view!=='mine'&&!muted(x.name)&&s!=null&&x.d*(tick-s)<=0&&x.d*(s-x.stop)>0&&x.d*(tick-x.stop)>0){const key=['safe',x.name,a,tf,x.time].join();if(!told.has(key)){told.add(key);$('banner').textContent=`${names[x.name]}: price reached the safe exit ${usd(s)}. Consider closing. Tap to close.`;$('banner').hidden=false;ring()}}}
 }
 setInterval(safeTick,1000);
-const VERSION='18.12-63';
+const VERSION='18.12-64';
 async function newer(){try{const r=await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'});if(!r.ok)return;const m=(await r.text()).match(/const VERSION='([^']+)'/);if(m&&m[1]!==VERSION)$('update').hidden=false}catch(e){}}
 $('update').onclick=()=>location.replace(location.pathname+'?v='+Date.now());
 setTimeout(newer,3000);setInterval(newer,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)newer()});
