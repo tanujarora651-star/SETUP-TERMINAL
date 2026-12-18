@@ -449,11 +449,12 @@ function overlay(){
   if(K.ob)area(K.ob.i,end,K.ob.lo,K.ob.hi,'rgba(74,144,226,.10)',K.ob.d>0?'#00d9a3':'#ff4d6d',K.ob.d>0?'Bullish OB':'Bearish OB');}
   const per=HR_MS/(C.at(-1)[0]-C.at(-2)[0]);K.boxes.slice(-9).forEach(b=>area(b.i,b.i+per,b.bot,b.top,'rgba(255,209,102,.20)','#ffd166',b===K.box?'hour box':null,b.mid));
  }priceTags(g,Y,right);zoneDraw(g,Y,right,Hh);liqTags(g,Y);g.restore();return}
- if(on.FVG)A.X.z.filter(z=>z.end==null).slice(-8).forEach(z=>{const x=X(z.i),y1=Y(z.hi),y2=Y(z.lo);if(x==null||y1==null||y2==null)return;g.fillStyle=z.d>0?'rgba(14,203,129,.17)':'rgba(246,70,93,.17)';g.fillRect(x,y1,right-x,Math.max(1,y2-y1));g.fillStyle=z.d>0?'#0ecb81':'#f6465d';g.fillText('FVG',Math.max(2,x),y1+9)});
- if(on.Patterns){const p=A.pats.find(q=>q.lines.length);if(p){g.strokeStyle='#35d6ff';g.lineWidth=2;p.lines.forEach(([u,v])=>{const x1=X(u[0]),x2=X(v[0]),y1=Y(u[1]),y2=Y(v[1]);if([x1,x2,y1,y2].some(q=>q==null))return;g.beginPath();g.moveTo(x1,y1);g.lineTo(x2,y2);g.stroke()});g.fillStyle='#35d6ff';g.fillText(p.name,8,52)}}
- if(on.Liquidations)liqs.filter(q=>q.k===a).forEach(q=>{let i=C.length-1;while(i>0&&C[i][0]>q.t)i--;const x=X(i),y=Y(q.p);if(x==null||y==null)return;g.fillStyle=q.long?'rgba(246,70,93,.7)':'rgba(14,203,129,.7)';g.beginPath();g.arc(x,y,Math.min(14,2+Math.sqrt(q.usd)/80),0,7);g.fill()});
+ if(on.FVG)A.X.z.filter(z=>z.end==null).slice(-8).filter(z=>view!=='mine'||Math.abs((z.lo+z.hi)/2-C.at(-1)[4])<6*A.X.I.atr[A.n]).sort((u,v)=>view==='mine'?Math.abs((u.lo+u.hi)/2-C.at(-1)[4])-Math.abs((v.lo+v.hi)/2-C.at(-1)[4]):0).slice(0,view==='mine'?3:8).forEach(z=>{const x=X(z.i),y1=Y(z.hi),y2=Y(z.lo);if(x==null||y1==null||y2==null)return;g.fillStyle=z.d>0?'rgba(14,203,129,.17)':'rgba(246,70,93,.17)';g.fillRect(x,y1,right-x,Math.max(1,y2-y1));g.fillStyle=z.d>0?'#0ecb81':'#f6465d';g.fillText('FVG',Math.max(2,x),y1+9)});
+ if(on.Patterns){const p=A.pats.find(q=>q.lines.length);if(p){g.strokeStyle='#35d6ff';g.lineWidth=2;p.lines.forEach(([u,v])=>{const x1=X(u[0]),x2=X(v[0]),y1=Y(u[1]),y2=Y(v[1]);if([x1,x2,y1,y2].some(q=>q==null))return;g.beginPath();g.moveTo(x1,y1);g.lineTo(x2,y2);g.stroke()});g.fillStyle='#35d6ff';const pts=p.lines.flat().filter(v=>X(v[0])!=null);for(const v of pts.slice(0,6)){const dx=X(v[0]),dy=Y(v[1]);if(dy!=null){g.beginPath();g.arc(dx,dy,3.5,0,7);g.fill()}}
+  const f=p.lines[0],lx=Math.max(4,Math.min(right-120,(X(f[0][0])+X(f[1][0]))/2-40)),ly=Math.max(14,Math.min(Hh-40,Y((f[0][1]+f[1][1])/2)+(p.bias.startsWith('Bull')?16:-8))),lab=p.name+' · '+p.bias;g.font='700 10px system-ui,sans-serif';g.lineWidth=3;g.strokeStyle=HALO();g.strokeText(lab,lx,ly);g.fillText(lab,lx,ly);g.font='9px system-ui,sans-serif'}}
+ if(on.Liquidations&&view!=='mine')liqs.filter(q=>q.k===a).forEach(q=>{let i=C.length-1;while(i>0&&C[i][0]>q.t)i--;const x=X(i),y=Y(q.p);if(x==null||y==null)return;g.fillStyle=q.long?'rgba(246,70,93,.7)':'rgba(14,203,129,.7)';g.beginPath();g.arc(x,y,Math.min(14,2+Math.sqrt(q.usd)/80),0,7);g.fill()});
  if(view==='mine')anaDraw(g,Y,X,right);
- priceTags(g,Y,right);zoneDraw(g,Y,right,Hh);liqTags(g,Y);g.restore();
+ priceTags(g,Y,right);zoneDraw(g,Y,right,Hh);if(view!=='mine')liqTags(g,Y);g.restore();
 }
 
 /* panels */
@@ -1497,7 +1498,7 @@ function safeTick(){
   if(x.name!=='Mine'&&view!=='mine'&&!muted(x.name)&&s!=null&&x.d*(tick-s)<=0&&x.d*(s-x.stop)>0&&x.d*(tick-x.stop)>0){const key=['safe',x.name,a,tf,x.time].join();if(!told.has(key)){told.add(key);$('banner').textContent=`${names[x.name]}: price reached the safe exit ${usd(s)}. Consider closing. Tap to close.`;$('banner').hidden=false;ring()}}}
 }
 setInterval(safeTick,1000);
-const VERSION='18.12-67';
+const VERSION='18.12-68';
 async function newer(){try{const r=await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'});if(!r.ok)return;const m=(await r.text()).match(/const VERSION='([^']+)'/);if(m&&m[1]!==VERSION)$('update').hidden=false}catch(e){}}
 $('update').onclick=()=>location.replace(location.pathname+'?v='+Date.now());
 setTimeout(newer,3000);setInterval(newer,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)newer()});
@@ -1876,9 +1877,18 @@ const muted=name=>name==='Score'||name==='Breakout';
 function adxOf(c){let tr=0,p=0,m=0,x=0;for(let i=1;i<c.length;i++){const[,,h,l]=c[i],q=c[i-1],up=h-q[2],dn=q[3]-l;tr+=(Math.max(h-l,Math.abs(h-q[4]),Math.abs(l-q[4]))-tr)/14;p+=((up>dn&&up>0?up:0)-p)/14;m+=((dn>up&&dn>0?dn:0)-m)/14;const a1=tr?p/tr:0,b=tr?m/tr:0;x+=((a1+b?100*Math.abs(a1-b)/(a1+b):0)-x)/14}return x}
 /* a trend line runs through the last two swing highs (resistance) or lows (support) */
 function trendLine(c,list,atr,hi){
- if(list.length<2)return null;const[p,q]=list.slice(-2),slope=(q.p-p.p)/(q.i-p.i),at=i=>q.p+slope*(i-q.i),n=c.length-1,px=c[n][4];
- const touches=list.filter(v=>v.i>=p.i-60&&Math.abs(v.p-at(v.i))<.35*atr).length;
- return{a:p,b:q,now:at(n),at,hi,dir:Math.abs(slope)<.03*atr?0:Math.sign(slope),touches,broken:hi?px>at(n):px<at(n)};
+ /* only a line that price has respected counts: no candle body may close beyond it and no wick may poke far through it (the last 2 candles may, that is a break) */
+ const n=c.length-1,pv=list.slice(-7);let best=null;
+ for(let x=0;x<pv.length-1;x++)for(let y=x+1;y<pv.length;y++){
+  const p=pv[x],q=pv[y];if(q.i-p.i<8)continue;const slope=(q.p-p.p)/(q.i-p.i),at=i=>q.p+slope*(i-q.i);let bad=0;
+  for(let i=p.i+1;i<=n-2&&!bad;i++){const k=c[i],body=hi?Math.max(k[1],k[4])-at(i):at(i)-Math.min(k[1],k[4]),wick=hi?k[2]-at(i):at(i)-k[3];if(body>.1*atr||wick>.5*atr)bad=1}
+  if(bad)continue;
+  const pts=list.filter(v=>v.i>=p.i&&Math.abs(v.p-at(v.i))<.3*atr);
+  const score=pts.length*3+Math.min(6,(n-p.i)/25)+(n-q.i<40?2:0);
+  if(!best||score>best.score)best={a:p,b:q,at,pts,score,slope}}
+ if(!best||best.pts.length<2)return null;
+ const at=best.at,px=c[n][4];
+ return{a:best.a,b:best.b,now:at(n),at,hi,pts:best.pts,dir:Math.abs(best.slope)<.03*atr?0:Math.sign(best.slope),touches:best.pts.length,broken:hi?px>at(n):px<at(n)};
 }
 function study(c){
  if(!c||c.length<60)return null;
@@ -1908,8 +1918,8 @@ const bigPicture=m=>{const b=['1h','4h','1d'].filter(t=>m[t]),up=b.filter(t=>m[t
 function anaDraw(g,Y,X,right){
  const x=anaNow();if(!x)return;const end=C.length+6;
  g.save();g.font='700 9px system-ui,sans-serif';
- for(const[t,color,name]of[[x.res,'#ff7d93','TREND RESISTANCE'],[x.sup,'#3fe0b5','TREND SUPPORT']]){if(!t)continue;const x1=X(t.a.i),x2=X(end),y1=Y(t.a.p),y2=Y(t.at(end));if([x1,x2,y1,y2].some(v=>v==null))continue;
-  g.strokeStyle=color;g.lineWidth=t===x.follow||x.follow?.a===t.a&&x.follow.hi===t.hi?2.5:1.5;g.beginPath();g.moveTo(x1,y1);g.lineTo(x2,y2);g.stroke();
+ for(const[t,color,name]of[[x.res,'#ff7d93','Resistance line'],[x.sup,'#3fe0b5','Support line']]){if(!t)continue;const x1=X(t.a.i),x2=X(end),y1=Y(t.a.p),y2=Y(t.at(end));if([x1,x2,y1,y2].some(v=>v==null))continue;
+  g.strokeStyle=color;g.lineWidth=t===x.follow?2.5:1.5;g.beginPath();g.moveTo(x1,y1);g.lineTo(x2,y2);g.stroke();g.fillStyle=color;for(const v of t.pts||[]){const dx=X(v.i),dy=Y(v.p);if(dx!=null&&dy!=null){g.beginPath();g.arc(dx,dy,3.5,0,7);g.fill()}}
   const tx=right*.62,i=C.length-10,ty=Y(t.at(i));if(ty!=null){g.lineWidth=3;g.strokeStyle=HALO();g.strokeText(name,tx,ty-4);g.fillStyle=color;g.fillText(name,tx,ty-4)}}
  g.restore();
 }
