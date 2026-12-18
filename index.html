@@ -635,7 +635,19 @@ function alphaRun(c,I,fams,o){
 /* ALPHA-VIEW */
 const ALPHA_OPT={adx:22,vol:1.2};
 function alphaState(){const P=A.al.P,I=A.X.I,i=A.n,cl=I.cl[i],up=cl>P.e200[i]&&I.e50[i]>P.e200[i]&&P.e200[i]>P.e200[i-10],dn=cl<P.e200[i]&&I.e50[i]<P.e200[i]&&P.e200[i]<P.e200[i-10];return{up,dn,d:up?1:dn?-1:0,adx:P.adx[i],trending:P.adx[i]>=ALPHA_OPT.adx}}
-function alphaText(){const s=alphaState();return s.d&&s.trending?`${s.d>0?'Uptrend':'Downtrend'}, ADX ${Math.round(s.adx)}. Waiting for a pullback to the 20 EMA, then a candle closing back ${s.d>0?'above':'below'} it.`:s.d?`${s.d>0?'Uptrend':'Downtrend'} but weak (ADX ${Math.round(s.adx)}, needs ${ALPHA_OPT.adx}). Alpha stands aside.`:`No clear big trend (200 and 50 EMA disagree). Alpha stands aside.`}
+function alphaStage(){
+ const st=alphaState(),I=A.X.I,P=A.al.P,c=A.done,n=A.n,cl=I.cl[n],run=A.al.open&&makePlans().act.some(x=>x.name==='Alpha');
+ const d=st.d||Math.sign(cl-P.e200[n])||1;let touched=false;for(let j=n-6;j<n;j++)if(d>0?c[j][3]<=I.e20[j]:c[j][2]>=I.e20[j])touched=true;
+ const back=d>0?cl>I.e20[n]&&cl>c[n][1]:cl<I.e20[n]&&cl<c[n][1],mom=d>0?I.rsi[n]>42&&I.rsi[n]<66&&I.hist[n]>I.hist[n-1]:I.rsi[n]<58&&I.rsi[n]>34&&I.hist[n]<I.hist[n-1];
+ const word=d>0?'BUY':'SELL',e200=usd(P.e200[n]);let stage,text;
+ if(run){stage='ACTIVE';text='A trade is running.'}
+ else if(st.d&&st.trending&&touched){stage='ABOUT TO ACTIVATE';text=`Pullback is done. ${word} when a candle closes ${d>0?'above':'below'} the 20 EMA with RSI and MACD agreeing (${back?'candle ok':'candle not yet'}, ${mom?'momentum ok':'momentum not yet'}).`}
+ else if(st.d&&st.trending){stage='WAIT';text=`${d>0?'Uptrend':'Downtrend'}, ADX ${Math.round(st.adx)}. ${word} only after price pulls back to the 20 EMA ${usd(I.e20[n])} and a candle closes back ${d>0?'above':'below'} it.`}
+ else if(st.d){stage='WATCHING';text=`${d>0?'Uptrend':'Downtrend'} but weak (ADX ${Math.round(st.adx)}, needs ${ALPHA_OPT.adx}). Planning a ${word} if trend strength returns.`}
+ else{stage='WATCHING';text=`No clear big trend (200 EMA ${e200}, 50 EMA ${usd(I.e50[n])}). Tentative ${word} plan: ${d>0?'buy dips':'sell bounces'} only once the 200 and 50 EMA agree and ADX reaches ${ALPHA_OPT.adx}.`}
+ return{stage,d,text,tentative:!(st.d&&st.trending),touched,back,mom,st};
+}
+const alphaText=()=>alphaStage().text;
 /* leverage: liquidation sits about (100 / leverage - 0.5)% away. Keep it 1.3 times past the stop. */
 const alphaLev=pct=>Math.max(1,Math.min(100,Math.floor(100/(1.3*pct+.5))));
 function alphaPlans(px){
@@ -646,11 +658,12 @@ function alphaPlans(px){
  return{act,pend:[],notes:o?[]:[alphaText()]};
 }
 function alphaTop(px){
- if(store.mine?.[a]||!A)return;const run=makePlans().act.find(x=>x.name==='Alpha'),s=alphaState(),p=run||tradePlan();
+ if(store.mine?.[a]||!A)return;const run=makePlans().act.find(x=>x.name==='Alpha'),g=alphaStage(),p=run||tradePlan(),word=g.d>0?'BUY':'SELL';
  $('planLine').classList.add('story');const kids=[];
- kids.push(el('b',run?`α ${run.status}`:p?`⏳ α WAIT · ${p.d>0?'BUY':'SELL'} pullback`:'⏳ α STAND ASIDE',run||p?tone(p.d):'mute'));
- if(p){const pct=Math.abs(p.entry-(p.first??p.stop))/p.entry*100;kids.push(el('span',`${run?'':'Plan: '}Entry ${usd(p.entry)} · Stop ${usd(p.stop)} · TP ${p.t1==null?'':usd(p.t1)+' / '}${usd(p.t2)}`));kids.push(el('span',`Stop is ${pct.toFixed(2)}% away. Leverage up to about ${alphaLev(pct)}x keeps liquidation beyond it.`))}
- kids.push(el('span',run?(run.status.startsWith('ENTER')?'Signal is on. Set the stop first.':'Already running. Do not join late.'):alphaText()));
+ const title=g.stage==='ACTIVE'?`🟢 α ${run?.status||'ACTIVE'}`:g.stage==='ABOUT TO ACTIVATE'?`🟡 α ABOUT TO ACTIVATE · ${word}`:g.stage==='WAIT'?`⏳ α WAIT · ${word} pullback`:`👀 α WATCHING · tentative ${word}`;
+ kids.push(el('b',title,tone(g.d)));
+ if(p){const pct=Math.abs(p.entry-(p.first??p.stop))/p.entry*100;kids.push(el('span',`${run?'':g.tentative?'Tentative plan: ':'Plan: '}Entry ${usd(p.entry)} · Stop ${usd(p.stop)} · TP ${p.t1==null?'':usd(p.t1)+' / '}${usd(p.t2)}`));kids.push(el('span',`Stop ${pct.toFixed(2)}% away. Leverage up to about ${alphaLev(pct)}x keeps liquidation beyond it.`))}
+ kids.push(el('span',run?(run.status.startsWith('ENTER')?'Signal is on. Set the stop first.':'Already running. Do not join late.'):g.text));
  $('planLine').replaceChildren(...kids);
 }
 let alphaShown='';
@@ -665,9 +678,9 @@ function alphaPanel(){
   ['Back in trend',s.d&&back,`Candle closes ${d>0?'above':'below'} the 20 EMA in the trend direction`],
   ['Momentum',s.d&&mom,`RSI ${Math.round(I.rsi[i])}, MACD ${d>0?'rising':'falling'}`]];
  const t=A.al.trades,won=t.filter(x=>x.r>0).length,pnl=(t.reduce((q,x)=>q*(1+x.r),1)-1)*100,R=alphaStop(c,I,i,d,'pullback'),pct=R/cl*100;
- const key=JSON.stringify([rows.map(r=>!!r[1]),a,tf,t.length,Math.round(pnl*100),pct.toFixed(2),Math.round(s.adx)]);if(key===alphaShown)return;alphaShown=key;
+ const key=JSON.stringify([alphaStage().stage,rows.map(r=>!!r[1]),a,tf,t.length,Math.round(pnl*100),pct.toFixed(2),Math.round(s.adx)]);if(key===alphaShown)return;alphaShown=key;
  const list=rows.map(([k,ok,why])=>{const r=el('div',null,'row between vote'),l=el('span');l.append(el('b',k),el('div',why,'mute'));r.append(l,el('b',ok?'✓':'✗',ok?'up':'mute'));return r});
- box.replaceChildren(el('b','α Alpha: pullback in a trend'),el('div',alphaText(),'mute'),...list,
+ const g=alphaStage();box.replaceChildren(el('b','α Alpha: pullback in a trend'),el('b',`Now: ${g.stage}${g.tentative&&g.stage!=='ACTIVE'?' (tentative)':''}`,tone(g.d)),el('div',g.text,'mute'),...list,
   el('div',`A buy or sell signal needs all five ticks. Stop about ${pct.toFixed(2)}% away. At that distance, leverage up to about ${alphaLev(pct)}x keeps liquidation beyond the stop.`),
   el('div',`On the candles loaded here (${tf}): ${t.length} trades, ${won} won, ${pnl>=0?'+':''}${pnl.toFixed(1)}% after fees, no leverage.`,pnl>=0?'up':'down'),
   el('p','Alpha takes few trades, so these figures are a small sample. Tested on past data only. Nothing here guarantees profit.','mute'));
@@ -1417,7 +1430,7 @@ function safeTick(){
   if(x.name!=='Mine'&&view!=='mine'&&!muted(x.name)&&s!=null&&x.d*(tick-s)<=0&&x.d*(s-x.stop)>0&&x.d*(tick-x.stop)>0){const key=['safe',x.name,a,tf,x.time].join();if(!told.has(key)){told.add(key);$('banner').textContent=`${names[x.name]}: price reached the safe exit ${usd(s)}. Consider closing. Tap to close.`;$('banner').hidden=false;ring()}}}
 }
 setInterval(safeTick,1000);
-const VERSION='18.12-57';
+const VERSION='18.12-58';
 async function newer(){try{const r=await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'});if(!r.ok)return;const m=(await r.text()).match(/const VERSION='([^']+)'/);if(m&&m[1]!==VERSION)$('update').hidden=false}catch(e){}}
 $('update').onclick=()=>location.replace(location.pathname+'?v='+Date.now());
 setTimeout(newer,3000);setInterval(newer,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)newer()});
@@ -1642,7 +1655,7 @@ const pastLine=(label,x)=>`${label}: ${x.q.d>0?'BUY':'SELL'} ${usd(x.q.entry)} o
 function nextZone(px){
  if(!A||!px||view==='tv'||view==='mine')return null;
  if(view==='snipe')return sniperStory(px).zone||null;
- if(view==='alpha'){const s=alphaState();if(!s.d||!s.trending)return null;const e=A.X.I.e20[A.n],atr=A.X.I.atr[A.n],run=makePlans().act.find(x=>x.name==='Alpha');return{d:s.d,lo:e-.15*atr,hi:e+.15*atr,need:alphaText(),running:run?`A ${run.d>0?'BUY':'SELL'} signal is already running. Do not join it late.`:''}}
+ if(view==='alpha'){const g=alphaStage(),e=A.X.I.e20[A.n],atr=A.X.I.atr[A.n];return{d:g.d,lo:e-.15*atr,hi:e+.15*atr,need:g.text,running:g.stage==='ACTIVE'?`A ${g.d>0?'BUY':'SELL'} signal is already running. Do not join it late.`:''}}
  const atr=A.X.I.atr[A.n],q=makePlans(),at=(d,p,need)=>({d,lo:p-.15*atr,hi:p+.15*atr,need});
  if(view==='core'){const x=q.pend.find(p=>!p.moving);if(x)return at(x.d,x.entry,x.why);if(!TRIG.includes(tf))return null}
  const run=q.act.find(x=>x.name!=='Mine'),sum=view==='ai'?A.ai.score:A.f.reduce((s,v)=>s+v,0),d=run?run.d:Math.sign(sum)||Math.sign(A.X.I.e20[A.n]-A.X.I.e50[A.n])||1;
@@ -1804,7 +1817,7 @@ function tradePlan(){
  else if(wait)v={...wait,live:false};
  else{const z=nextZone(px);
   /* trap or box zone: in at the near edge, stop just past the far edge, targets at 1x (Sniper) or 1.5x, then 2x or 3x the risk */
-  if(z){const atr=A.X.I.atr[A.n],d=z.d,entry=d>0?z.hi:z.lo,far=d>0?z.lo:z.hi,R=Math.max(d*(entry-far)+.25*atr,atr),m=view==='snipe'?[1,2]:[1.5,3];v={d,entry,stop:entry-d*R,t1:entry+d*m[0]*R,t2:entry+d*m[1]*R,live:false}}}
+  if(z){const atr=A.X.I.atr[A.n],d=z.d,entry=d>0?z.hi:z.lo,far=d>0?z.lo:z.hi,R=view==='alpha'?alphaStop(A.done,A.X.I,A.n,d,'pullback'):Math.max(d*(entry-far)+.25*atr,atr),m=view==='snipe'?[1,2]:[1.5,3];v={d,entry,stop:entry-d*R,t1:entry+d*m[0]*R,t2:entry+d*m[1]*R,live:false}}}
  planMemo={key,at:Date.now(),v};return v;
 }
 function planShade(g,Y,X,right){
