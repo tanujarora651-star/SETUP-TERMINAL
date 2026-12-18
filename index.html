@@ -1498,7 +1498,7 @@ function safeTick(){
   if(x.name!=='Mine'&&view!=='mine'&&!muted(x.name)&&s!=null&&x.d*(tick-s)<=0&&x.d*(s-x.stop)>0&&x.d*(tick-x.stop)>0){const key=['safe',x.name,a,tf,x.time].join();if(!told.has(key)){told.add(key);$('banner').textContent=`${names[x.name]}: price reached the safe exit ${usd(s)}. Consider closing. Tap to close.`;$('banner').hidden=false;ring()}}}
 }
 setInterval(safeTick,1000);
-const VERSION='18.12-68';
+const VERSION='18.12-69';
 async function newer(){try{const r=await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'});if(!r.ok)return;const m=(await r.text()).match(/const VERSION='([^']+)'/);if(m&&m[1]!==VERSION)$('update').hidden=false}catch(e){}}
 $('update').onclick=()=>location.replace(location.pathname+'?v='+Date.now());
 setTimeout(newer,3000);setInterval(newer,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)newer()});
@@ -1830,6 +1830,37 @@ function whPanel(){
 }
 whConnect();setInterval(whPoll,6e4);setTimeout(whPoll,2500);setInterval(whCheck,3000);setInterval(whLine,2000);setInterval(whPanel,2000);
 /* END-WHALE */
+/* RANGE */
+/* Range watch: on 1h, 4h and 1d it looks for a range held by two valid trend lines, and tells you which way it broke.
+   It reads the candles of both coins in the background (separate from the Levels terminal, which gives no alerts). */
+const RG={BTC:{},XAU:{}},RG_TF=['1h','4h','1d'];
+const rgRange=s=>s&&s.res&&s.sup&&s.res.now>s.sup.now?s:null;
+async function rgPoll(){
+ for(const k of['BTC','XAU'])for(const t of RG_TF){
+  try{const r=await fetch(`https://fapi.binance.com/fapi/v1/klines?symbol=${SYM[k]}&interval=${t}&limit=400`,{cache:'no-store'});if(!r.ok)continue;
+   const c=(await r.json()).map(x=>[+x[0],+x[1],+x[2],+x[3],+x[4],+x[5]]);if(c.length<80)continue;
+   const done=c.slice(0,-1),s=study(done);RG[k][t]={s,time:done.at(-1)[0],px:c.at(-1)[4],atr:s?.atr};rgAlert(k,t)}catch(e){}}
+}
+function rgAlert(k,t){
+ const o=RG[k][t],s=o?.s;if(!s||!s.res||!s.sup)return;
+ const up=s.res.fresh,dn=s.sup.fresh;if(!up&&!dn)return;const d=up?1:-1,line=up?s.res:s.sup;
+ if(t==='1d'&&false)return;
+ const key=['rg',k,t,o.time].join();if(RG.told?.has(key))return;(RG.told=RG.told||new Set()).add(key);
+ if(Date.now()-o.time>3*({'1h':36e5,'4h':144e5,'1d':864e5}[t]))return; /* old break, not news */
+ const soon=upcoming(Date.now())[0];if(soon&&soon.t-Date.now()<=QUIET)return;if(ringing&&!ringing.done)return;
+ const n=1,i0=Math.max(s.res.a.i,s.sup.a.i),H=Math.min(s.res.at(i0)-s.sup.at(i0),8*s.atr),e=o.px,stop=d>0?Math.max(line.now-.5*s.atr,e-2*s.atr):Math.min(line.now+.5*s.atr,e+2*s.atr),name=k==='BTC'?'BTC':'Gold',word=d>0?'BUY':'SELL';
+ const rows=[`${name} closed ${d>0?'above':'below'} the ${line.dir>0?'rising':line.dir<0?'falling':'flat'} ${d>0?'resistance':'support'} line of the ${t} range ($${Math.round(s.sup.now).toLocaleString('en-US')} – $${Math.round(s.res.now).toLocaleString('en-US')}).`,
+  `Entry about ${usd(e)}`,`Stop ${usd(stop)} (back inside the range)`,`Target 1 ${usd(e+d*H/2)} · Target 2 ${usd(e+d*H)} (the range height)`,s.vx>1.3?`Volume ${s.vx.toFixed(1)} times the usual. That supports the break.`:'Volume is not high. Breaks on low volume fail more often.'];
+ if(alarm(2,key,d>0?'buy':'sell',`RANGE BREAK · ${t} · ${d>0?'UP':'DOWN'}`,`${name} ${word} NOW · ${t} range`,rows,'Breaks fake out often. A retest of the line before going on is safer. Use 10x or less.')){ringing.done=true}
+}
+function rgText(k,t){
+ const s=RG[k]?.[t]?.s,px=RG[k]?.[t]?.px;if(!s)return null;if(!s.res||!s.sup)return null;
+ const hi=s.res.now,lo=s.sup.now,w=(hi-lo)/px*100;if(w>30)return null;const kind=s.res.dir<0&&s.sup.dir>0?'triangle':s.res.dir===s.sup.dir&&s.res.dir!==0?(s.res.dir>0?'rising channel':'falling channel'):s.res.dir===0&&s.sup.dir>0?'ascending triangle':s.sup.dir===0&&s.res.dir<0?'descending triangle':'range';
+ if(hi<=lo)return`${t}: lines crossed, the ${kind} is over.`;
+ return`${t} ${kind}: ${usd(lo)} to ${usd(hi)} (${w.toFixed(1)}% wide). Close above ${usd(hi)} = up. Close below ${usd(lo)} = down.${s.res.broken?' BROKE UP now.':s.sup.broken?' BROKE DOWN now.':''}`;
+}
+setInterval(rgPoll,18e4);setTimeout(rgPoll,4000);
+/* END-RANGE */
 /* NEXT-ZONE */
 /* While you have no trade: where the next entry is likely on this terminal. Reaching the zone is a heads-up,
    the entry itself is still the terminal's signal. */
@@ -1888,7 +1919,7 @@ function trendLine(c,list,atr,hi){
   if(!best||score>best.score)best={a:p,b:q,at,pts,score,slope}}
  if(!best||best.pts.length<2)return null;
  const at=best.at,px=c[n][4];
- return{a:best.a,b:best.b,now:at(n),at,hi,pts:best.pts,dir:Math.abs(best.slope)<.03*atr?0:Math.sign(best.slope),touches:best.pts.length,broken:hi?px>at(n):px<at(n)};
+ return{a:best.a,b:best.b,now:at(n),at,hi,pts:best.pts,dir:Math.abs(best.slope)<.03*atr?0:Math.sign(best.slope),touches:best.pts.length,broken:hi?px>at(n):px<at(n),fresh:hi?px>at(n)&&c[n-1][4]<=at(n-1):px<at(n)&&c[n-1][4]>=at(n-1)};
 }
 function study(c){
  if(!c||c.length<60)return null;
@@ -1926,7 +1957,7 @@ function anaDraw(g,Y,X,right){
 let anaShown='';
 function anaPanel(){
  const box=$('anaBox');if(!box)return;box.hidden=view!=='mine';if(box.hidden||page!=='Setups'||!C.length)return;
- const m=studies(),key=JSON.stringify([a,tf,Object.entries(m).map(([t,v])=>[t,v.trend,v.shape,v.chart?.name,v.candle?.name,Math.round(v.rsi),usd(v.follow?.now||0),v.div,v.squeeze])]);if(key===anaShown)return;anaShown=key;
+ const m=studies(),key=JSON.stringify([a,tf,Object.entries(m).map(([t,v])=>[t,v.trend,v.shape,v.chart?.name,v.candle?.name,Math.round(v.rsi),usd(v.follow?.now||0),usd(v.res?.now||0),usd(v.sup?.now||0),v.div,v.squeeze])]);if(key===anaShown)return;anaShown=key;
  const parts=[el('b',`📐 Market analysis · ${a}`),el('div',bigPicture(m),'mute')];
  for(const t of ANA_TF){const v=m[t];if(!v){parts.push(el('div',`${t}: loading…`,'mute'));continue}
   const card=el('div',null,'ana');card.append(el('b',`${arrow(v.dir)} ${t} · ${v.trend}`,tone(v.dir)));
@@ -1934,6 +1965,7 @@ function anaPanel(){
   row('Swings',v.shape);
   row('Chart shape',v.chart?`${v.chart.name} (${v.chart.bias.toLowerCase()}). ${v.chart.note}`:'No clear pattern');
   row('Following',lineText(v.follow));
+  if(v.res&&v.sup&&v.res.now>v.sup.now)row('Range',`${usd(v.sup.now)} to ${usd(v.res.now)}. Close above ${usd(v.res.now)} = up. Close below ${usd(v.sup.now)} = down.${v.res.broken?' BROKE UP.':v.sup.broken?' BROKE DOWN.':''}`);
   if(v.candle)row('Last candle',`${v.candle.name.replace(' candle','')} (${v.candle.bias.toLowerCase()})`);
   row('Strength',`ADX ${Math.round(v.adx)} (${v.adx>25?'trending':'weak'}) · RSI ${Math.round(v.rsi)}${v.rsi>70?' overbought':v.rsi<30?' oversold':''}`);
   if(v.fib)row('Pullback',v.fib);
@@ -2230,7 +2262,7 @@ function chartLine(){
  if(view==='inf'&&!near&&!off&&A&&px)infTop(px);
  if((view==='core'||view==='snipe')&&!near&&!off&&A&&px)alertedLine(px);
  if(view==='mine'&&!store.mine?.[a]&&!off&&A){const x=anaNow();if(x){const m=studies();$('planLine').classList.add('story');
-  $('planLine').replaceChildren(el('b',`📐 ${tf} · ${x.trend} · ${x.shape}`,tone(x.dir)),el('span',`Following ${lineText(x.follow)}.`),el('span',`${x.chart?x.chart.name:x.candle?x.candle.name:'No clear pattern'} · ${ANA_TF.filter(t=>m[t]).map(t=>t+' '+arrow(m[t].dir)).join('  ')}`))}}
+  $('planLine').replaceChildren(el('b',`📐 ${tf} · ${x.trend} · ${x.shape}`,tone(x.dir)),el('span',`Following ${lineText(x.follow)}.`),el('span',`${x.chart?x.chart.name:x.candle?x.candle.name:'No clear pattern'} · ${ANA_TF.filter(t=>m[t]).map(t=>t+' '+arrow(m[t].dir)).join('  ')}`));const rt=['1d','4h','1h'].map(t=>rgText(a,t)).find(Boolean);if(rt){const sp=el('span','📏 '+rt);sp.style.whiteSpace='normal';$('planLine').lastChild.replaceWith(sp)}}}
  if(stopped()&&!store.mine?.[a])$('planLine').prepend(el('span',DONE_TEXT,'down'));
  $('mIn').hidden=!!store.mine?.[a];
  if(!$('mTest')){const b=el('button','🔔');b.id='mTest';b.setAttribute('aria-label','Test alert');b.onclick=()=>{try{audio=audio||new AudioContext();audio.resume()}catch(e){}const px=tick||C.at(-1)?.[4];if(px)enterShow({name:'Sample',d:1,entry:px,stop:px*.996,t1:px*1.006,t2:px*1.012},'test',true)};$('mineRow').append(b)}
