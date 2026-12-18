@@ -186,7 +186,7 @@ const when=t=>new Date(t).toLocaleString('en-IN',{timeZone:'Asia/Kolkata',day:'n
 let store={levels:{BTC:[],XAU:[]},journal:[],alerts:[]};
 try{const s=JSON.parse(localStorage.getItem('gtl'));if(s&&s.levels)store=s}catch(e){}
 const save=()=>{try{localStorage.setItem('gtl',JSON.stringify(store))}catch(e){}};
-let a='BTC',tf='15m',sub='rsi',draw=false,C=[],D=[],M={},A=null,ws=null,gen=0,lastMsg=0,lag=0,tick=null,fail='',flow=[],liqs=[],dirty=false,audio=null;
+let a='BTC',tf='5m',sub='rsi',draw=false,C=[],D=[],M={},A=null,ws=null,gen=0,lastMsg=0,lag=0,tick=null,fail='',flow=[],liqs=[],dirty=false,audio=null;
 if(store.liqs)liqs.push(...store.liqs);
 let clean=true;
 const on={EMA:true,Bollinger:false,VWAP:false,'S/R':true,FVG:true,'PDH/PDL':true,'Week/Month':true,'Liq zones':false,Liquidations:true,Patterns:true,Volume:true};
@@ -1495,7 +1495,7 @@ function safeTick(){
   if(x.name!=='Mine'&&view!=='mine'&&!muted(x.name)&&s!=null&&x.d*(tick-s)<=0&&x.d*(s-x.stop)>0&&x.d*(tick-x.stop)>0){const key=['safe',x.name,a,tf,x.time].join();if(!told.has(key)){told.add(key);$('banner').textContent=`${names[x.name]}: price reached the safe exit ${usd(s)}. Consider closing. Tap to close.`;$('banner').hidden=false;ring()}}}
 }
 setInterval(safeTick,1000);
-const VERSION='18.12-61';
+const VERSION='18.12-62';
 async function newer(){try{const r=await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'});if(!r.ok)return;const m=(await r.text()).match(/const VERSION='([^']+)'/);if(m&&m[1]!==VERSION)$('update').hidden=false}catch(e){}}
 $('update').onclick=()=>location.replace(location.pathname+'?v='+Date.now());
 setTimeout(newer,3000);setInterval(newer,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)newer()});
@@ -2206,7 +2206,9 @@ function show(v){view=v;document.body.classList.toggle('analysis',v==='mine');co
  if(v==='tv')tvDraw();else{autoFit();paint();setTimeout(()=>{if(C.length)main.timeScale().setVisibleLogicalRange(range())},80)}}
 // fingers on the chart belong to the chart, not to the page
 for(const t of ['touchmove','gesturestart','gesturechange'])$('chartwrap').addEventListener(t,e=>e.preventDefault(),{passive:false});
-$('vTV').onclick=()=>show('tv');$('vMine').onclick=()=>show('mine');$('vCore').onclick=()=>show('core');$('vAI').onclick=()=>show('ai');$('vSnipe').onclick=()=>show('snipe');$('vAlpha').onclick=()=>show('alpha');$('vInf').onclick=()=>show('inf');
+/* every terminal opens on the 5 minute chart */
+const to5=()=>{if(tf!=='5m'){tf='5m';$('tfSel').value='5m';load()}};
+for(const[id,v]of[['vTV','tv'],['vMine','mine'],['vCore','core'],['vAI','ai'],['vSnipe','snipe'],['vAlpha','alpha'],['vInf','inf']])$(id).onclick=()=>{to5();show(v)};
 async function load(){$('banner').hidden=true;onChart=null;if(newsSeen)newsWidgets();K=null;mkt={};book=null;$('cRec').textContent=$('record').textContent='';setTimeout(depth,300);setTimeout(()=>market().then(liqPanel),1500);autoFit();tvDraw();
  const g=++gen;if(ws){ws.close();ws=null}C=[];D=[];HR=[];HT={W:[],M:[],H4:[]};M={};A=null;tick=null;fail='';flow=[];lastMsg=0;$('price').textContent='–';$('chg').textContent='';
  S.c.setData([]);S.c.setMarkers([]);[S.vol,S.e20,S.e50,S.bu,S.bl,S.vw,P.h,P.a,P.b].forEach(s=>s.setData([]));lines.forEach(l=>S.c.removePriceLine(l));lines=[];panels();
