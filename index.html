@@ -1496,7 +1496,7 @@ function safeTick(){
   if(x.name!=='Mine'&&view!=='mine'&&!muted(x.name)&&s!=null&&x.d*(tick-s)<=0&&x.d*(s-x.stop)>0&&x.d*(tick-x.stop)>0){const key=['safe',x.name,a,tf,x.time].join();if(!told.has(key)){told.add(key);$('banner').textContent=`${names[x.name]}: price reached the safe exit ${usd(s)}. Consider closing. Tap to close.`;$('banner').hidden=false;ring()}}}
 }
 setInterval(safeTick,1000);
-const VERSION='18.12-65';
+const VERSION='18.12-66';
 async function newer(){try{const r=await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'});if(!r.ok)return;const m=(await r.text()).match(/const VERSION='([^']+)'/);if(m&&m[1]!==VERSION)$('update').hidden=false}catch(e){}}
 $('update').onclick=()=>location.replace(location.pathname+'?v='+Date.now());
 setTimeout(newer,3000);setInterval(newer,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)newer()});
@@ -1739,7 +1739,9 @@ function tradesPanel(){
  parts.push(el('div','Previous trades','mute'));
  const all=[];got.forEach(x=>{if(x?.list)all.push(...x.list)});all.sort((p,q)=>q.at-p.at);const seen=new Set();for(let i=all.length-1;i>=0;i--){const k=all[i].d+'|'+all[i].entry;if(seen.has(k))all.splice(i,1);else seen.add(k)}
  if(!all.length)parts.push(el('div',got.some(x=>!x)?'Loading past trades…':'No finished trades in the last 4 weeks.','mute'));
- else all.slice(0,8).forEach(t=>{const r=el('div',null,'row between vote'),l=el('span');l.append(el('b',`${t.d>0?'BUY':'SELL'} ${usd(t.entry)}`,tone(t.d)),el('div',`Active ${istTime(t.at)} · ${t.tfr}${t.name&&t.name!==TNAME[view]?' · '+t.name:''}`,'mute'));r.append(l,el('b',`${t.pct>0?'✓ worked':'✗ stopped'} ${plusPct(t.pct)}`,tone(t.pct)));parts.push(r)});
+ else{const W=all.filter(t=>t.pct>0).length,L=all.length-W,net=all.reduce((q,t)=>q+t.pct,0),recent=all.slice(0,8),lost=all.filter(t=>t.pct<=0&&!recent.includes(t)).slice(0,4),show=recent.concat(lost).sort((p,q)=>q.at-p.at);
+  parts.push(el('div',`${all.length} trades in 4 weeks: ${W} worked, ${L} stopped · net ${plusPct(net)} price move`,net>=0?'up':'down'));
+  show.forEach(t=>{const r=el('div',null,'row between vote'),l=el('span');l.append(el('b',`${t.d>0?'BUY':'SELL'} ${usd(t.entry)}`,tone(t.d)),el('div',`Active ${istTime(t.at)} · ${t.tfr}${t.name&&t.name!==TNAME[view]?' · '+t.name:''}`,'mute'));r.append(l,el('b',`${t.pct>0?'✓ worked':'✗ stopped'} ${plusPct(t.pct)}`,tone(t.pct)));parts.push(r)})}
  box.replaceChildren(...parts);
 }
 setInterval(tradesPanel,1000);
