@@ -1430,7 +1430,7 @@ function safeTick(){
   if(x.name!=='Mine'&&view!=='mine'&&!muted(x.name)&&s!=null&&x.d*(tick-s)<=0&&x.d*(s-x.stop)>0&&x.d*(tick-x.stop)>0){const key=['safe',x.name,a,tf,x.time].join();if(!told.has(key)){told.add(key);$('banner').textContent=`${names[x.name]}: price reached the safe exit ${usd(s)}. Consider closing. Tap to close.`;$('banner').hidden=false;ring()}}}
 }
 setInterval(safeTick,1000);
-const VERSION='18.12-59';
+const VERSION='18.12-60';
 async function newer(){try{const r=await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'});if(!r.ok)return;const m=(await r.text()).match(/const VERSION='([^']+)'/);if(m&&m[1]!==VERSION)$('update').hidden=false}catch(e){}}
 $('update').onclick=()=>location.replace(location.pathname+'?v='+Date.now());
 setTimeout(newer,3000);setInterval(newer,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)newer()});
@@ -1651,6 +1651,8 @@ const pastLine=(label,x)=>`${label}: ${x.q.d>0?'BUY':'SELL'} ${usd(x.q.entry)} o
 /* TRADES-TOP */
 /* Top of the Setups tab: this terminal's active trade (or the next plan) and its latest finished trades. */
 const TNAME={core:'★ Setup',ai:'◆ Claude',snipe:'🎯 Sniper',alpha:'α Alpha'};
+const IST=new Intl.DateTimeFormat('en-IN',{timeZone:'Asia/Kolkata',day:'numeric',month:'short',hour:'numeric',minute:'2-digit',hour12:true});
+const istTime=t=>IST.format(new Date(t)).replace(',','').replace(/\b(am|pm)\b/i,m=>m.toUpperCase())+' IST';
 let tradesShown='';
 function tradesPanel(){
  const box=$('tradesBox');if(!box)return;const on=!!TNAME[view];box.hidden=!on;if(!on||page!=='Setups'||!A||!C.length)return;
@@ -1663,14 +1665,14 @@ function tradesPanel(){
  if(run){const w=run.d>0?'BUY':'SELL';parts.push(el('b',`${run.status.startsWith('ENTER')?'🟢':'🟢'} ${run.status}`,tone(run.d)),
   row('Entry',usd(run.entry)),row('Stop',usd(run.stop)),row('Targets',`${run.t1==null?'':usd(run.t1)+' / '}${usd(run.t2)}`),
   row('Right now',`${plusPct(pnl)} price · about ${plusPct(pnl*100)} of margin at 100x`,tone(pnl)),
-  ...run.time?[row('Opened',trapTime(run.time))]:[])}
+  ...run.time?[row('Became active',istTime(run.time+(BAR[tf]||0)))]:[])}
  else{parts.push(el('div','No active trade right now.'));
   if(plan)parts.push(el('b',`⏳ Next: ${plan.d>0?'BUY':'SELL'} plan${plan.live===false?' (waiting)':''}`,tone(plan.d)),row('Entry',usd(plan.entry)),row('Stop',usd(plan.stop)),row('Targets',`${usd(plan.t1)} / ${usd(plan.t2)}`));
   if(g)parts.push(el('div',`${g.stage}${g.tentative?' (tentative)':''}`,'mute'))}
  parts.push(el('div','Previous trades','mute'));
  const all=[];got.forEach(x=>{if(x?.list)all.push(...x.list)});all.sort((p,q)=>q.at-p.at);const seen=new Set();for(let i=all.length-1;i>=0;i--){const k=all[i].d+'|'+all[i].entry;if(seen.has(k))all.splice(i,1);else seen.add(k)}
  if(!all.length)parts.push(el('div',got.some(x=>!x)?'Loading past trades…':'No finished trades in the last 4 weeks.','mute'));
- else all.slice(0,8).forEach(t=>{const r=el('div',null,'row between vote'),l=el('span');l.append(el('b',`${t.d>0?'BUY':'SELL'} ${usd(t.entry)}`,tone(t.d)),el('div',`${trapTime(t.at)} · ${t.tfr}${t.name&&t.name!==TNAME[view]?' · '+t.name:''}`,'mute'));r.append(l,el('b',`${t.pct>0?'✓ worked':'✗ stopped'} ${plusPct(t.pct)}`,tone(t.pct)));parts.push(r)});
+ else all.slice(0,8).forEach(t=>{const r=el('div',null,'row between vote'),l=el('span');l.append(el('b',`${t.d>0?'BUY':'SELL'} ${usd(t.entry)}`,tone(t.d)),el('div',`Active ${istTime(t.at)} · ${t.tfr}${t.name&&t.name!==TNAME[view]?' · '+t.name:''}`,'mute'));r.append(l,el('b',`${t.pct>0?'✓ worked':'✗ stopped'} ${plusPct(t.pct)}`,tone(t.pct)));parts.push(r)});
  box.replaceChildren(...parts);
 }
 setInterval(tradesPanel,1000);
