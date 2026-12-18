@@ -302,7 +302,7 @@ function liqZones(c){
 function analyse(){
  const done=C.slice(0,-1);if(done.length<120)return;
  const X=context(done),e=engine(done,X),n=done.length-1;
- A={done,X,e,n,f:factors(done,X,n),odds:odds(done,X.I),pats:patterns(done),per:periods(D),lv:levels(done),liq:liqZones(done),zones:zones(done),brk:breakRun(done,X.I.atr),ai:aiRun(done,X.I),al:alphaRun(done,X.I,['pullback'],ALPHA_OPT)};
+ A={done,X,e,n,f:factors(done,X,n),odds:odds(done,X.I),pats:patterns(done),per:periods(D),lv:levels(done),liq:liqZones(done),zones:zones(done),brk:breakRun(done,X.I.atr),ai:aiRun(done,X.I),al:alphaRun(done,X.I,['pullback','breakout'],ALPHA_OPT)};
  A.brk.trades=A.brk.trades||[];A.inf=infinityRun(done,X.I,[A.ai,A.al,A.e,A.brk]);
  K=coreRun();
 }
@@ -646,7 +646,7 @@ function alphaStage(){
  const back=d>0?cl>I.e20[n]&&cl>c[n][1]:cl<I.e20[n]&&cl<c[n][1],mom=d>0?I.rsi[n]>42&&I.rsi[n]<66&&I.hist[n]>I.hist[n-1]:I.rsi[n]<58&&I.rsi[n]>34&&I.hist[n]<I.hist[n-1];
  const word=d>0?'BUY':'SELL',e200=usd(P.e200[n]);let stage,text;
  if(run){stage='ACTIVE';text='A trade is running.'}
- else if(st.d&&st.trending&&touched){stage='ABOUT TO ACTIVATE';text=`Pullback is done. ${word} when a candle closes ${d>0?'above':'below'} the 20 EMA with RSI and MACD agreeing (${back?'candle ok':'candle not yet'}, ${mom?'momentum ok':'momentum not yet'}).`}
+ else if(st.d&&st.trending&&touched){stage='ABOUT TO ACTIVATE';text=`Pullback is done. ${word} the moment a candle closes ${d>0?'above':'below'} the 20 EMA (${usd(I.e20[n])}) with RSI and MACD agreeing (${back?'candle ok':'candle not yet'}, ${mom?'momentum ok':'momentum not yet'}).`}
  else if(st.d&&st.trending){stage='WAIT';text=`${d>0?'Uptrend':'Downtrend'}, ADX ${Math.round(st.adx)}. ${word} only after price pulls back to the 20 EMA ${usd(I.e20[n])} and a candle closes back ${d>0?'above':'below'} it.`}
  else if(st.d){stage='WATCHING';text=`${d>0?'Uptrend':'Downtrend'} but weak (ADX ${Math.round(st.adx)}, needs ${ALPHA_OPT.adx}). Planning a ${word} if trend strength returns.`}
  else{stage='WATCHING';text=`No clear big trend (200 EMA ${e200}, 50 EMA ${usd(I.e50[n])}). Tentative ${word} plan: ${d>0?'buy dips':'sell bounces'} only once the 200 and 50 EMA agree and ADX reaches ${ALPHA_OPT.adx}.`}
@@ -1498,7 +1498,7 @@ function safeTick(){
   if(x.name!=='Mine'&&view!=='mine'&&!muted(x.name)&&s!=null&&x.d*(tick-s)<=0&&x.d*(s-x.stop)>0&&x.d*(tick-x.stop)>0){const key=['safe',x.name,a,tf,x.time].join();if(!told.has(key)){told.add(key);$('banner').textContent=`${names[x.name]}: price reached the safe exit ${usd(s)}. Consider closing. Tap to close.`;$('banner').hidden=false;ring()}}}
 }
 setInterval(safeTick,1000);
-const VERSION='18.12-71';
+const VERSION='18.12-72';
 async function newer(){try{const r=await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'});if(!r.ok)return;const m=(await r.text()).match(/const VERSION='([^']+)'/);if(m&&m[1]!==VERSION)$('update').hidden=false}catch(e){}}
 $('update').onclick=()=>location.replace(location.pathname+'?v='+Date.now());
 setTimeout(newer,3000);setInterval(newer,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)newer()});
@@ -1682,8 +1682,8 @@ async function histRun(kind,k,tfr){
  const take=(name,trades)=>trades.forEach(q=>list.push({name,d:q.d,entry:q.entry,at:c[q.i][0]+HIST_BAR[tfr],pct:q.r*100,tfr}));
  if(kind==='core'){const h=await klines(SYM[k],'1h',1000);take('Core',boxRun(c,hourBoxes(h.slice(0,-1))).trades)}
  else if(kind==='claude')take('Claude',aiRun(c,context(c).I).trades);
- else if(kind==='inf'){const X=context(c),al=alphaRun(c,X.I,['pullback'],ALPHA_OPT);take('Infinity',infinityRun(c,X.I,[aiRun(c,X.I),al,engine(c,X),breakRun(c,X.I.atr)]).trades)}
- else if(kind==='alpha')take('Alpha',alphaRun(c,context(c).I,['pullback'],ALPHA_OPT).trades);
+ else if(kind==='inf'){const X=context(c),al=alphaRun(c,X.I,['pullback','breakout'],ALPHA_OPT);take('Infinity',infinityRun(c,X.I,[aiRun(c,X.I),al,engine(c,X),breakRun(c,X.I.atr)]).trades)}
+ else if(kind==='alpha')take('Alpha',alphaRun(c,context(c).I,['pullback','breakout'],ALPHA_OPT).trades);
  else if(kind==='mine'){const X=context(c);take('Score',engine(c,X).trades);take('Breakout',breakRun(c,X.I.atr).trades)}
  else addStrategies(c,sniperRun(c,k)).trades.filter(q=>q.r!=null).forEach(q=>list.push({name:q.key2,d:q.d,entry:q.entry,at:c[q.i][0]+HIST_BAR[tfr],pct:q.r*q.R/q.entry*100,tfr}));
  const from=c.at(-1)[0]-MONTH;return{list:list.filter(t=>t.at>=from)};
@@ -2084,7 +2084,7 @@ const SCAN_TF=['15m','30m','1h'];
 function freshSignal(o,n,px){return !!o&&o.i===n-1&&Math.abs(px-o.entry)<=.5*Math.abs(o.entry-o.first)&&o.d*(px-o.stop)>0}
 function scanSetups(c){
  const done=c.slice(0,-1),X=context(done),px=c.at(-1)[4];
- const ai=aiRun(done,X.I),al=alphaRun(done,X.I,['pullback'],ALPHA_OPT);
+ const ai=aiRun(done,X.I),al=alphaRun(done,X.I,['pullback','breakout'],ALPHA_OPT);
  return[['Claude',ai.o],['Alpha',al.open],['Infinity',infinityRun(done,X.I,[ai,al,engine(done,X),breakRun(done,X.I.atr)]).open]]
   .filter(([,o])=>freshSignal(o,done.length,px)).map(([name,o])=>({name,d:o.d,entry:o.entry,stop:o.stop,t1:o.t1,t2:o.t2,time:done[o.i][0]}));
 }
