@@ -38,6 +38,7 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 #mktMini{display:flex;justify-content:space-between;gap:2px;margin:0 0 3px;overflow:hidden}#top #mktMini button{border:0;background:none;padding:1px 0;min-height:0;min-width:0;font-size:10px;line-height:1.4;white-space:nowrap}#mktMini small{margin-left:3px;color:var(--mute);font-size:10px}
 #vrow{margin-top:8px;display:grid;grid-template-columns:repeat(3,1fr);gap:6px}#vrow button{padding:7px 2px}
 #tfs{margin-top:6px}#tfs button{padding:5px 9px;min-width:0}
+#huntLine{margin-top:4px;padding:5px 10px;border:1px dashed var(--line);border-radius:12px;font-size:11px;line-height:1.3;text-align:left}#huntLine b{display:block;font-size:11.5px}#huntLine span{display:block;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#huntLine.hb b{color:var(--up)}#huntLine.hs b{color:var(--down)}body.full #huntLine{display:none}
 #planLine{width:100%;text-align:left;margin-top:6px;padding:7px 10px}#planLine b{display:block}#planLine span{display:block;font-size:11px;color:var(--mute)}
 #pChart #chartwrap{margin-top:4px}#pChart #main{height:calc(100dvh - 455px);min-height:330px}#pChart #sub{height:90px}#pChart #tv{height:calc(100dvh - 340px)!important;min-height:420px!important}
 #tabbar{position:fixed;left:0;right:0;bottom:0;z-index:20;display:grid;grid-template-columns:repeat(4,1fr);gap:4px;background:#0e1630;border-top:1px solid var(--line);padding:6px 8px calc(6px + env(safe-area-inset-bottom,0px))}
@@ -1495,7 +1496,7 @@ function safeTick(){
   if(x.name!=='Mine'&&view!=='mine'&&!muted(x.name)&&s!=null&&x.d*(tick-s)<=0&&x.d*(s-x.stop)>0&&x.d*(tick-x.stop)>0){const key=['safe',x.name,a,tf,x.time].join();if(!told.has(key)){told.add(key);$('banner').textContent=`${names[x.name]}: price reached the safe exit ${usd(s)}. Consider closing. Tap to close.`;$('banner').hidden=false;ring()}}}
 }
 setInterval(safeTick,1000);
-const VERSION='18.12-64';
+const VERSION='18.12-65';
 async function newer(){try{const r=await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'});if(!r.ok)return;const m=(await r.text()).match(/const VERSION='([^']+)'/);if(m&&m[1]!==VERSION)$('update').hidden=false}catch(e){}}
 $('update').onclick=()=>location.replace(location.pathname+'?v='+Date.now());
 setTimeout(newer,3000);setInterval(newer,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)newer()});
@@ -1947,7 +1948,7 @@ function openSetup(k,tfr,name){
  tab('Chart');
 }
 function scanNote(){
- $('scanNote').textContent=inTrade()?'Next-setup search is paused while you are in a trade.':!scanAt?'Searching BTC and Gold for the next setup…':`${scanBad?'Some data did not load. ':''}Searching BTC and Gold on 15m, 30m and 1h · last check ${new Date(scanAt).toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'})} · you get an alert when a setup is ready.`;
+ $('scanNote').textContent=!scanAt?'Searching BTC and Gold for the next setup…':`${scanBad?'Some data did not load. ':''}Searching BTC and Gold on 15m, 30m and 1h · last check ${new Date(scanAt).toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'})} · you get an alert when a setup is ready.`;
 }
 async function scanTraps(){
  for(const k of ['BTC','XAU'])for(const tfr of SNIPE_TF){
@@ -1956,7 +1957,7 @@ async function scanTraps(){
    for(const q of d.run.trades){
     if(q.i!==last||!ok.has(q.key2)||Date.now()-(d.c[last][0]+BAR[tfr])>18e4)continue;
     const px=k===a&&tick?tick:d.px;if(Math.abs(px-q.entry)>.5*q.R)continue;
-    const key=['Sniper',k,tfr,d.c[last][0]].join();if(told.has(key)||inTrade()||ringing&&!ringing.done)continue;
+    const key=['Sniper',k,tfr,d.c[last][0]].join();if(told.has(key)||ringing&&!ringing.done)continue;
     const soon=upcoming(Date.now())[0];if(soon&&soon.t-Date.now()<=QUIET){told.add(key);continue}
     const go=el('button','📈 Open 🎯 Sniper terminal');go.id='eOpen';go.onclick=()=>openSetup(k,tfr,'Sniper');
     if(alarm(1,key,q.d>0?'buy':'sell',`🎯 ${q.kind?'TRAP SPRUNG':'SNIPER SIGNAL'} · ${q.d>0?'BUY':'SELL'}`,`${k==='XAU'?'Gold':'BTC'} · ${tfr} · ${q.key2}`,[`Entry ${usd(q.entry)}`,`Stop ${usd(q.stop)}`,`${q.t1==null?'Target':'TP1 '+usd(q.t1)+' · TP2'} ${usd(q.t2)}`],
@@ -1966,14 +1967,14 @@ async function scanTraps(){
  }
 }
 async function scan(){
- if(scanning)return;if(!$('scanNote'))return;if(inTrade())return scanNote();scanning=true;let bad=false,live=false,got=0;
+ if(scanning)return;if(!$('scanNote'))return;scanning=true;let bad=false,live=false,got=0;
  for(const k of ['BTC','XAU'])for(const tfr of SCAN_TF){
   try{
    const c=await klines(SYM[k],tfr,1500);if(c.length<220)continue;got++;
    const list=scanSetups(c);
    if(ringing?.scan&&ringing.from===k+tfr)if(!list.some(q=>[q.name,k,tfr,q.time].join()===ringing.key)){clearInterval(ringing.timer);ringing.head.textContent='ENTRY PASSED · do not chase';ringing.scan=false;ringing.done=true}
    for(const q of list){
-    const key=[q.name,k,tfr,q.time].join();if(told.has(key)||inTrade()||ringing&&!ringing.done)continue;
+    const key=[q.name,k,tfr,q.time].join();if(told.has(key)||ringing&&!ringing.done)continue;
     const soon=upcoming(Date.now())[0];
     if(soon&&soon.t-Date.now()<=QUIET){told.add(key);$('banner').textContent=`${names[q.name]} signalled on ${k} ${tfr}, but ${soon.name} is close. Do not enter. Tap to close.`;$('banner').hidden=false;continue}
     remember(k,tfr,q);const go=el('button',`📈 Open ${TERM[q.name][0]} terminal`);go.id='eOpen';go.onclick=()=>openSetup(k,tfr,q.name);
@@ -2068,10 +2069,10 @@ const PAGES={Chart:$('pChart'),Setups:$('pSetups'),Liq:$('pLiq'),News:$('pNews')
  views.id='vrow';views.className='';
  const mini=el('div');mini.id='mktMini';
  $('top').append(mini,$('price').closest('.row.between'),$('status'),$('banner'));
- const line=el('button');line.id='planLine';
+ const line=el('button');line.id='planLine';const hunt=el('div');hunt.id='huntLine';
  const mineRow=el('div');mineRow.id='mineRow';const inB=el('button','✚ I entered');inB.id='mIn';const outB=el('button','✓ I exited');outB.id='mOut';mineRow.append(inB,outB);
  const board=el('div');board.id='board';board.hidden=true;
- PAGES.Chart.append(views,$('tfs'),line,$('tv'),$('mine'),board,mineRow);
+ PAGES.Chart.append(views,$('tfs'),line,hunt,$('tv'),$('mine'),board,mineRow);
  const warn=el('section',null,'box');warn.append($('levWarn'),help);
  const lead=el('section',null,'box');lead.id='leadBox';
  const bxb=el('section',null,'box');bxb.id='bxBox';
@@ -2101,6 +2102,16 @@ for(const k in PAGES)$('b'+k).onclick=()=>tab(k);
 $('planLine').onclick=()=>{const n=PLAN_OF[view];if(n&&!store.mine?.[a])for(const k of [a,a==='BTC'?'XAU':'BTC']){const r=alertedAt(k,n);if(r&&(k!==a||r.tfr!==tf))return openSetup(k,r.tfr,n)}tab('Setups')};
 bindMineRow();
 bxPanel();
+/* The hunting line: always looking for the next setup, even while a trade is open. The box above it is the trade itself. */
+function huntLine(){
+ const h=$('huntLine');if(!h)return;const px=tick||C.at(-1)?.[4];
+ let z=null;try{z=A&&px&&!stale()&&!store.mine?.[a]?nextZone(px):null}catch(e){}
+ if(!z||view==='tv'||view==='mine'){h.hidden=true;return}
+ const word=z.d>0?'BUY':'SELL',busy=makePlans().act.some(x=>x.name!=='Mine'),inside=px>=z.lo&&px<=z.hi,dist=px<z.lo?z.lo-px:px>z.hi?px-z.hi:0;
+ h.hidden=false;h.className=z.d>0?'hb':'hs';
+ h.replaceChildren(el('b',`🔎 HUNTING · next ${word} ${busy?'(after this trade) ':''}${inside?'· PRICE IS IN THE ZONE':''}`),el('span',`Zone ${usd(z.lo)} – ${usd(z.hi)}${dist?' · '+usd(dist)+' away':''}`),el('span',z.need));
+}
+setInterval(huntLine,1000);
 function chartLine(){
  const q=makePlans(),c=chosen(q),soon=upcoming(Date.now())[0],near=soon&&soon.t-Date.now()<=QUIET,waiting=c&&q.pend.some(x=>x.name===c.name);
  const off=stale(),head=el('b',c?`${names[c.name]} · ${c.d>0?'BUY':'SELL'} · ${c.status}`:off?'Waiting for live data':'No open or pending setup',c?tone(c.d):'');
@@ -2114,11 +2125,11 @@ function chartLine(){
  if(!newView()&&!near&&A&&!off&&!A.brk.o)$('planLine').append(el('span',`Next: buy above ${usd(A.brk.up)} · sell below ${usd(A.brk.down)}`));
  if(!near&&q.act.length&&!store.mine?.[a]&&q.act.every(x=>x.status.startsWith('HOLD')))$('planLine').append(el('span','Not in this trade? Do not join late. Wait for the next ENTER.'));
  if(view==='ai'&&!near&&!off&&!c&&A)$('planLine').replaceChildren(el('b','◆ Claude · WAIT'),el('span',aiText()),el('span','Tap to see the 10 votes'));
- $('planLine').classList.toggle('story',view==='snipe');
+ $('planLine').classList.toggle('story',view==='snipe');setTimeout(huntLine,0);
  if(view==='snipe'&&!near&&!off&&A&&px&&c?.name!=='Mine'){const st=sniperStory(px);$('planLine').replaceChildren(el('b',st.title,tone(st.dir)),...[...st.lines.filter(t=>!/^(Paying now|Last trap|Previous setup|Last one)/.test(t)),...[st.lines.find(t=>t.startsWith('Last one'))||st.lines.find(t=>t.startsWith('Previous setup'))].filter(Boolean)].slice(0,3).map(t=>el('span',t)))}
  if(view==='snipe'&&!near&&!off&&A){const p=tradePlan();if(p&&!p.live)$('planLine').firstChild.after(el('span',`Plan (wait): Entry ${usd(p.entry)} · Stop ${usd(p.stop)} · TP ${usd(p.t1)} / ${usd(p.t2)}`,tone(p.d)))}
  if(!newView()&&!near&&!off&&!c&&weak('Breakout',tf))$('planLine').replaceChildren(el('b',`WAIT · ${tf} chart`),el('span','Only ★ Core Setup gives entries here. Use 15m for more.'));
- if(view!=='snipe'&&view!=='tv'&&!store.mine?.[a]&&!near&&!off&&A&&!q.act.some(x=>x.status.startsWith('ENTER'))){const z=nextZone(px);if(z){$('planLine').classList.add('story');
+ if(false){const z=nextZone(px);if(z){$('planLine').classList.add('story');
   $('planLine').replaceChildren(el('b',`⏳ NEXT ${z.d>0?'BUY':'SELL'} ZONE ${usd(z.lo)} – ${usd(z.hi)}`,tone(z.d)),el('span',z.need),...z.running?[el('span',z.running)]:[])}}
  if(view==='ai'&&!near&&!off&&A&&px)claudeBox(px);
  if(view==='alpha'&&!near&&!off&&A&&px)alphaTop(px);
