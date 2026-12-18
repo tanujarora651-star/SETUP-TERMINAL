@@ -1498,7 +1498,7 @@ function safeTick(){
   if(x.name!=='Mine'&&view!=='mine'&&!muted(x.name)&&s!=null&&x.d*(tick-s)<=0&&x.d*(s-x.stop)>0&&x.d*(tick-x.stop)>0){const key=['safe',x.name,a,tf,x.time].join();if(!told.has(key)){told.add(key);$('banner').textContent=`${names[x.name]}: price reached the safe exit ${usd(s)}. Consider closing. Tap to close.`;$('banner').hidden=false;ring()}}}
 }
 setInterval(safeTick,1000);
-const VERSION='18.12-70';
+const VERSION='18.12-71';
 async function newer(){try{const r=await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'});if(!r.ok)return;const m=(await r.text()).match(/const VERSION='([^']+)'/);if(m&&m[1]!==VERSION)$('update').hidden=false}catch(e){}}
 $('update').onclick=()=>location.replace(location.pathname+'?v='+Date.now());
 setTimeout(newer,3000);setInterval(newer,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)newer()});
@@ -1929,13 +1929,17 @@ function study(c){
  const ema=px>I.e20[n]&&I.e20[n]>I.e50[n]?1:px<I.e20[n]&&I.e20[n]<I.e50[n]?-1:0,sw=hh>0&&hl>0?1:hh<0&&hl<0?-1:0,dir=Math.sign(ema+sw);
  const trend=!dir?'Sideways':`${ema===sw&&adx>25?'Strong ':ema===sw?'':'Weak '}${dir>0?'uptrend':'downtrend'}`;
  const res=trendLine(c,H,atr,true),sup=trendLine(c,L,atr,false),follow=dir<0?res:dir>0?sup:sup&&res?(Math.abs(px-sup.now)<Math.abs(px-res.now)?sup:res):sup||res;
+ /* more lines at three sizes (small swings, medium, big), like a charting app's auto trend lines */
+ const more=[];for(const w of[3,9,18]){const pw=pivots(c,w);for(const hi of[true,false]){const l=trendLine(c,pw.filter(x=>!!x.h===hi),atr,hi);if(!l)continue;
+   if([res,sup].some(m=>m&&m.hi===hi&&Math.abs(m.now-l.now)<.4*atr&&Math.abs(m.at(n-30)-l.at(n-30))<.8*atr)||more.some(m=>m.hi===hi&&Math.abs(m.now-l.now)<.4*atr&&Math.abs(m.at(n-30)-l.at(n-30))<.8*atr))continue;
+   more.push(l)}}
  const pats=patterns(c),chart=pats.find(p=>p.lines.length),candle=pats.find(p=>!p.lines.length);
  let div='';const two=(l,sign)=>{if(l.length<2)return false;const[p,q]=l.slice(-2);return n-q.i<30&&sign*(q.p-p.p)>0&&sign*(I.rsi[q.i]-I.rsi[p.i])<-3};
  if(two(H,1))div='Bearish divergence: price made a higher high, RSI did not';else if(two(L,-1))div='Bullish divergence: price made a lower low, RSI did not';
  const width=i=>(I.bb[i][0]-I.bb[i][1])/c[i][4],back=Math.min(100,n),avg=Array.from({length:back},(_,k)=>width(n-k)).reduce((x,y)=>x+y,0)/back;
  const vol=c.slice(-21,-1).reduce((x,k)=>x+k[5],0)/20,vx=vol?c[n][5]/vol:0;
  let fib='';const h=H.at(-1),l=L.at(-1);if(h&&l&&h.p>l.p){const up=h.i>l.i,r=(up?h.p-px:px-l.p)/(h.p-l.p);if(r>=0&&r<=1)fib=`Pulled back ${Math.round(r*100)}% of the last ${up?'rise':'fall'} (${usd(l.p)} to ${usd(h.p)})`}
- return{dir,trend,shape,adx,rsi:I.rsi[n],res,sup,follow,chart,candle,div,squeeze:width(n)<.6*avg,vx,fib,px,atr};
+ return{dir,trend,shape,adx,rsi:I.rsi[n],res,sup,more,follow,chart,candle,div,squeeze:width(n)<.6*avg,vx,fib,px,atr};
 }
 const lineText=t=>t?`${t.dir>0?'rising':t.dir<0?'falling':'flat'} ${t.hi?'resistance':'support'} line at ${usd(t.now)}${t.broken?', now broken':''}${t.touches>2?`, ${t.touches} touches`:''}`:'no clear line';
 const arrow=d=>d>0?'▲':d<0?'▼':'▬';
@@ -1949,6 +1953,8 @@ const bigPicture=m=>{const b=['1h','4h','1d'].filter(t=>m[t]),up=b.filter(t=>m[t
 function anaDraw(g,Y,X,right){
  const x=anaNow();if(!x)return;const end=C.length+6;
  g.save();g.font='700 9px system-ui,sans-serif';
+ g.globalAlpha=.75;g.lineWidth=1.2;for(const t of x.more||[]){const x1=X(t.a.i),x2=X(end),y1=Y(t.a.p),y2=Y(t.at(end));if([x1,x2,y1,y2].some(v=>v==null))continue;g.strokeStyle=t.hi?'#ff7d93':'#3fe0b5';g.beginPath();g.moveTo(x1,y1);g.lineTo(x2,y2);g.stroke();g.fillStyle=g.strokeStyle;for(const v of t.pts||[]){const dx=X(v.i),dy=Y(v.p);if(dx!=null&&dy!=null){g.beginPath();g.arc(dx,dy,2.5,0,7);g.fill()}}}
+ g.globalAlpha=1;
  for(const[t,color,name]of[[x.res,'#ff7d93','Resistance line'],[x.sup,'#3fe0b5','Support line']]){if(!t)continue;const x1=X(t.a.i),x2=X(end),y1=Y(t.a.p),y2=Y(t.at(end));if([x1,x2,y1,y2].some(v=>v==null))continue;
   g.strokeStyle=color;g.lineWidth=t===x.follow?2.5:1.5;g.beginPath();g.moveTo(x1,y1);g.lineTo(x2,y2);g.stroke();g.fillStyle=color;for(const v of t.pts||[]){const dx=X(v.i),dy=Y(v.p);if(dx!=null&&dy!=null){g.beginPath();g.arc(dx,dy,3.5,0,7);g.fill()}}
   const tx=right*.62,i=C.length-10,ty=Y(t.at(i));if(ty!=null){g.lineWidth=3;g.strokeStyle=HALO();g.strokeText(name,tx,ty-4);g.fillStyle=color;g.fillText(name,tx,ty-4)}}
