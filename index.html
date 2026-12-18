@@ -38,6 +38,7 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 #mktMini{display:flex;justify-content:space-between;gap:2px;margin:0 0 3px;overflow:hidden}#top #mktMini button{border:0;background:none;padding:1px 0;min-height:0;min-width:0;font-size:10px;line-height:1.4;white-space:nowrap}#mktMini small{margin-left:3px;color:var(--mute);font-size:10px}
 #vrow{margin-top:8px;display:grid;grid-template-columns:repeat(3,1fr);gap:6px}#vrow button{padding:7px 2px}
 #tfs{margin-top:6px}#tfs button{padding:5px 9px;min-width:0}
+#whaleLine{display:block;width:100%;margin-top:4px;padding:5px 10px;border:1px dashed var(--line);border-radius:12px;font-size:11px;line-height:1.3;text-align:left;background:none;color:var(--fg)}#whaleLine b{display:block;font-size:11.5px}#whaleLine span{display:block;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}body.full #whaleLine{display:none}
 #huntLine{margin-top:4px;padding:5px 10px;border:1px dashed var(--line);border-radius:12px;font-size:11px;line-height:1.3;text-align:left}#huntLine b{display:block;font-size:11.5px}#huntLine span{display:block;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#huntLine.hb b{color:var(--up)}#huntLine.hs b{color:var(--down)}body.full #huntLine{display:none}
 #planLine{width:100%;text-align:left;margin-top:6px;padding:7px 10px}#planLine b{display:block}#planLine span{display:block;font-size:11px;color:var(--mute)}
 #pChart #chartwrap{margin-top:4px}#pChart #main{height:calc(100dvh - 455px);min-height:330px}#pChart #sub{height:90px}#pChart #tv{height:calc(100dvh - 340px)!important;min-height:420px!important}
@@ -1496,7 +1497,7 @@ function safeTick(){
   if(x.name!=='Mine'&&view!=='mine'&&!muted(x.name)&&s!=null&&x.d*(tick-s)<=0&&x.d*(s-x.stop)>0&&x.d*(tick-x.stop)>0){const key=['safe',x.name,a,tf,x.time].join();if(!told.has(key)){told.add(key);$('banner').textContent=`${names[x.name]}: price reached the safe exit ${usd(s)}. Consider closing. Tap to close.`;$('banner').hidden=false;ring()}}}
 }
 setInterval(safeTick,1000);
-const VERSION='18.12-66';
+const VERSION='18.12-67';
 async function newer(){try{const r=await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'});if(!r.ok)return;const m=(await r.text()).match(/const VERSION='([^']+)'/);if(m&&m[1]!==VERSION)$('update').hidden=false}catch(e){}}
 $('update').onclick=()=>location.replace(location.pathname+'?v='+Date.now());
 setTimeout(newer,3000);setInterval(newer,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)newer()});
@@ -1747,6 +1748,87 @@ function tradesPanel(){
 setInterval(tradesPanel,1000);
 /* END-TRADES-TOP */
 /* END-HISTORY */
+/* WHALE */
+/* Big-money watch, running all the time on its own connection, whatever chart is open.
+   It reads real Binance futures trades: single trades above a size, buy vs sell volume, open interest, funding, long/short ratio, liquidations.
+   It cannot see wallets, other exchanges or news. It alerts on two things: one-sided big orders, and a sudden fast move. */
+const WH_T={BTC:300000,XAU:150000},WH_SYM={BTC:'BTCUSDT',XAU:'XAUUSDT'},WH_MOVE={BTC:.5,XAU:.35},WH_STOP={BTC:.5,XAU:.4};
+const mkW=()=>({big:[],px:[],vol:[],oi:null,fund:null,ls:null,tk:null});
+const WH={BTC:mkW(),XAU:mkW(),alerted:{},up:0};
+const whM=v=>'$'+(v>=1e6?(v/1e6).toFixed(2)+'M':Math.round(v/1e3)+'K');
+function whConnect(){
+ let s;try{s=new WebSocket(WS+'btcusdt@aggTrade/xauusdt@aggTrade')}catch(e){return}
+ s.onmessage=m=>{let d;try{d=JSON.parse(m.data).data}catch(e){return}if(!d||d.e!=='aggTrade')return;
+  const k=d.s==='BTCUSDT'?'BTC':'XAU',w=WH[k],p=+d.p,u=p*+d.q,buy=!d.m,t=d.T,sec=Math.floor(t/1e4);WH.up=Date.now();
+  let b=w.vol.at(-1);if(!b||b.t!==sec){b={t:sec,b:0,s:0};w.vol.push(b);while(w.vol.length>130)w.vol.shift()}b[buy?'b':'s']+=u;
+  const l=w.px.at(-1);if(!l||t-l.t>=1000){w.px.push({t,p});while(w.px.length&&w.px[0].t<t-12*6e4)w.px.shift()}else l.p=p;
+  if(u>=WH_T[k]){w.big.push({t,p,u,buy});while(w.big.length>200)w.big.shift()}};
+ s.onclose=()=>setTimeout(whConnect,5000);s.onerror=()=>{try{s.close()}catch(e){}};
+}
+async function whPoll(){
+ const get=u=>fetch('https://fapi.binance.com'+u,{cache:'no-store'}).then(r=>r.ok?r.json():null).catch(()=>null);
+ for(const k of['BTC','XAU']){const y=WH_SYM[k],w=WH[k],[oi,pi,ls,tk]=await Promise.all([get(`/futures/data/openInterestHist?symbol=${y}&period=5m&limit=4`),get(`/fapi/v1/premiumIndex?symbol=${y}`),get(`/futures/data/globalLongShortAccountRatio?symbol=${y}&period=5m&limit=1`),get(`/futures/data/takerlongshortRatio?symbol=${y}&period=5m&limit=3`)]);
+  if(oi?.length>1){const f=+oi[0].sumOpenInterestValue,l=+oi.at(-1).sumOpenInterestValue;if(f>0)w.oi=(l-f)/f*100}
+  if(pi?.lastFundingRate!=null)w.fund=+pi.lastFundingRate*100;
+  if(ls?.[0])w.ls={r:+ls[0].longShortRatio,l:+ls[0].longAccount};
+  if(tk?.length){const m=tk.reduce((q,x)=>q+ +x.buySellRatio,0)/tk.length;if(isFinite(m))w.tk=m}}
+}
+function whSig(k,min=5){
+ const w=WH[k],now=Date.now(),from=now-min*6e4;let bb=0,bs=0;for(const x of w.big)if(x.t>=from){if(x.buy)bb+=x.u;else bs+=x.u}
+ let vb=0,vs=0;for(const x of w.vol)if(x.t*1e4>=from){vb+=x.b;vs+=x.s}
+ const p1=w.px.at(-1)?.p,q=w.px.find(x=>x.t>=from)?.p,move=p1&&q?(p1-q)/q*100:0,big=bb+bs,all=vb+vs,ib=big?(bb-bs)/big:0,ia=all?(vb-vs)/all:0;
+ const lq=liqs.filter(x=>x.k===k&&x.t>=from),lL=lq.filter(x=>x.long).reduce((s,x)=>s+x.usd,0),lS=lq.filter(x=>!x.long).reduce((s,x)=>s+x.usd,0);
+ let score=Math.round(Math.max(-1,Math.min(1,big>=2*WH_T[k]?ib:ib*.4))*45+ia*25+Math.max(-1,Math.min(1,move/(WH_MOVE[k]*.6)))*30);
+ /* shorts squeezed (short liquidations) push price up, longs flushed push it down */
+ if(lS+lL>5*WH_T[k])score+=lS>lL?8:-8;
+ return{bb,bs,big,ib,ia,move,score,p:p1,lL,lS,vb,vs};
+}
+function whCheck(){
+ if(Date.now()-WH.up>15e3)return;
+ for(const k of['BTC','XAU']){const g=whSig(k,5);if(!g.p)continue;
+  let kind=null,d=0;
+  if(Math.abs(g.move)>=WH_MOVE[k]){kind='move';d=Math.sign(g.move)}
+  else if(Math.abs(g.bb-g.bs)>=4*WH_T[k]&&Math.abs(g.ib)>=.6&&Math.sign(g.ib)*g.move>=-.05){kind='whale';d=Math.sign(g.ib)}
+  if(!kind)continue;
+  const key=[k,kind,d].join(),last=WH.alerted[key]||0;if(Date.now()-last<12*6e5)continue;
+  const soon=upcoming(Date.now())[0];if(soon&&soon.t-Date.now()<=QUIET)continue;
+  if(ringing&&!ringing.done)continue;
+  const R=g.p*WH_STOP[k]/100,e=g.p,word=d>0?'BUY':'SELL',name=k==='BTC'?'BTC':'Gold';
+  const rows=[kind==='move'?`${name} moved ${g.move>0?'+':''}${g.move.toFixed(2)}% in 5 minutes.`:`Big orders in 5 minutes: ${whM(g.bb)} bought, ${whM(g.bs)} sold.`,
+   `Entry about ${usd(e)}`,`Stop ${usd(e-d*R)} (${WH_STOP[k]}%)`,`Target 1 ${usd(e+d*1.5*R)} · Target 2 ${usd(e+d*3*R)}`,
+   `All buying vs selling volume: ${(50+g.ia*50).toFixed(0)}% buy · score ${g.score>0?'+':''}${g.score}`];
+  if(alarm(2,'wh'+key+Math.floor(Date.now()/6e5),d>0?'buy':'sell',kind==='move'?`FAST MOVE · ${word} SIDE`:`BIG MONEY ${d>0?'BUYING':'SELLING'}`,`${name} ${word} NOW · 🐋 Big-money watch`,rows,'A fast move can reverse. Set the stop first and use 10x or less. This is a heads-up, not a guarantee.')){ringing.done=true;WH.alerted[key]=Date.now()}}
+}
+function whVerdict(g){return g.score>=45?['BUYERS are in control','up']:g.score<=-45?['SELLERS are in control','down']:g.score>=20?['Buyers slightly ahead','up']:g.score<=-20?['Sellers slightly ahead','down']:['No clear side','mute']}
+let whShown='';
+function whLine(){
+ let l=$('whaleLine');if(!l){const h=$('huntLine');if(!h)return;l=el('button');l.id='whaleLine';h.after(l);l.onclick=()=>tab('Liq')}
+ const k=a,g=whSig(k,5);if(view==='tv'||Date.now()-WH.up>15e3||!g.p){l.hidden=true;return}
+ l.hidden=false;const[v,c]=whVerdict(g);l.replaceChildren(el('b',`🐋 Big money · ${v}`,c),el('span',`5 min: ${whM(g.bb)} bought · ${whM(g.bs)} sold in big orders · price ${g.move>=0?'+':''}${g.move.toFixed(2)}%`));
+}
+function whPanel(){
+ const lp=typeof PAGES!=='undefined'&&PAGES.Liq;if(!lp)return;let box=$('whaleBox');if(!box){box=el('section',null,'box');box.id='whaleBox';lp.prepend(box)}
+ if(page!=='Liq')return;
+ const k=a,w=WH[k],g=whSig(k,5),g15=whSig(k,15),row=(x,y,c)=>{const r=el('div',null,'row between vote');r.append(el('span',x,'mute'),el('b',y,c));return r};
+ const hd=(t,c)=>{const b=el('b',t,c);b.style.display='block';b.style.marginTop='6px';return b},kids=[hd(`🐋 Big money · ${k==='BTC'?'BTC':'Gold'}`)];
+ if(Date.now()-WH.up>15e3||!g.p){kids.push(el('p','Connecting to live trades…','mute'));box.replaceChildren(...kids);return}
+ const[v,c]=whVerdict(g);kids.push(hd(v+` (score ${g.score>0?'+':''}${g.score})`,c));
+ kids.push(row('Big orders, last 5 min',`${whM(g.bb)} bought · ${whM(g.bs)} sold`,g.bb>=g.bs?'up':'down'),row('Big orders, last 15 min',`${whM(g15.bb)} bought · ${whM(g15.bs)} sold`,g15.bb>=g15.bs?'up':'down'),
+  row('All trades, last 5 min',`${(50+g.ia*50).toFixed(0)}% buying`,g.ia>=0?'up':'down'),row('Price, last 5 min',`${g.move>=0?'+':''}${g.move.toFixed(2)}%`,g.move>=0?'up':'down'));
+ if(w.oi!=null)kids.push(row('Open interest, 15 min',`${w.oi>=0?'+':''}${w.oi.toFixed(2)}%`,w.oi>=0?'up':'down'));
+ if(w.fund!=null)kids.push(row('Funding rate',`${w.fund>=0?'+':''}${w.fund.toFixed(4)}%`,Math.abs(w.fund)>.05?'down':'mute'));
+ if(w.ls)kids.push(row('Accounts long vs short',`${(w.ls.l*100).toFixed(0)}% long`,'mute'));
+ if(w.tk!=null)kids.push(row('Taker buy/sell ratio',w.tk.toFixed(2),w.tk>=1?'up':'down'));
+ if(g15.lL+g15.lS>0)kids.push(row('Liquidations, 5 min',`longs ${whM(g.lL)} · shorts ${whM(g.lS)}`,'mute'));
+ kids.push(hd(`Biggest trades (over ${whM(WH_T[k])})`));
+ const list=w.big.slice(-8).reverse();
+ if(!list.length)kids.push(el('p','No big trade yet since you opened the app.','mute'));
+ for(const x of list)kids.push(row(`${x.buy?'BUY':'SELL'} ${whM(x.u)} at ${usd(x.p)}`,istTime(x.t).replace(/^\d+ \w+ (at )?/,''),x.buy?'up':'down'));
+ kids.push(el('p','This reads real Binance futures trades only. It cannot see wallets, other exchanges or news, and big orders are often split or fake out. You get an alert on a one-sided big-order burst or a 5-minute move of about 0.5%. A heads-up is not a guarantee.','mute'));
+ const key=JSON.stringify([k,Math.round(g.bb/1e4),Math.round(g.bs/1e4),g.score,list.length,w.oi,w.fund]);if(key===whShown)return;whShown=key;box.replaceChildren(...kids);
+}
+whConnect();setInterval(whPoll,6e4);setTimeout(whPoll,2500);setInterval(whCheck,3000);setInterval(whLine,2000);setInterval(whPanel,2000);
+/* END-WHALE */
 /* NEXT-ZONE */
 /* While you have no trade: where the next entry is likely on this terminal. Reaching the zone is a heads-up,
    the entry itself is still the terminal's signal. */
