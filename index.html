@@ -42,7 +42,7 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 #huntLine{margin-top:4px;padding:5px 10px;border:1px dashed var(--line);border-radius:12px;font-size:11px;line-height:1.3;text-align:left}#huntLine b{display:block;font-size:11.5px}#huntLine span{display:block;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#huntLine.hb b{color:var(--up)}#huntLine.hs b{color:var(--down)}body.full #huntLine{display:none}
 #planLine{width:100%;text-align:left;margin-top:6px;padding:7px 10px}#planLine b{display:block}#planLine span{display:block;font-size:11px;color:var(--mute)}
 #pChart #chartwrap{margin-top:4px}#pChart #main{height:calc(100dvh - 455px);min-height:330px}#pChart #sub{height:90px}#pChart #tv{height:calc(100dvh - 340px)!important;min-height:420px!important}
-#tabbar{position:fixed;left:0;right:0;bottom:0;z-index:20;display:grid;grid-template-columns:repeat(4,1fr);gap:4px;background:#0e1630;border-top:1px solid var(--line);padding:6px 8px calc(6px + env(safe-area-inset-bottom,0px))}
+#tabbar{position:fixed;left:0;right:0;bottom:0;z-index:20;display:grid;grid-template-columns:repeat(5,1fr);gap:4px;background:#0e1630;border-top:1px solid var(--line);padding:6px 8px calc(6px + env(safe-area-inset-bottom,0px))}
 #tabbar button{padding:6px 2px;line-height:1.2;font-size:11px;border-color:transparent;min-width:0}#tabbar i{display:block;font-style:normal;font-size:18px}
 #news table{font-size:11.5px}#news td,#news th{padding:6px 3px}#news td:nth-child(2){white-space:normal}
 #pChart #sub{height:72px}
@@ -123,7 +123,7 @@ body.light #pChart #planLine{background:#f6f8fb}
 body.light #mIn{background:#e3f5ee}body.light #mOut{background:#fdeaed}body.light .tmain small{color:#566079}
 </style></head><body>
 <div class="app">
- <header id="top"></header><button id="update" hidden>New version ready. Tap to update.</button><div id="pChart"></div><div id="pSetups" hidden></div><div id="pLiq" hidden></div><div id="pNews" hidden></div>
+ <header id="top"></header><button id="update" hidden>New version ready. Tap to update.</button><div id="pChart"></div><div id="pSetups" hidden></div><div id="pActive" hidden></div><div id="pLiq" hidden></div><div id="pNews" hidden></div>
  <div id="mkts"></div><div class="mute" id="mktNote">Stock market hours, shown in India time. Holidays are not included. BTC trades all day, every day.</div>
  <div class="row between"><div class="row"><button id="wBTC">BTCUSDT</button><button id="wXAU">Gold XAUUSDT</button></div><div style="text-align:right"><div class="num" id="price">–</div><div class="num" id="chg"></div></div></div>
  <div class="mute" id="status">Connecting to Binance…</div><div id="banner" hidden></div><div id="enter" role="alertdialog" hidden></div>
@@ -168,7 +168,7 @@ body.light #mIn{background:#e3f5ee}body.light #mOut{background:#fdeaed}body.ligh
  <section class="box"><b>Journal</b><div class="mute" id="jsum"></div><div class="scroll"><table><tbody id="jbody"></tbody></table></div></section>
  <p class="mute">These are Binance perpetual futures prices in USDT. Your broker, spot or MCX prices will differ. Setups come from fixed rules and can lose. This is not financial advice and no orders are placed.</p>
 </div>
-<nav id="tabbar"><button id="bChart"><i>▤</i>Chart</button><button id="bSetups"><i>◎</i><span>Setups</span></button><button id="bLiq"><i>≋</i>Liquidity</button><button id="bNews"><i>◷</i>News</button></nav>
+<nav id="tabbar"><button id="bChart"><i>▤</i>Chart</button><button id="bSetups"><i>◎</i><span>Setups</span></button><button id="bActive"><i>●</i><span>Active</span></button><button id="bLiq"><i>≋</i>Liquidity</button><button id="bNews"><i>◷</i>News</button></nav>
 <script>/*!
  * @license
  * TradingView Lightweight Charts™ v4.2.3
@@ -1498,7 +1498,7 @@ function safeTick(){
   if(x.name!=='Mine'&&view!=='mine'&&!muted(x.name)&&s!=null&&x.d*(tick-s)<=0&&x.d*(s-x.stop)>0&&x.d*(tick-x.stop)>0){const key=['safe',x.name,a,tf,x.time].join();if(!told.has(key)){told.add(key);$('banner').textContent=`${names[x.name]}: price reached the safe exit ${usd(s)}. Consider closing. Tap to close.`;$('banner').hidden=false;ring()}}}
 }
 setInterval(safeTick,1000);
-const VERSION='18.12-72';
+const VERSION='18.12-73';
 async function newer(){try{const r=await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'});if(!r.ok)return;const m=(await r.text()).match(/const VERSION='([^']+)'/);if(m&&m[1]!==VERSION)$('update').hidden=false}catch(e){}}
 $('update').onclick=()=>location.replace(location.pathname+'?v='+Date.now());
 setTimeout(newer,3000);setInterval(newer,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)newer()});
@@ -1680,13 +1680,17 @@ async function histRun(kind,k,tfr){
  const c=await monthOf(k,tfr);if(c.length<300)return{none:'not enough candles'};
  let list=[];
  const take=(name,trades)=>trades.forEach(q=>list.push({name,d:q.d,entry:q.entry,at:c[q.i][0]+HIST_BAR[tfr],pct:q.r*100,tfr}));
- if(kind==='core'){const h=await klines(SYM[k],'1h',1000);take('Core',boxRun(c,hourBoxes(h.slice(0,-1))).trades)}
- else if(kind==='claude')take('Claude',aiRun(c,context(c).I).trades);
- else if(kind==='inf'){const X=context(c),al=alphaRun(c,X.I,['pullback','breakout'],ALPHA_OPT);take('Infinity',infinityRun(c,X.I,[aiRun(c,X.I),al,engine(c,X),breakRun(c,X.I.atr)]).trades)}
- else if(kind==='alpha')take('Alpha',alphaRun(c,context(c).I,['pullback','breakout'],ALPHA_OPT).trades);
+ const cache={};
+ if(kind==='core'){const h=await klines(SYM[k],'1h',1000);cache.core=boxRun(c,hourBoxes(h.slice(0,-1)));take('Core',cache.core.trades)}
+ else if(kind==='claude'){cache.claude=aiRun(c,context(c).I);take('Claude',cache.claude.trades)}
+ else if(kind==='inf'){const X=context(c),al=alphaRun(c,X.I,['pullback','breakout'],ALPHA_OPT);cache.inf=infinityRun(c,X.I,[aiRun(c,X.I),al,engine(c,X),breakRun(c,X.I.atr)]);take('Infinity',cache.inf.trades)}
+ else if(kind==='alpha'){cache.alpha=alphaRun(c,context(c).I,['pullback','breakout'],ALPHA_OPT);take('Alpha',cache.alpha.trades)}
  else if(kind==='mine'){const X=context(c);take('Score',engine(c,X).trades);take('Breakout',breakRun(c,X.I.atr).trades)}
- else addStrategies(c,sniperRun(c,k)).trades.filter(q=>q.r!=null).forEach(q=>list.push({name:q.key2,d:q.d,entry:q.entry,at:c[q.i][0]+HIST_BAR[tfr],pct:q.r*q.R/q.entry*100,tfr}));
- const from=c.at(-1)[0]-MONTH;return{list:list.filter(t=>t.at>=from)};
+ else{const run=addStrategies(c,sniperRun(c,k));cache.sniper=run.trades.filter(q=>q.r==null);run.trades.filter(q=>q.r!=null).forEach(q=>list.push({name:q.key2,d:q.d,entry:q.entry,at:c[q.i][0]+HIST_BAR[tfr],pct:q.r*q.R/q.entry*100,tfr}))}
+ const from=c.at(-1)[0]-MONTH,opens=[],keep=(name,o)=>{if(o&&o.d&&o.entry&&o.i!=null&&c[o.i]&&(o.stop!=null)&&o.t2!=null)opens.push({name,d:o.d,entry:o.entry,first:o.first??o.stop,stop:o.stop,t1:o.half?null:o.t1,t2:o.t2,at:c[o.i][0]+HIST_BAR[tfr],tfr,k})};
+ if(kind==='core')keep('Core',cache.core?.o);else if(kind==='claude')keep('Claude',cache.claude?.o);else if(kind==='inf')keep('Infinity',cache.inf?.open);else if(kind==='alpha')keep('Alpha',cache.alpha?.open);
+ else if(kind==='sniper')for(const q of cache.sniper||[])keep('Sniper',q);
+ return{list:list.filter(t=>t.at>=from),opens:opens.filter(o=>c.at(-1)[0]+HIST_BAR[tfr]-o.at<=40*HIST_BAR[tfr]),px:c.at(-1)[4]};
 }
 function histLoad(kind,k){
  for(const tfr of HIST_TF){const id=kind+k+tfr;if(histWait[id]||hist[id]&&Date.now()-hist[id].got<3e5||Date.now()-(histBad[id]||0)<2e4)continue;
@@ -1861,6 +1865,37 @@ function rgText(k,t){
 }
 setInterval(rgPoll,18e4);setTimeout(rgPoll,4000);
 /* END-RANGE */
+
+/* ACTIVE-ALL */
+/* Every trade that is open right now, on every terminal, both coins, 5m / 15m / 30m / 1h. Each is the open trade of that terminal's own replay of the past month. */
+const ACT_KINDS=[['core','★ Setup'],['claude','◆ Claude'],['snipe','🎯 Sniper'],['alpha','α Alpha'],['inf','∞ Infinity']],ACT_ID={core:'core',claude:'claude',snipe:'sniper',alpha:'alpha',inf:'inf'},actPx={};
+let actShown='',actBusy=false;
+async function actPrices(){for(const k of['BTC','XAU']){try{const r=await fetch(`https://fapi.binance.com/fapi/v1/ticker/price?symbol=${SYM[k]}`,{cache:'no-store'});if(r.ok)actPx[k]=+(await r.json()).price}catch(e){}}}
+function activeList(){
+ const out=[];let loaded=0,total=0;
+ for(const[kk]of ACT_KINDS)for(const k of['BTC','XAU'])for(const t of HIST_TF){total++;const h=hist[ACT_ID[kk]+k+t];if(!h)continue;loaded++;
+  for(const o of h.opens||[]){const px=k===a&&tick&&!stale()?tick:actPx[k]??h.px;if(!px)continue;if(o.d*(px-o.stop)<=0||o.d*(px-o.t2)>=0)continue;out.push({...o,k,px})}}
+ return{out:out.sort((x,y)=>y.at-x.at),loaded,total};
+}
+function activePanel(){
+ const box=$('pActive');if(!box)return;if(page!=='Active')return;
+ if(!actBusy){actBusy=true;actPrices().finally(()=>setTimeout(()=>{actBusy=false},8000));
+  for(const[kk]of ACT_KINDS)for(const k of['BTC','XAU'])histLoad(ACT_ID[kk],k)}
+ const{out,loaded,total}=activeList(),key=JSON.stringify([out.map(x=>[x.name,x.k,x.tfr,x.at,Math.round(x.px)]),loaded]);if(key===actShown)return;actShown=key;
+ const kids=[el('b','● Active trades · all terminals')];
+ kids[0].style.fontSize='15px';
+ kids.push(el('p',loaded<total?`Checking every terminal on 5m, 15m, 30m and 1h… ${loaded} of ${total} done.`:out.length?`${out.length} open now. Tap one to see it on its chart.`:'No trade is open on any terminal right now. The hunting line on each chart shows the next setup.','mute'));
+ for(const x of out){
+  const pct=x.d*(x.px-x.entry)/x.entry*100,late=x.d*(x.px-x.entry)>.5*Math.abs(x.entry-x.first),b=el('button',null,'box');b.style.cssText='display:block;width:100%;text-align:left;margin-top:8px';
+  const top=el('div',null,'row between');top.append(el('b',`${x.d>0?'BUY':'SELL'} ${x.name} · ${x.k==='BTC'?'BTC':'Gold'} · ${x.tfr}`,tone(x.d)),el('b',plusPct(pct),pct>=0?'up':'down'));
+  const m=(t,c)=>{const e=el('div',t,c||'mute');e.style.fontSize='12px';return e};
+  b.append(top,m(`Entry ${usd(x.entry)} · Stop ${usd(x.stop)}${x.stop===x.entry?' (at entry)':''} · TP ${x.t1==null?'':usd(x.t1)+' / '}${usd(x.t2)}`),m(`Now ${usd(x.px)} · active since ${istTime(x.at)}`),m(late?'Price has run from the entry. Do not join late.':'Still near the entry.',late?'down':'up'));
+  b.onclick=()=>openSetup(x.k,x.tfr,x.name);kids.push(b)}
+ kids.push(el('p','Each row is that terminal\'s own open trade from its replay of the last month on that timeframe. It is not a position you took. Use 10x or less.','mute'));
+ box.replaceChildren(...kids);
+}
+setInterval(activePanel,3000);
+/* END-ACTIVE-ALL */
 /* NEXT-ZONE */
 /* While you have no trade: where the next entry is likely on this terminal. Reaching the zone is a heads-up,
    the entry itself is still the terminal's signal. */
@@ -2092,7 +2127,7 @@ function scanSetups(c){
 let scanning=false,scanAt=null,scanBad=false;
 const inTrade=()=>Object.values(store.mine||{}).some(Boolean);
 function openSetup(k,tfr,name){
- silence();tf=tfr;view=name==='Claude'?'ai':name==='Sniper'?'snipe':name==='Alpha'?'alpha':name==='Infinity'?'inf':'mine';picked=name;
+ silence();tf=tfr;view=name==='Claude'?'ai':name==='Core'?'core':name==='Sniper'?'snipe':name==='Alpha'?'alpha':name==='Infinity'?'inf':'mine';picked=name;
  if(k!==a)$(k==='BTC'?'wBTC':'wXAU').click();else load();
  tab('Chart');
 }
@@ -2210,7 +2245,7 @@ function shade(g,Y,X,right){
  g.fillStyle='rgba(255,77,109,.13)';g.fillRect(x,Math.min(e,st),right-x,Math.abs(st-e));g.fillStyle='rgba(0,217,163,.11)';g.fillRect(x,Math.min(e,t),right-x,Math.abs(t-e));
 }
 /* pages: move each section under its tab */
-const PAGES={Chart:$('pChart'),Setups:$('pSetups'),Liq:$('pLiq'),News:$('pNews')};
+const PAGES={Chart:$('pChart'),Setups:$('pSetups'),Active:$('pActive'),Liq:$('pLiq'),News:$('pNews')};
 (()=>{
  const sect=id=>$(id).closest('section'),titled=t=>[...document.querySelectorAll('section.box')].find(x=>x.querySelector('b')?.textContent.startsWith(t));
  const rows=[titled('How far'),titled('Chart pattern'),titled('Key levels'),titled('Real liquidations'),titled('All timeframes'),titled('Price alert'),titled('Journal'),titled('Signal log'),titled('Trade size')];
@@ -2245,7 +2280,7 @@ const PAGES={Chart:$('pChart'),Setups:$('pSetups'),Liq:$('pLiq'),News:$('pNews')
 let page='Chart';
 function tab(name){
  page=name;document.body.classList.toggle('p-Chart',name==='Chart');for(const k in PAGES){PAGES[k].hidden=k!==name;press($('b'+k),k===name)}
- scrollTo(0,0);if(name==='Chart')show(view);if(name==='Liq')requestAnimationFrame(()=>{heat();bookPanel()});
+ scrollTo(0,0);if(name==='Chart')show(view);if(name==='Active')activePanel();if(name==='Liq')requestAnimationFrame(()=>{heat();bookPanel()});
 }
 for(const k in PAGES)$('b'+k).onclick=()=>tab(k);
 $('planLine').onclick=()=>{const n=PLAN_OF[view];if(n&&!store.mine?.[a])for(const k of [a,a==='BTC'?'XAU':'BTC']){const r=alertedAt(k,n);if(r&&(k!==a||r.tfr!==tf))return openSetup(k,r.tfr,n)}tab('Setups')};
