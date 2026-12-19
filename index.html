@@ -1498,7 +1498,7 @@ function safeTick(){
   if(x.name!=='Mine'&&view!=='mine'&&!muted(x.name)&&s!=null&&x.d*(tick-s)<=0&&x.d*(s-x.stop)>0&&x.d*(tick-x.stop)>0){const key=['safe',x.name,a,tf,x.time].join();if(!told.has(key)){told.add(key);$('banner').textContent=`${names[x.name]}: price reached the safe exit ${usd(s)}. Consider closing. Tap to close.`;$('banner').hidden=false;ring()}}}
 }
 setInterval(safeTick,1000);
-const VERSION='18.12-74';
+const VERSION='18.12-75';
 async function newer(){try{const r=await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'});if(!r.ok)return;const m=(await r.text()).match(/const VERSION='([^']+)'/);if(m&&m[1]!==VERSION)$('update').hidden=false}catch(e){}}
 $('update').onclick=()=>location.replace(location.pathname+'?v='+Date.now());
 setTimeout(newer,3000);setInterval(newer,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)newer()});
@@ -1894,7 +1894,8 @@ function activePanel(){
  const{out,loaded,total,failed}=activeList(),key=JSON.stringify([out.map(x=>[x.name,x.k,x.tfr,x.at,Math.round(x.px)]),loaded,failed]);if(key===actShown)return;actShown=key;
  const kids=[el('b','● Active trades · all terminals')];
  kids[0].style.fontSize='15px';
- kids.push(el('p',loaded+failed<total?`Checking every terminal on 5m, 15m, 30m and 1h… ${loaded} of ${total} done${out.length?`, ${out.length} open so far`:''}.`:out.length?`${out.length} open now. Tap one to see it on its chart.`:'No trade is open on any terminal right now. The hunting line on each chart shows the next setup.','mute'));
+ const per=HIST_TF.map(t=>t+': '+out.filter(x=>x.tfr===t).length).join(' · ');kids.push(el('p',loaded+failed<total?`Checking every terminal on 5m, 15m, 30m and 1h… ${loaded} of ${total} done${out.length?`, ${out.length} open so far`:''}.`:out.length?`${out.length} open now. Tap one to see it on its chart.`:'No trade is open on any terminal right now. The hunting line on each chart shows the next setup.','mute'));
+ if(loaded+failed>=total)kids.push(el('p','Open by timeframe: '+per+'. Short charts (5m, 15m) close their trades within minutes to hours, so they are often empty.','mute'));
  for(const x of out){
   const pct=x.d*(x.px-x.entry)/x.entry*100,late=x.d*(x.px-x.entry)>.5*Math.abs(x.entry-x.first),b=el('button',null,'box');b.style.cssText='display:block;width:100%;text-align:left;margin-top:8px';
   const top=el('div',null,'row between');top.append(el('b',`${x.d>0?'BUY':'SELL'} ${x.name} · ${x.k==='BTC'?'BTC':'Gold'} · ${x.tfr}`,tone(x.d)),el('b',plusPct(pct),pct>=0?'up':'down'));
