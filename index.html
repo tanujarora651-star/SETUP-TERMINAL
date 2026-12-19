@@ -1498,7 +1498,7 @@ function safeTick(){
   if(x.name!=='Mine'&&view!=='mine'&&!muted(x.name)&&s!=null&&x.d*(tick-s)<=0&&x.d*(s-x.stop)>0&&x.d*(tick-x.stop)>0){const key=['safe',x.name,a,tf,x.time].join();if(!told.has(key)){told.add(key);$('banner').textContent=`${names[x.name]}: price reached the safe exit ${usd(s)}. Consider closing. Tap to close.`;$('banner').hidden=false;ring()}}}
 }
 setInterval(safeTick,1000);
-const VERSION='18.12-73';
+const VERSION='18.12-74';
 async function newer(){try{const r=await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'});if(!r.ok)return;const m=(await r.text()).match(/const VERSION='([^']+)'/);if(m&&m[1]!==VERSION)$('update').hidden=false}catch(e){}}
 $('update').onclick=()=>location.replace(location.pathname+'?v='+Date.now());
 setTimeout(newer,3000);setInterval(newer,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)newer()});
@@ -1871,26 +1871,37 @@ setInterval(rgPoll,18e4);setTimeout(rgPoll,4000);
 const ACT_KINDS=[['core','★ Setup'],['claude','◆ Claude'],['snipe','🎯 Sniper'],['alpha','α Alpha'],['inf','∞ Infinity']],ACT_ID={core:'core',claude:'claude',snipe:'sniper',alpha:'alpha',inf:'inf'},actPx={};
 let actShown='',actBusy=false;
 async function actPrices(){for(const k of['BTC','XAU']){try{const r=await fetch(`https://fapi.binance.com/fapi/v1/ticker/price?symbol=${SYM[k]}`,{cache:'no-store'});if(r.ok)actPx[k]=+(await r.json()).price}catch(e){}}}
+/* one check at a time, this coin first, so the phone stays smooth and a failure on one never blocks the rest */
+let actRun=false;
+async function actNext(){
+ if(actRun)return;actRun=true;
+ try{for(const k of[a,a==='BTC'?'XAU':'BTC'])for(const t of HIST_TF)for(const[kk]of ACT_KINDS){const id=ACT_ID[kk]+k+t;
+  if(hist[id]&&Date.now()-hist[id].got<3e5||Date.now()-(histBad[id]||0)<6e4)continue;
+  try{hist[id]={...await Promise.race([histRun(ACT_ID[kk],k,t),new Promise((_,j)=>setTimeout(()=>j(Error('slow')),45e3))]),got:Date.now()}}catch(e){histBad[id]=Date.now()}
+  actShown='';await new Promise(r=>setTimeout(r,30))}}
+ finally{actRun=false}
+}
 function activeList(){
- const out=[];let loaded=0,total=0;
- for(const[kk]of ACT_KINDS)for(const k of['BTC','XAU'])for(const t of HIST_TF){total++;const h=hist[ACT_ID[kk]+k+t];if(!h)continue;loaded++;
+ const out=[];let loaded=0,total=0,failed=0;
+ for(const[kk]of ACT_KINDS)for(const k of['BTC','XAU'])for(const t of HIST_TF){total++;const id=ACT_ID[kk]+k+t,h=hist[id];if(!h){if(histBad[id]&&Date.now()-histBad[id]<6e4)failed++;continue}loaded++;
   for(const o of h.opens||[]){const px=k===a&&tick&&!stale()?tick:actPx[k]??h.px;if(!px)continue;if(o.d*(px-o.stop)<=0||o.d*(px-o.t2)>=0)continue;out.push({...o,k,px})}}
- return{out:out.sort((x,y)=>y.at-x.at),loaded,total};
+ return{out:out.sort((x,y)=>y.at-x.at),loaded,total,failed};
 }
 function activePanel(){
  const box=$('pActive');if(!box)return;if(page!=='Active')return;
  if(!actBusy){actBusy=true;actPrices().finally(()=>setTimeout(()=>{actBusy=false},8000));
-  for(const[kk]of ACT_KINDS)for(const k of['BTC','XAU'])histLoad(ACT_ID[kk],k)}
- const{out,loaded,total}=activeList(),key=JSON.stringify([out.map(x=>[x.name,x.k,x.tfr,x.at,Math.round(x.px)]),loaded]);if(key===actShown)return;actShown=key;
+  actNext()}
+ const{out,loaded,total,failed}=activeList(),key=JSON.stringify([out.map(x=>[x.name,x.k,x.tfr,x.at,Math.round(x.px)]),loaded,failed]);if(key===actShown)return;actShown=key;
  const kids=[el('b','● Active trades · all terminals')];
  kids[0].style.fontSize='15px';
- kids.push(el('p',loaded<total?`Checking every terminal on 5m, 15m, 30m and 1h… ${loaded} of ${total} done.`:out.length?`${out.length} open now. Tap one to see it on its chart.`:'No trade is open on any terminal right now. The hunting line on each chart shows the next setup.','mute'));
+ kids.push(el('p',loaded+failed<total?`Checking every terminal on 5m, 15m, 30m and 1h… ${loaded} of ${total} done${out.length?`, ${out.length} open so far`:''}.`:out.length?`${out.length} open now. Tap one to see it on its chart.`:'No trade is open on any terminal right now. The hunting line on each chart shows the next setup.','mute'));
  for(const x of out){
   const pct=x.d*(x.px-x.entry)/x.entry*100,late=x.d*(x.px-x.entry)>.5*Math.abs(x.entry-x.first),b=el('button',null,'box');b.style.cssText='display:block;width:100%;text-align:left;margin-top:8px';
   const top=el('div',null,'row between');top.append(el('b',`${x.d>0?'BUY':'SELL'} ${x.name} · ${x.k==='BTC'?'BTC':'Gold'} · ${x.tfr}`,tone(x.d)),el('b',plusPct(pct),pct>=0?'up':'down'));
   const m=(t,c)=>{const e=el('div',t,c||'mute');e.style.fontSize='12px';return e};
   b.append(top,m(`Entry ${usd(x.entry)} · Stop ${usd(x.stop)}${x.stop===x.entry?' (at entry)':''} · TP ${x.t1==null?'':usd(x.t1)+' / '}${usd(x.t2)}`),m(`Now ${usd(x.px)} · active since ${istTime(x.at)}`),m(late?'Price has run from the entry. Do not join late.':'Still near the entry.',late?'down':'up'));
   b.onclick=()=>openSetup(x.k,x.tfr,x.name);kids.push(b)}
+ if(failed)kids.push(el('p',`${failed} checks could not load history from Binance and will retry.`,'down'));
  kids.push(el('p','Each row is that terminal\'s own open trade from its replay of the last month on that timeframe. It is not a position you took. Use 10x or less.','mute'));
  box.replaceChildren(...kids);
 }
