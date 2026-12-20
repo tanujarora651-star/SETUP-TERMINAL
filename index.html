@@ -799,6 +799,8 @@ setInterval(infPanel,1000);
    Stop goes past the trap's tip, half off at 1x risk (stop to entry), the rest at 2x. Only closed candles decide. */
 const TRAP_KINDS={day:'Yesterday high/low',asia:'Asia range',swing:'Swing high/low',equal:'Equal highs/lows',round:'Round number'};
 const ROUND={BTC:500,XAU:25,ETH:50,SOL:2,DOGE:.01};
+/* Big money check: the candle that springs the trap must trade clearly more than usual (20 percent above the last 20 candles). Thin traps fail more often. */
+const SNIPE_VOL=1.2,volRatio=(c,i)=>{if(i<21)return 0;let v=0;for(let j=i-20;j<i;j++)v+=c[j][5];return c[i][5]/((v/20)||1)};
 function sniperRun(c,coin){
  const n=c.length,bar=n>1?c[1][0]-c[0][0]:1,atr=[],traps=[],open=new Map(),trades=[];
  let a=0,day=0,dh=-1e18,dl=1e18,pd=null,ah=-1e18,al=1e18;const piv=[];
@@ -832,7 +834,7 @@ function sniperRun(c,coin){
     const d=-side,stop=trap.tip+side*.2*A,R=d*(x-stop),s={i,kind,d,level:L,type:trap.type,beyond:Math.abs(trap.tip-L)/A,hr};
     traps.push(s);
     /* risk must be big enough to pay the fees and small enough to be a real trap */
-    if(Math.sign(x-c[Math.max(0,i-Math.round(864e5/bar))][4])===d&&R>.0015*x&&R<4*A&&(!best||R<best.R))best={...s,R,entry:x,stop,first:stop,t1:x+d*R,t2:x+d*2*R,half:false,key2:kind+' · '+trap.type};
+    if(Math.sign(x-c[Math.max(0,i-Math.round(864e5/bar))][4])===d&&R>.0015*x&&R<4*A&&volRatio(c,i)>=SNIPE_VOL&&(!best||R<best.R))best={...s,R,entry:x,stop,first:stop,t1:x+d*R,t2:x+d*2*R,half:false,key2:kind+' · '+trap.type};
    }
    if(best)sweeps.push(best);
   }
@@ -1541,7 +1543,7 @@ function safeTick(){
   if(x.name!=='Mine'&&view!=='mine'&&!muted(x.name)&&s!=null&&x.d*(tick-s)<=0&&x.d*(s-x.stop)>0&&x.d*(tick-x.stop)>0){const key=['safe',x.name,a,tf,x.time].join();if(!told.has(key)){told.add(key);$('banner').textContent=`${names[x.name]}: price reached the safe exit ${usd(s)}. Consider closing. Tap to close.`;$('banner').hidden=false;ring()}}}
 }
 setInterval(safeTick,1000);
-const VERSION='18.12-87';
+const VERSION='18.12-88';
 async function newer(){try{const r=await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'});if(!r.ok)return;const m=(await r.text()).match(/const VERSION='([^']+)'/);if(m&&m[1]!==VERSION)$('update').hidden=false}catch(e){}}
 $('update').onclick=()=>location.replace(location.pathname+'?v='+Date.now());
 setTimeout(newer,3000);setInterval(newer,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)newer()});
@@ -1622,13 +1624,13 @@ function noFakeout(c,traps,q){
 function addStrategies(c,run){
  const X=context(c);
  for(const[name,go]of Object.entries(STRATS)){const r=go(c,X);
-  for(const q of r.trades.concat(r.o?[r.o]:[])){if(!noFakeout(c,run.traps,q))continue;const R=Math.abs(q.entry-q.first);if(!(R>0))continue;
+  for(const q of r.trades.concat(r.o?[r.o]:[])){if(!noFakeout(c,run.traps,q)||volRatio(c,q.i)<SNIPE_VOL)continue;const R=Math.abs(q.entry-q.first);if(!(R>0))continue;
    run.trades.push({i:q.i,d:q.d,entry:q.entry,stop:q.stop,first:q.first,t1:q.t1,t2:q.t2,half:q.half,R,j:q.j??null,r:q.j==null?null:q.r*q.entry/R,key2:name})}}
  return run;
 }
 /* END-SNIPER-STRATEGIES */
 /* Sniper terminal: four weeks of candles for each coin and chart length */
-const SNIPE_TF=['15m','30m'],BAR={'15m':9e5,'30m':18e5},snaps={},pending={};
+const SNIPE_TF=['15m','30m','1h'],BAR={'15m':9e5,'30m':18e5,'1h':36e5},snaps={},pending={};
 const newView=()=>view==='ai'||view==='snipe'||view==='alpha'||view==='inf';
 function sniperLoad(k,tfr){
  const id=k+tfr,have=snaps[id];if(have&&Date.now()<have.next)return Promise.resolve(have);
@@ -1693,7 +1695,7 @@ let sniperShown='';
 function sniperPanel(){
  const box=$('snipeBox');if(!box)return;box.hidden=view!=='snipe';if(box.hidden)return;
  SNIPE_TF.forEach(t=>sniperLoad(a,t).catch(()=>{}));
- const d=snap(),px=tick||C.at(-1)?.[4],story=px?sniperStory(px):null,key=(d?a+d.tfr+d.at:a+'-')+JSON.stringify(story);if(key===sniperShown)return;sniperShown=key;
+ const d=snap(),px=tick||C.at(-1)?.[4],story=px?sniperStory(px):null,wg=whSig(a,5),key=(d?a+d.tfr+d.at:a+'-')+JSON.stringify(story)+Math.round(wg.score/8)+Math.round(wg.big/(WH_T[a]||1));if(key===sniperShown)return;sniperShown=key;
  const head=el('b','🎯 Sniper: how traders are getting trapped');
  if(!d){box.replaceChildren(head,el('p',sniperText(),'mute'));return}
  const tr=d.run.traps,most=f=>{const m=new Map();tr.forEach(x=>m.set(f(x),(m.get(f(x))||0)+1));return[...m].sort((x,y)=>y[1]-x[1])[0]};
@@ -1702,9 +1704,10 @@ function sniperPanel(){
  const facts=tr.length?[['Traps found',`${tr.length} in ${days} days`],['Buyers trapped',`${up} times`],['Sellers trapped',`${tr.length-up} times`],['Most trapped level',`${kind[0]} (${kind[1]})`],['Busiest hour (IST)',`${String(hour[0]).padStart(2,'0')}:00 (${hour[1]})`],['Usual overshoot',usd(far[far.length>>1])],['Deep hunts (1 in 5)',usd(far[Math.floor(far.length*.8)])]]:[['Traps found','none']];
  const row=(n,v,cls)=>{const r=el('div',null,'row between vote');r.append(el('span',n),el('b',v,cls));return r};
  const now=story?[el('b',story.title,tone(story.dir)),...story.lines.map(t=>el('div',t))]:[];
- box.replaceChildren(head,...now,el('div',`${d.tfr} report. ${sniperText()}`,'mute'),...facts.map(([n,v])=>row(n,v)),el('b','Each strategy and trap on these candles'),
+ const flow=wg.p?[el('b','🐋 Where big money is moving (last 5 min)'),row('Big orders bought',whM(wg.bb),'up'),row('Big orders sold',whM(wg.bs),'down'),row('Pressure',wg.score>=25?'Buyers in control':wg.score<=-25?'Sellers in control':'Balanced',wg.score>=25?'up':wg.score<=-25?'down':''),el('div','A buy trap (a break up that fails) is stronger when big money is selling. A sell trap is stronger when big money is buying.','mute')]:[];
+ box.replaceChildren(head,...now,...flow,el('div',`${d.tfr} report. ${sniperText()}`,'mute'),...facts.map(([n,v])=>row(n,v)),el('b','Each strategy and trap on these candles'),
   ...d.study.map(x=>row(x.name,`${x.won}/${x.n} won · ${x.R>0?'+':''}${x.R.toFixed(1)}R · ${x.armed?'ON':'skip'}`,x.armed?'up':'mute')),
-  el('p','R is the amount risked: +2R means twice the risk was made, fees included. Only those marked ON send alerts. Four weeks is a small sample, and what paid can stop paying.','mute'));
+  el('p','R is the amount risked: +2R means twice the risk was made, fees included. Only those marked ON send alerts. A trap must trade at least 20% more volume than usual before Sniper takes it. Four weeks is a small sample, and what paid can stop paying.','mute'));
 }
 setInterval(sniperPanel,1000);
 /* HISTORY */
