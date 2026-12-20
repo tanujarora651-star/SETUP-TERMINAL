@@ -450,6 +450,7 @@ function overlay(){
  const ts=main.timeScale(),X=i=>ts.logicalToCoordinate(i),Y=p=>S.c.priceToCoordinate(p),right=ts.width();
  g.save();g.beginPath();g.rect(0,0,right,Hh-28);g.clip();g.font='9px system-ui,sans-serif';
  if(!planShade(g,Y,X,right))shade(g,Y,X,right);
+ if(view==='mine')blackBoxes(g,Y,X,right);
  if(view==='snipe'||view==='alpha'||view==='inf'){priceTags(g,Y,right);zoneDraw(g,Y,right,Hh);liqTags(g,Y);g.restore();return}
  if(view==='ai'){blackBoxes(g,Y,X,right);priceTags(g,Y,right);zonesDraw(g,Y,right,Hh);zoneDraw(g,Y,right,Hh);liqTags(g,Y);g.restore();return}
  if(view==='core'){if(K){
@@ -1084,7 +1085,7 @@ function aiPlans(px){
  return{act,pend:[],notes:o?[]:[aiText()]};
 }
 const aiText=()=>`Score ${A.ai.score>0?'+':''}${A.ai.score} of 20. Buy when it reaches +12, sell at −12.`;
-const names={Claude:'◆ Claude setup',Mine:'My trade',Core:'★ Core Setup',Score:'Score setup',Breakout:'Breakout',Sniper:'🎯 Sniper',Alpha:'α Alpha setup',Infinity:'∞ Infinity setup'};
+const names={Claude:'◆ Claude setup',Mine:'My trade',Core:'★ Core Setup',Score:'Score setup',Breakout:'Breakout',Sniper:'🎯 Sniper',Alpha:'α Alpha setup',Infinity:'∞ Infinity setup',Levels:'▤ Levels setup'};
 function recordOf(name){
  if(name==='Mine')return null;
  if(name==='Sniper')return null;
@@ -1513,7 +1514,7 @@ function safeTick(){
   if(x.name!=='Mine'&&view!=='mine'&&!muted(x.name)&&s!=null&&x.d*(tick-s)<=0&&x.d*(s-x.stop)>0&&x.d*(tick-x.stop)>0){const key=['safe',x.name,a,tf,x.time].join();if(!told.has(key)){told.add(key);$('banner').textContent=`${names[x.name]}: price reached the safe exit ${usd(s)}. Consider closing. Tap to close.`;$('banner').hidden=false;ring()}}}
 }
 setInterval(safeTick,1000);
-const VERSION='18.12-82';
+const VERSION='18.12-83';
 async function newer(){try{const r=await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'});if(!r.ok)return;const m=(await r.text()).match(/const VERSION='([^']+)'/);if(m&&m[1]!==VERSION)$('update').hidden=false}catch(e){}}
 $('update').onclick=()=>location.replace(location.pathname+'?v='+Date.now());
 setTimeout(newer,3000);setInterval(newer,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)newer()});
@@ -1533,7 +1534,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)keepAwake(
 function ring(){try{if(navigator.audioSession)navigator.audioSession.type='playback';audio=audio||new AudioContext();audio.resume();for(let i=0;i<4;i++){const o=audio.createOscillator(),t=audio.currentTime+i*.25;o.type='square';o.frequency.value=i%2?1320:880;o.connect(audio.destination);o.start(t);o.stop(t+.18)}}catch(e){}navigator.vibrate?.([300,100,300])}
 function silence(){clearInterval(ringing?.timer);ringing=null;$('enter').hidden=true}
 /* which terminal a setup belongs to. Its button keeps a red dot until you open it */
-const TERM={Core:['★ Setup','vCore','core'],Claude:['◆ Claude','vAI','ai'],Sniper:['🎯 Sniper','vSnipe','snipe'],Alpha:['α Alpha','vAlpha','alpha'],Infinity:['∞ Infinity','vInf','inf'],Score:['Levels','vMine','mine'],Breakout:['Levels','vMine','mine']};
+const TERM={Core:['★ Setup','vCore','core'],Claude:['◆ Claude','vAI','ai'],Sniper:['🎯 Sniper','vSnipe','snipe'],Alpha:['α Alpha','vAlpha','alpha'],Infinity:['∞ Infinity','vInf','inf'],Levels:['▤ Levels','vMine','mine'],Score:['Levels','vMine','mine'],Breakout:['Levels','vMine','mine']};
 function markTerm(name){
  const t=TERM[name];if(!t)return;$(t[1]).classList.add('ready');
  const tag=el('div',`Ready on the ${t[0]} terminal`,'where');$('enter').querySelector('h2').after(tag);
@@ -1689,7 +1690,7 @@ async function monthOf(k,tfr){
  return c.slice(0,-1).slice(-want);
 }
 const histKind=()=>view==='inf'?'inf':view==='alpha'?'alpha':view==='snipe'?'sniper':view==='ai'?'claude':view==='core'?'core':'mine';
-const HIST_NAME={inf:'∞ Infinity',alpha:'α Alpha',sniper:'🎯 Sniper',claude:'◆ Claude',core:'★ Core Setup',mine:'Score and Breakout'};
+const HIST_NAME={inf:'∞ Infinity',alpha:'α Alpha',sniper:'🎯 Sniper',claude:'◆ Claude',core:'★ Core Setup',mine:'▤ Levels'};
 async function histRun(kind,k,tfr){
  if(kind==='core'&&!TRIG.includes(tfr))return{none:'not used on this length'};
  const c=await monthOf(k,tfr);if(c.length<300)return{none:'not enough candles'};
@@ -1700,10 +1701,10 @@ async function histRun(kind,k,tfr){
  else if(kind==='claude'){cache.claude=aiRun(c,context(c).I);take('Claude',cache.claude.trades)}
  else if(kind==='inf'){const X=context(c),al=alphaRun(c,X.I,['pullback','breakout'],ALPHA_OPT);cache.inf=infinityRun(c,X.I,[aiRun(c,X.I),al,engine(c,X),breakRun(c,X.I.atr)]);take('Infinity',cache.inf.trades)}
  else if(kind==='alpha'){cache.alpha=alphaRun(c,context(c).I,['pullback','breakout'],ALPHA_OPT);take('Alpha',cache.alpha.trades)}
- else if(kind==='mine'){const X=context(c);take('Score',engine(c,X).trades);take('Breakout',breakRun(c,X.I.atr).trades)}
+ else if(kind==='mine'){cache.mine=levelRun(c,context(c).I);take('Levels',cache.mine.trades)}
  else{const run=addStrategies(c,sniperRun(c,k));cache.sniper=run.trades.filter(q=>q.r==null);run.trades.filter(q=>q.r!=null).forEach(q=>list.push({name:q.key2,d:q.d,entry:q.entry,at:c[q.i][0]+HIST_BAR[tfr],pct:q.r*q.R/q.entry*100,tfr}))}
  const from=c.at(-1)[0]-MONTH,opens=[],keep=(name,o)=>{if(o&&o.d&&o.entry&&o.i!=null&&c[o.i]&&(o.stop!=null)&&o.t2!=null)opens.push({name,d:o.d,entry:o.entry,first:o.first??o.stop,stop:o.stop,t1:o.half?null:o.t1,t2:o.t2,at:c[o.i][0]+HIST_BAR[tfr],tfr,k})};
- if(kind==='core')keep('Core',cache.core?.o);else if(kind==='claude')keep('Claude',cache.claude?.o);else if(kind==='inf')keep('Infinity',cache.inf?.open);else if(kind==='alpha')keep('Alpha',cache.alpha?.open);
+ if(kind==='core')keep('Core',cache.core?.o);else if(kind==='claude')keep('Claude',cache.claude?.o);else if(kind==='inf')keep('Infinity',cache.inf?.open);else if(kind==='alpha')keep('Alpha',cache.alpha?.open);else if(kind==='mine')keep('Levels',cache.mine?.open);
  else if(kind==='sniper')for(const q of cache.sniper||[])keep('Sniper',q);
  return{list:list.filter(t=>t.at>=from),opens:opens.filter(o=>c.at(-1)[0]+HIST_BAR[tfr]-o.at<=40*HIST_BAR[tfr]),px:c.at(-1)[4]};
 }
@@ -1738,7 +1739,7 @@ function sniperPast(){
 const pastLine=(label,x)=>`${label}: ${x.q.d>0?'BUY':'SELL'} ${usd(x.q.entry)} on ${x.tfr}, ${trapTime(x.at)} · ${x.pct>0?'worked':'failed'} ${x.pct>0?'+':''}${x.pct.toFixed(2)}% · ${x.q.key2}`;
 /* TRADES-TOP */
 /* Top of the Setups tab: this terminal's active trade (or the next plan) and its latest finished trades. */
-const TNAME={core:'★ Setup',ai:'◆ Claude',snipe:'🎯 Sniper',alpha:'α Alpha',inf:'∞ Infinity'};
+const TNAME={core:'★ Setup',ai:'◆ Claude',snipe:'🎯 Sniper',alpha:'α Alpha',inf:'∞ Infinity',mine:'▤ Levels'};
 const IST=new Intl.DateTimeFormat('en-IN',{timeZone:'Asia/Kolkata',day:'numeric',month:'short',hour:'numeric',minute:'2-digit',hour12:true});
 const istTime=t=>IST.format(new Date(t)).replace(',','').replace(/\b(am|pm)\b/i,m=>m.toUpperCase())+' IST';
 let tradesShown='';
@@ -1751,6 +1752,7 @@ function tradesPanel(){
  const row=(k,v,cls)=>{const r=el('div',null,'row between vote');r.append(el('span',k,'mute'),el('b',v,cls));return r};
  const parts=[el('b',`📋 ${TNAME[view]} · ${a} · ${tf}`),el('div',run?'Open trade on this chart':'Open trade','mute')];
  if(run){parts.push(cmdCard({...run,k:a,tfr:tf,px,name:PLAN_OF[view]||run.name}))}
+ else if(plan?.live){parts.push(cmdCard({...plan,k:a,tfr:plan.tfr||tf,px,name:PLAN_OF[view]}))}
  else{parts.push(el('div','No active trade right now.'));
   if(plan)parts.push(el('b',`⏳ Next: ${plan.d>0?'BUY':'SELL'} plan${plan.live===false?' (waiting)':''}`,tone(plan.d)),row('Entry',usd(plan.entry)),row('Stop',usd(plan.stop)),row('Targets',`${plan.t1==null?'':usd(plan.t1)+' / '}${usd(plan.t2)}`));
   if(g)parts.push(el('div',`${g.stage}${g.tentative?' (tentative)':''}`,'mute'))}
@@ -1917,7 +1919,7 @@ setInterval(rgPoll,18e4);setTimeout(rgPoll,4000);
 
 /* ACTIVE-ALL */
 /* Every trade that is open right now, on every terminal, both coins, 5m / 15m / 30m / 1h. Each is the open trade of that terminal's own replay of the past month. */
-const ACT_KINDS=[['core','★ Setup'],['claude','◆ Claude'],['snipe','🎯 Sniper'],['alpha','α Alpha'],['inf','∞ Infinity']],ACT_ID={core:'core',claude:'claude',snipe:'sniper',alpha:'alpha',inf:'inf'},actPx={};
+const ACT_KINDS=[['core','★ Setup'],['claude','◆ Claude'],['snipe','🎯 Sniper'],['alpha','α Alpha'],['inf','∞ Infinity'],['mine','▤ Levels']],ACT_ID={core:'core',claude:'claude',snipe:'sniper',alpha:'alpha',inf:'inf',mine:'mine'},actPx={};
 let actShown='',actBusy=false;
 async function actPrices(){for(const k of['BTC','XAU']){try{const r=await fetch(`https://fapi.binance.com/fapi/v1/ticker/price?symbol=${SYM[k]}`,{cache:'no-store'});if(r.ok)actPx[k]=+(await r.json()).price}catch(e){}}}
 /* one check at a time, this coin first, so the phone stays smooth and a failure on one never blocks the rest */
@@ -1945,7 +1947,7 @@ function activePanel(){
  kids[0].style.fontSize='15px';
  const hr=healthRows(),hq=hr.map(r=>r[1]).join();const per=HIST_TF.map(t=>t+': '+out.filter(x=>x.tfr===t).length).join(' · ');kids.push(el('p',loaded+failed<total?`Checking every terminal on 5m, 15m, 30m and 1h… ${loaded} of ${total} done${out.length?`, ${out.length} open so far`:''}.`:out.length?`${out.length} open now. Tap one to see it on its chart.`:'No trade is open on any terminal right now. The hunting line on each chart shows the next setup.','mute'));
  if(loaded+failed>=total)kids.push(el('p','Open by timeframe: '+per+'. Short charts (5m, 15m) close their trades within minutes to hours, so they are often empty.','mute'));
- for(const[kk,label]of ACT_KINDS){const nm={core:'Core',claude:'Claude',snipe:'Sniper',alpha:'Alpha',inf:'Infinity'}[kk],mine=out.filter(x=>x.name===nm);const hd=el('b',`${label} (${mine.length})`);hd.style.cssText='display:block;margin-top:14px';kids.push(hd);if(!mine.length)kids.push(el('div','No open trade.','mute'));for(const x of mine)kids.push(cmdCard(x))}
+ for(const[kk,label]of ACT_KINDS){const nm={core:'Core',claude:'Claude',snipe:'Sniper',alpha:'Alpha',inf:'Infinity',mine:'Levels'}[kk],mine=out.filter(x=>x.name===nm);const hd=el('b',`${label} (${mine.length})`);hd.style.cssText='display:block;margin-top:14px';kids.push(hd);if(!mine.length)kids.push(el('div','No open trade.','mute'));for(const x of mine)kids.push(cmdCard(x))}
  if(failed)kids.push(el('p',`${failed} checks could not load history from Binance and will retry.`,'down'));
  {const hb=el('div',null,'box');hb.style.marginTop='10px';hb.append(el('b',`Health · all terminals updated ${new Date(syncAt).toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Kolkata'})} IST, again every 15 minutes`));for(const[t,g,w]of hr){const r=el('div',null,'row between');r.style.fontSize='12px';r.append(el('span',t,'mute'),el('span',(g?'✓ ':'✗ ')+w,g?'up':'down'));hb.append(r)}kids.push(hb)}
  kids.push(el('p','Each row is that terminal\'s own open trade from its replay of the last month on that timeframe. It is not a position you took. Use 10x or less.','mute'));
@@ -2145,7 +2147,7 @@ function zoneWatch(){
  if(inside&&s.was===false&&Date.now()-s.at>9e5){
   const soon=upcoming(Date.now())[0];
   if(!(soon&&soon.t-Date.now()<=QUIET)&&!ringing){
-   const word=z.d>0?'BUY':'SELL',name={core:'Core',ai:'Claude',snipe:'Sniper',alpha:'Alpha',inf:'Infinity',mine:'Score'}[view];
+   const word=z.d>0?'BUY':'SELL',name={core:'Core',ai:'Claude',snipe:'Sniper',alpha:'Alpha',inf:'Infinity',mine:'Levels'}[view];
    if(alarm(1,'zone'+id,z.d>0?'buy':'sell',`AT THE ${word} ZONE`,`${a} · ${tf}`,[`Zone ${usd(z.lo)} – ${usd(z.hi)}`,`Price ${usd(tick)}`],'Get ready. Not an entry yet. '+z.need)){ringing.done=true;markTerm(name);s.at=Date.now()}}}
  s.was=inside;
 }
@@ -2208,8 +2210,17 @@ function studies(){
 }
 function anaNow(){const id='now'+a+tf+C.at(-1)[0];if(!anaCache.has(id))anaCache.set(id,study(C.slice(0,-1)));return anaCache.get(id)}
 const bigPicture=m=>{const b=['1h','4h','1d'].filter(t=>m[t]),up=b.filter(t=>m[t].dir>0).length,dn=b.filter(t=>m[t].dir<0).length;return!b.length?'':up===b.length?'1h, 4h and 1d all point up.':dn===b.length?'1h, 4h and 1d all point down.':'1h, 4h and 1d disagree. No clear big trend.'};
+function lvMap(){const id='lm'+a+tf+C.at(-1)?.[0];if(!anaCache.has(id)){if(!A?.done||A.done.length<80)return null;anaCache.set(id,levelMap(A.done,C.at(-1)[0]))}return anaCache.get(id)}
+function lvDraw(g,Y,right){
+ const m=lvMap();if(!m)return;g.save();g.font='700 9px system-ui,sans-serif';
+ const near=[...m.L.filter(l=>l.n>=2&&l.p>m.px).slice(0,2),...m.L.filter(l=>l.n>=2&&l.p<m.px).slice(-2)];let lastY=-99;
+ for(const l of near.sort((x,y)=>y.p-x.p)){if(Math.abs(l.p-m.px)>5*m.atr)continue;const y=Y(l.p);if(y==null||Math.abs(y-lastY)<11)continue;lastY=y;const sup=l.p<m.px,col=sup?'#00d9a3':'#ff4d6d';
+  g.strokeStyle=col;g.globalAlpha=.55;g.lineWidth=l.n>=3?1.6:1;g.setLineDash([2,4]);g.beginPath();g.moveTo(0,y);g.lineTo(right,y);g.stroke();g.setLineDash([]);g.globalAlpha=1;
+  const t=`${sup?'Support':'Resistance'} · ${l.kind==='swing'?l.n+' touches':l.kind}`;g.lineWidth=3;g.strokeStyle=HALO();g.strokeText(t,6,y-3);g.fillStyle=col;g.fillText(t,6,y-3)}
+ g.restore();
+}
 function anaDraw(g,Y,X,right){
- const x=anaNow();if(!x)return;const end=C.length+6;
+ lvDraw(g,Y,right);const x=anaNow();if(!x)return;const end=C.length+6;
  g.save();g.font='700 9px system-ui,sans-serif';
  g.globalAlpha=.75;g.lineWidth=1.2;for(const t of x.more||[]){const x1=X(t.a.i),x2=X(end),y1=Y(t.a.p),y2=Y(t.at(end));if([x1,x2,y1,y2].some(v=>v==null))continue;g.strokeStyle=t.hi?'#ff7d93':'#3fe0b5';g.beginPath();g.moveTo(x1,y1);g.lineTo(x2,y2);g.stroke();g.fillStyle=g.strokeStyle;for(const v of t.pts||[]){const dx=X(v.i),dy=Y(v.p);if(dx!=null&&dy!=null){g.beginPath();g.arc(dx,dy,2.5,0,7);g.fill()}}}
  g.globalAlpha=1;
@@ -2238,8 +2249,16 @@ function anaHigher(g,Y,X,right){
 let anaShown='';
 function anaPanel(){
  const box=$('anaBox');if(!box)return;box.hidden=view!=='mine';if(box.hidden||page!=='Setups'||!C.length)return;
- const m=studies(),key=JSON.stringify([a,tf,Object.entries(m).map(([t,v])=>[t,v.trend,v.shape,v.chart?.name,v.candle?.name,Math.round(v.rsi),usd(v.follow?.now||0),usd(v.res?.now||0),usd(v.sup?.now||0),v.div,v.squeeze])]);if(key===anaShown)return;anaShown=key;
- const parts=[el('b',`📐 Market analysis · ${a}`),el('div',bigPicture(m),'mute')];
+ const m=studies(),key=JSON.stringify([a,tf,C.at(-1)?.[0],Math.round((tick||0)/40),Object.entries(m).map(([t,v])=>[t,v.trend,v.shape,v.chart?.name,v.candle?.name,Math.round(v.rsi),usd(v.follow?.now||0),usd(v.res?.now||0),usd(v.sup?.now||0),v.div,v.squeeze])]);if(key===anaShown)return;anaShown=key;
+ const lm=lvMap(),lp=levelPlan(lm),parts=[el('b',`📐 Market analysis · ${a}`),el('div',bigPicture(m),'mute')];
+ if(lm){const card=el('div',null,'ana');card.append(el('b',`🗺 Level map · ${tf}`,lm.tu?'up':lm.td?'down':''));
+  const row=(k,val)=>{const r=el('div');r.append(el('span',k,'mute'),el('span',val));card.append(r)};
+  row('Trend',lm.tu?'Up (20 over 50, rising). Levels trade BUYS only.':lm.td?'Down (20 under 50, falling). Levels trade SELLS only.':'No clear trend. Levels waits.');
+  const up=lm.L.filter(l=>l.p>lm.px&&l.n>=2).slice(0,3),dn=lm.L.filter(l=>l.p<lm.px&&l.n>=2).slice(-3).reverse(),f=l=>`${usd(l.p)} · ${l.kind==='swing'?l.n+' touches':l.kind}`;
+  up.forEach((l,i)=>row('Above '+(i+1),f(l)));dn.forEach((l,i)=>row('Below '+(i+1),f(l)));
+  if(lm.hb)row('Black box',`${usd(lm.hb.bot)} to ${usd(lm.hb.top)} this hour`);
+  if(lp)row('Next trade',`${lp.d>0?'BUY':'SELL'} if a candle rejects ${usd(lp.entry)} (${lp.lv.kind}). Stop about ${usd(Math.abs(lp.entry-lp.stop))} away.`);
+  parts.push(card)}
  for(const t of ANA_TF){const v=m[t];if(!v){parts.push(el('div',`${t}: loading…`,'mute'));continue}
   const card=el('div',null,'ana');card.append(el('b',`${arrow(v.dir)} ${t} · ${v.trend}`,tone(v.dir)));
   const row=(k,val)=>{const r=el('div');r.append(el('span',k,'mute'),el('span',val));card.append(r)};
@@ -2261,7 +2280,7 @@ setInterval(anaPanel,1000);
 /* END-ANALYSIS */
 /* ALERTED */
 /* A setup you were alerted to stays on that terminal's chart, whatever chart length is open, until its stop or TP2 is reached. */
-const ALERTED=['Claude','Alpha','Infinity','Sniper','Core'];
+const ALERTED=['Claude','Alpha','Infinity','Sniper','Core','Levels'];
 function remember(k,tfr,q){if(!ALERTED.includes(q.name))return;store.alerted=store.alerted||{};store.alerted[q.name+'|'+k]={name:q.name,d:q.d,entry:q.entry,first:q.stop,stop:q.stop,t1:q.t1,t2:q.t2,time:q.time,tfr,at:Date.now()};save()}
 function alertedAt(k,name){
  const id=name+'|'+k,r=store.alerted?.[id];if(!r)return null;
@@ -2316,7 +2335,7 @@ function claudeBox(px){
 /* END-CLAUDE-PLAN */
 /* NEXT-PLAN */
 /* The trade each signal terminal is in, or is planning, for the green and red boxes on the chart. live: a signal or alert exists. */
-const PLAN_OF={core:'Core',ai:'Claude',snipe:'Sniper',alpha:'Alpha',inf:'Infinity'};
+const PLAN_OF={core:'Core',ai:'Claude',snipe:'Sniper',alpha:'Alpha',inf:'Infinity',mine:'Levels'};
 let planMemo={};
 function tradePlan(){
  const px=tick||C.at(-1)?.[4],name=PLAN_OF[view],key=[view,a,tf].join();
@@ -2327,6 +2346,7 @@ function tradePlan(){
  else if(run)v={...run,live:true};
  else if(view==='ai'){const p=claudePlan(px);if(p)v={...p,live:false}}
  else if(wait)v={...wait,live:false};
+ else if(view==='mine'){const lp=levelPlan(levelMap(A.done));if(lp)v={d:lp.d,entry:lp.entry,stop:lp.stop,t1:lp.t1,t2:lp.t2,live:false}}
  else{const z=nextZone(px);
   /* trap or box zone: in at the near edge, stop just past the far edge, targets at 1x (Sniper) or 1.5x, then 2x or 3x the risk */
   if(z){const atr=A.X.I.atr[A.n],d=z.d,entry=d>0?z.hi:z.lo,far=d>0?z.lo:z.hi,R=view==='inf'?2*A.X.I.atr[A.n]:view==='alpha'?alphaStop(A.done,A.X.I,A.n,d,'pullback'):Math.max(d*(entry-far)+.25*atr,atr),m=view==='snipe'?[1,2]:[1.5,3];v={d,entry,stop:entry-d*R,t1:view==='inf'?null:entry+d*m[0]*R,t2:entry+d*(view==='inf'?2:m[1])*R,live:false}}}
@@ -2343,6 +2363,63 @@ function planShade(g,Y,X,right){
  text('TARGET',up?t2+12:t2-4,'#00b87a');text('STOP',up?st-4:st+12,'#ff3d5a');g.restore();return true;
 }
 /* END-NEXT-PLAN */
+/* LEVELS-ENGINE */
+/* Levels terminal trades. Signals come only from finished candles and from levels already known then: swing highs and lows (confirmed 5 candles later),
+   the previous day's high and low, and the hour's black box. One setup: a candle rejects a level (wick back through it) in the direction of the trend,
+   with a stop at least one average candle away. */
+const LEV_OPT={need:2,minR:1};
+function aggHour(c){const o=[];for(const k of c){const t=Math.floor(k[0]/36e5)*36e5,x=o.at(-1);if(x&&x[0]===t){x[2]=Math.max(x[2],k[2]);x[3]=Math.min(x[3],k[3]);x[4]=k[4];x[5]+=k[5]}else o.push([t,k[1],k[2],k[3],k[4],k[5]])}return o}
+function levelList(I,piv,j,atr,hb,dhl){
+ const raw=[];for(const q of piv){if(q.i+5>j)break;if(j-q.i>400)continue;raw.push(q.p)}
+ raw.sort((a,b)=>a-b);const g=[];for(const p of raw){const x=g.at(-1);if(x&&p-x.p<.5*atr&&p-x.first<1.2*atr){x.n++;x.p=(x.p*(x.n-1)+p)/x.n}else g.push({p,n:1,first:p})}
+ const L=g.map(x=>({p:x.p,n:x.n,kind:'swing'}));
+ if(dhl)L.push({p:dhl.h,n:3,kind:'yesterday high'},{p:dhl.l,n:3,kind:'yesterday low'});
+ if(hb)L.push({p:hb.top,n:2,kind:'black box top'},{p:hb.bot,n:2,kind:'black box bottom'});
+ return L;
+}
+function levelRun(c,I,o){
+ o={...LEV_OPT,...o};const trades=[],piv=pivots(c,5),hbm=hourBoxes(aggHour(c));let open=null;
+ const day=new Map();for(const k of c){const d=Math.floor(k[0]/864e5),x=day.get(d);if(!x)day.set(d,{h:k[2],l:k[3]});else{x.h=Math.max(x.h,k[2]);x.l=Math.min(x.l,k[3])}}
+ for(let i=60;i<c.length;i++){
+  const[t,op,h,l,cl]=c[i];
+  if(open){const q=open;
+   if(q.d>0?l<=q.stop:h>=q.stop){const x=q.d>0?Math.min(op,q.stop):Math.max(op,q.stop);trades.push({...q,j:i,r:(q.half?.5*q.d*(q.t1-q.entry)/q.entry:0)+(q.half?.5:1)*q.d*(x-q.entry)/q.entry-2*FEE});open=null}
+   else{if(!q.half&&(q.d>0?h>=q.t1:l<=q.t1)){q.half=true;q.stop=q.entry}
+    if(q.d>0?h>=q.t2:l<=q.t2){trades.push({...q,j:i,r:(q.half?.5*q.d*(q.t1-q.entry)/q.entry:0)+(q.half?.5:1)*q.d*(q.t2-q.entry)/q.entry-2*FEE});open=null}}}
+  if(open)continue;
+  const atr=I.atr[i],rg=h-l;if(!atr||rg<=0)continue;
+  const tu=I.e20[i]>I.e50[i]&&cl>I.e50[i]&&I.e50[i]>I.e50[i-10],td=I.e20[i]<I.e50[i]&&cl<I.e50[i]&&I.e50[i]<I.e50[i-10];
+  if(!tu&&!td)continue;
+  const up=cl>op,dn=cl<op,lw=Math.min(op,cl)-l,uw=h-Math.max(op,cl);
+  const L=levelList(I,piv,i,atr,hbm.get(Math.floor(t/36e5)*36e5),day.get(Math.floor(t/864e5)-1));
+  let best=null;
+  for(const lv of L){if(lv.n<o.need)continue;
+   if(tu&&up&&l<=lv.p+.1*atr&&cl>lv.p&&lw>=.4*rg&&l>=lv.p-1.2*atr&&(!best||lv.n>best.lv.n))best={d:1,lv};
+   if(td&&dn&&h>=lv.p-.1*atr&&cl<lv.p&&uw>=.4*rg&&h<=lv.p+1.2*atr&&(!best||lv.n>best.lv.n))best={d:-1,lv}}
+  if(!best)continue;
+  const d=best.d,lv=best.lv,stop=d>0?Math.min(l,lv.p)-.2*atr:Math.max(h,lv.p)+.2*atr,R=d*(cl-stop);
+  if(!(R>.0012*cl)||R>3*atr||R<o.minR*atr)continue;
+  if(d>0?I.rsi[i]>=68:I.rsi[i]<=32)continue;
+  open={d,i,fam:'Bounce',key2:'Level bounce',entry:cl,first:stop,stop,t1:cl+d*1.5*R,t2:cl+d*3*R,half:false,R,lvl:lv.p,lvk:lv.kind,lvn:lv.n,time:t};
+ }
+ return{trades,open};
+}
+/* END-LEVELS-ENGINE */
+
+/* the level map now: what the engine sees, used for the Levels panel, the planned trade and the hunt line */
+function levelMap(c,tNow){
+ const I=ind(c),n=c.length-1;if(n<70)return null;const atr=I.atr[n],px=c[n][4],piv=pivots(c,5),hbm=hourBoxes(aggHour(c)),cl=px;
+ const day=new Map();for(const k of c){const d=Math.floor(k[0]/864e5),x=day.get(d);if(!x)day.set(d,{h:k[2],l:k[3]});else{x.h=Math.max(x.h,k[2]);x.l=Math.min(x.l,k[3])}}
+ const t=tNow||c[n][0]+(c[n][0]-c[n-1][0]);
+ const L=levelList(I,piv,n+1,atr,hbm.get(Math.floor(t/36e5)*36e5),day.get(Math.floor(t/864e5)-1)).sort((x,y)=>x.p-y.p);
+ const tu=I.e20[n]>I.e50[n]&&cl>I.e50[n]&&I.e50[n]>I.e50[n-10],td=I.e20[n]<I.e50[n]&&cl<I.e50[n]&&I.e50[n]<I.e50[n-10];
+ return{L,tu,td,atr,px,rsi:I.rsi[n],hb:hbm.get(Math.floor(t/36e5)*36e5)};
+}
+function levelPlan(m){
+ if(!m||(!m.tu&&!m.td))return null;const d=m.tu?1:-1,cand=m.L.filter(l=>l.n>=LEV_OPT.need&&(d>0?l.p<m.px:l.p>m.px));if(!cand.length)return null;
+ const lv=d>0?cand.at(-1):cand[0],R=Math.max(LEV_OPT.minR*m.atr,.0013*lv.p),entry=lv.p,stop=entry-d*R;
+ return{d,entry,stop,t1:entry+d*1.5*R,t2:entry+d*3*R,lv,dist:Math.abs(m.px-lv.p)};
+}
 /* SCANNER */
 /* While you have no trade, look at BTC and gold on 15m and 1h, whatever chart is open, and alarm when a setup fires. */
 const SCAN_TF=['5m','15m','30m','1h'];
@@ -2351,7 +2428,7 @@ function freshSignal(o,n,px){return !!o&&o.i===n-1&&Math.abs(px-o.entry)<=.5*Mat
 function scanSetups(c){
  const done=c.slice(0,-1),X=context(done),px=c.at(-1)[4];
  const ai=aiRun(done,X.I),al=alphaRun(done,X.I,['pullback','breakout'],ALPHA_OPT);
- return[['Claude',ai.o],['Alpha',al.open],['Infinity',infinityRun(done,X.I,[ai,al,engine(done,X),breakRun(done,X.I.atr)]).open]]
+ return[['Claude',ai.o],['Alpha',al.open],['Infinity',infinityRun(done,X.I,[ai,al,engine(done,X),breakRun(done,X.I.atr)]).open],['Levels',levelRun(done,X.I).open]]
   .filter(([,o])=>freshSignal(o,done.length,px)).map(([name,o])=>({name,d:o.d,entry:o.entry,stop:o.stop,t1:o.t1,t2:o.t2,time:done[o.i][0]}));
 }
 /* END-SCANNER */
@@ -2386,7 +2463,7 @@ async function scan(){
  for(const k of ['BTC','XAU'])for(const tfr of SCAN_TF){
   try{
    const c=await klines(SYM[k],tfr,1500);if(c.length<220)continue;got++;
-   const list=scanSetups(c);
+   const list=scanSetups(c).filter(q=>q.name!=='Levels'||tfr==='30m'||tfr==='1h');
    if(ringing?.scan&&ringing.from===k+tfr)if(!list.some(q=>[q.name,k,tfr,q.time].join()===ringing.key)){clearInterval(ringing.timer);ringing.head.textContent='ENTRY PASSED · do not chase';ringing.scan=false;ringing.done=true}
    for(const q of list){
     const key=[q.name,k,tfr,q.time].join();if(told.has(key)||ringing&&!ringing.done)continue;
@@ -2523,6 +2600,7 @@ bxPanel();
 function huntLine(){
  const h=$('huntLine');if(!h)return;const px=tick||C.at(-1)?.[4];
  let z=null;try{z=A&&px&&!stale()&&!store.mine?.[a]?nextZone(px):null}catch(e){}
+ if(view==='mine'&&A&&px&&!stale()&&!store.mine?.[a]){const m=levelMap(A.done),lp=levelPlan(m),al=alertedNow();if(al){h.hidden=true;return}h.hidden=false;if(lp){h.className=lp.d>0?'hb':'hs';h.replaceChildren(el('b',`🔎 HUNTING · next ${lp.d>0?'BUY':'SELL'} at ${lp.d>0?'support':'resistance'} ${usd(lp.entry)}`),el('span',`${lp.lv.kind}, ${lp.lv.n} touch${lp.lv.n>1?'es':''} · ${usd(lp.dist)} away`),el('span','Needs a candle that wicks into the level and closes back with the trend.'+(tf==='5m'||tf==='15m'?' Alerts come from the 30m and 1h charts only (best past results). This chart is for viewing.':' Then you get BUY NOW or SELL NOW.')))}else{h.className='';h.replaceChildren(el('b','🔎 HUNTING · no clear trend'),el('span','Levels only trade with the trend (20 over 50 average, both rising or both falling). Waiting.'))}return}
  if(!z||view==='tv'||view==='mine'){h.hidden=true;return}
  const word=z.d>0?'BUY':'SELL',busy=makePlans().act.some(x=>x.name!=='Mine'),inside=px>=z.lo&&px<=z.hi,dist=px<z.lo?z.lo-px:px>z.hi?px-z.hi:0;
  h.hidden=false;h.className=z.d>0?'hb':'hs';
@@ -2554,6 +2632,7 @@ function chartLine(){
  if((view==='core'||view==='snipe')&&!near&&!off&&A&&px)alertedLine(px);
  if(view==='mine'&&!store.mine?.[a]&&!off&&A){const x=anaNow();if(x){const m=studies();$('planLine').classList.add('story');
   $('planLine').replaceChildren(el('b',`📐 ${tf} · ${x.trend} · ${x.shape}`,tone(x.dir)),el('span',`Following ${lineText(x.follow)}.`),el('span',`${x.chart?x.chart.name:x.candle?x.candle.name:'No clear pattern'} · ${ANA_TF.filter(t=>m[t]).map(t=>t+' '+arrow(m[t].dir)).join('  ')}`));const rt=['1d','4h','1h'].map(t=>rgText(a,t)).find(Boolean);if(rt){const sp=el('span','📏 '+rt);sp.style.whiteSpace='normal';$('planLine').lastChild.replaceWith(sp)}}}
+ if(view==='mine'&&!near&&!off&&A&&px)alertedLine(px);
  if(stopped()&&!store.mine?.[a])$('planLine').prepend(el('span',DONE_TEXT,'down'));
  $('mIn').hidden=!!store.mine?.[a];
  if(!$('mTest')){const b=el('button','🔔');b.id='mTest';b.setAttribute('aria-label','Test alert');b.onclick=()=>{try{audio=audio||new AudioContext();audio.resume()}catch(e){}const px=tick||C.at(-1)?.[4];if(px)enterShow({name:'Sample',d:1,entry:px,stop:px*.996,t1:px*1.006,t2:px*1.012},'test',true)};$('mineRow').append(b)}
