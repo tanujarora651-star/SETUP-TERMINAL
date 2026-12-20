@@ -1145,7 +1145,7 @@ function marketStrip(){
 /* trade plans: what is open, what is forming, and which one is drawn on the chart */
 let picked=null,drawn=null,shown='',onChart=null;
 // keep the whole trade, stop to last target, inside the price scale
-S.c.applyOptions({autoscaleInfoProvider:original=>{const r=original(),q=tradePlan()||onChart;if(!r?.priceRange||!q)return r;const v=[q.entry,q.stop,q.t1,q.t2].filter(x=>x!=null);return{...r,priceRange:{minValue:Math.min(r.priceRange.minValue,...v),maxValue:Math.max(r.priceRange.maxValue,...v)}}}});
+S.c.applyOptions({autoscaleInfoProvider:original=>{const r=original(),q=shownPlan()||onChart;if(!r?.priceRange||!q)return r;const v=[q.entry,q.stop,q.t1,q.t2].filter(x=>x!=null);return{...r,priceRange:{minValue:Math.min(r.priceRange.minValue,...v),maxValue:Math.max(r.priceRange.maxValue,...v)}}}});
 /* ADVICE-ENGINE */
 /* Managing an open trade. Each rule is used only where it helped, or did no harm, in tests on past BTC prices. */
 const COST_OK={Core:['5m','15m'],Score:['15m'],Breakout:['5m','15m']};
@@ -1637,7 +1637,7 @@ function safeTick(){
   if(x.name!=='Mine'&&view!=='mine'&&!muted(x.name)&&s!=null&&x.d*(tick-s)<=0&&x.d*(s-x.stop)>0&&x.d*(tick-x.stop)>0){const key=['safe',x.name,a,tf,x.time].join();if(!told.has(key)){told.add(key);$('banner').textContent=`${names[x.name]}: price reached the safe exit ${usd(s)}. Consider closing. Tap to close.`;$('banner').hidden=false;ring()}}}
 }
 setInterval(safeTick,1000);
-const VERSION='18.12-94';
+const VERSION='18.12-95';
 async function newer(){try{const r=await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'});if(!r.ok)return;const m=(await r.text()).match(/const VERSION='([^']+)'/);if(m&&m[1]!==VERSION)$('update').hidden=false}catch(e){}}
 $('update').onclick=()=>location.replace(location.pathname+'?v='+Date.now());
 setTimeout(newer,3000);setInterval(newer,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)newer()});
@@ -1702,7 +1702,7 @@ function enterWatch(px){
 function drawTraps(t,pl){
  const d=snap();keyLevels().forEach(([title,price,color])=>lines.push(S.c.createPriceLine({price,color,title,lineStyle:2,lineWidth:1,axisLabelVisible:true})));
  if(!d){S.c.setMarkers([]);return}
- if(!sniperOpen()&&!tradePlan()){const x=sniperPast().good;if(x)for(const[title,price,color]of[['prev '+(x.q.d>0?'BUY':'SELL')+' ENTRY',x.q.entry,'#eef3ff'],['prev STOP',x.q.first,'#ff4d6d'],['prev TP1',x.q.t1,'#00d9a3']])lines.push(S.c.createPriceLine({price,color,title,lineStyle:1,lineWidth:1,axisLabelVisible:true}))}
+ if(!sniperOpen()&&!shownPlan()){const x=sniperPast().good;if(x)for(const[title,price,color]of[['prev '+(x.q.d>0?'BUY':'SELL')+' ENTRY',x.q.entry,'#eef3ff'],['prev STOP',x.q.first,'#ff4d6d'],['prev TP1',x.q.t1,'#00d9a3']])lines.push(S.c.createPriceLine({price,color,title,lineStyle:1,lineWidth:1,axisLabelVisible:true}))}
  const bar=C.length>1?C[1][0]-C[0][0]:1,at=new Map(C.map((k,i)=>[k[0],i])),ok=armedSet(d),mk=new Map();
  for(const x of d.run.traps.slice(-60)){const i=at.get(Math.floor(d.c[x.i][0]/bar)*bar);if(i==null)continue;mk.set(i,{time:t[i],position:x.d>0?'belowBar':'aboveBar',shape:x.d>0?'arrowUp':'arrowDown',color:ok.has(x.kind+' · '+x.type)?(x.d>0?'#00d9a3':'#ff4d6d'):'#8d9bc4',text:ok.has(x.kind+' · '+x.type)?(x.d>0?'Buy':'Sell'):'trap'})}
  S.c.setMarkers([...mk].sort((x,y)=>x[0]-y[0]).map(x=>x[1]).slice(-14));
@@ -2503,14 +2503,20 @@ function tradePlan(){
   if(z){const atr=A.X.I.atr[A.n],d=z.d,entry=d>0?z.hi:z.lo,far=d>0?z.lo:z.hi,R=view==='inf'?2*A.X.I.atr[A.n]:view==='alpha'?alphaStop(A.done,A.X.I,A.n,d,'pullback'):Math.max(d*(entry-far)+.25*atr,atr),m=view==='snipe'?[1,2]:[1.5,3];v={d,entry,stop:entry-d*R,t1:view==='inf'?null:entry+d*m[0]*R,t2:entry+d*(view==='inf'?2:m[1])*R,live:false}}}
  planMemo={key,at:Date.now(),v};return v;
 }
+/* an open trade of this terminal on this coin and timeframe (from the month replay), drawn when there is no live or planned one */
+function focusOpen(){
+ const px=tick||C.at(-1)?.[4],name=PLAN_OF[view];if(!name||!px||!A||stale()||store.mine?.[a])return null;
+ let o=null;try{o=activeList().out.filter(x=>x.k===a&&x.tfr===tf&&x.name===name&&x.d*(px-x.stop)>0&&x.d*(px-x.t2)<0).sort((x,y)=>y.at-x.at)[0]}catch(e){}
+ return o?{...o,time:o.at,live:true,open:true}:null}
+const shownPlan=()=>tradePlan()||focusOpen();
 function planShade(g,Y,X,right){
- const p=tradePlan();if(!p)return false;
+ const p=shownPlan();if(!p)return false;
  let x=right*.55;if(p.live){let i=C.length-1;while(i>0&&C[i][0]>p.time)i--;x=Math.max(0,Math.min(right*.6,X(i)??0))}
  const e=Y(p.entry),st=Y(p.stop),t2=Y(p.t2);if(e==null||st==null||t2==null)return false;
  const box=(y,fill,line)=>{g.fillStyle=fill;g.fillRect(x,Math.min(e,y),right-x,Math.abs(y-e));g.strokeStyle=line;g.lineWidth=1;g.setLineDash(p.live?[]:[5,3]);g.strokeRect(x,Math.min(e,y),right-x,Math.abs(y-e));g.setLineDash([])};
  g.save();box(st,'rgba(255,61,90,.28)','#ff3d5a');box(t2,'rgba(0,200,130,.24)','#00b87a');
  const text=(t,y,color)=>{g.font='bold 10px system-ui,sans-serif';g.lineWidth=3;g.strokeStyle=HALO();g.strokeText(t,x+5,y);g.fillStyle=color;g.fillText(t,x+5,y)},word=p.d>0?'BUY':'SELL',up=t2<e;
- text(p.live?`${word} TRADE`:`PLANNED ${word} · WAIT`,e+(up?-4:12),lightOn?'#10131f':'#fff');
+ text(p.live?`${word} TRADE${p.open?' · OPEN':''}`:`PLANNED ${word} · WAIT`,e+(up?-4:12),lightOn?'#10131f':'#fff');
  text('TARGET',up?t2+12:t2-4,'#00b87a');text('STOP',up?st-4:st+12,'#ff3d5a');g.restore();return true;
 }
 /* END-NEXT-PLAN */
