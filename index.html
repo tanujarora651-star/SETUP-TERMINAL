@@ -142,6 +142,18 @@ body.levels .otc{background:#0a0a0c}
 .cmdh{display:flex;justify-content:space-between;align-items:center}.cmdh b{font-size:16px}
 .dots{display:flex;gap:3px;flex-wrap:wrap;margin:6px 0}.dots i{width:9px;height:9px;border-radius:50%;background:var(--up)}.dots i.l{background:var(--down)}
 details.more{margin-top:10px}details.more>summary{padding:12px;border:1px dashed var(--line);border-radius:14px;font-weight:700;color:var(--mute);list-style:none}details.more[open]>summary{margin-bottom:6px}
+
+/* CHART-DOCK: the three text boxes over the chart become tidy one-line chips so the chart gets the room. Details stay on Setups and Liquidity. */
+body.p-Chart #planLine,body.p-Chart #huntLine,body.p-Chart #whaleLine{margin-top:3px;padding:4px 10px;border-radius:11px;line-height:1.25;max-height:none}
+body.p-Chart #planLine>*,body.p-Chart #huntLine>*,body.p-Chart #whaleLine>*{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+body.p-Chart #planLine>b,body.p-Chart #huntLine>b,body.p-Chart #whaleLine>b{font-size:12px}
+body.p-Chart #pChart #planLine>:nth-child(n+3),body.p-Chart #pChart #huntLine>:nth-child(n+2),body.p-Chart #pChart #whaleLine>:nth-child(n+2){display:none!important}
+body.p-Chart #pChart #planLine>*{white-space:nowrap!important}
+#top .row[style*=flex-wrap]{flex-wrap:nowrap!important;overflow-x:auto;scrollbar-width:none;max-width:100%;padding-bottom:2px}#top .row[style*=flex-wrap]::-webkit-scrollbar{display:none}#top .row[style*=flex-wrap] button{flex:none}
+body.p-Chart #planLine>:nth-child(2){font-size:10.5px}
+body.p-Chart #huntLine,body.p-Chart #whaleLine{background:rgba(148,163,210,.05)}
+body.p-Chart #pChart #main{height:calc(100dvh - 330px);min-height:400px}
+body.p-Chart #pChart #sub{height:70px}
 </style></head><body>
 <div class="app">
  <header id="top"></header><button id="update" hidden>New version ready. Tap to update.</button><div id="pChart"></div><div id="pSetups" hidden></div><div id="pActive" hidden></div><div id="pPredict" hidden></div><div id="pLiq" hidden></div><div id="pNews" hidden></div>
@@ -203,6 +215,7 @@ details.more{margin-top:10px}details.more>summary{padding:12px;border:1px dashed
 const COINS=['BTC','XAU','ETH','SOL','DOGE'],CN={BTC:'BTC',XAU:'Gold',ETH:'ETH',SOL:'SOL',DOGE:'DOGE'},SYM={BTC:'BTCUSDT',XAU:'XAUUSDT',ETH:'ETHUSDT',SOL:'SOLUSDT',DOGE:'DOGEUSDT'},TF=[['1m','1m'],['3m','3m'],['5m','5m'],['15m','15m'],['30m','30m'],['1h','1H'],['4h','4H'],['1d','1D']],FEE=0.0005,H=24;
 const REST='https://fapi.binance.com/fapi/v1/klines',WS='wss://fstream.binance.com/market/stream?streams=';
 const $=id=>document.getElementById(id);
+const fp=n=>n.toFixed(n<1?5:n<10?4:n<10000?2:0),rd=n=>+n.toFixed(n<1?6:n<10?5:n<1000?3:2),fx=n=>n.toFixed(n<1?5:n<10?4:n<1000?3:2);
 const usd=n=>{const d=n<1?5:n<10?4:n<10000?2:1;return'$'+n.toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d})};
 const pct=n=>(n>=0?'+':'')+(n*100).toFixed(2)+'%';
 const when=t=>new Date(t).toLocaleString('en-IN',{timeZone:'Asia/Kolkata',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
@@ -342,7 +355,7 @@ const TAGS=new Map(),bare=o=>({...o,...o.color?{color:ink(o.color)}:{},title:'',
  S.c.removePriceLine=l=>{TAGS.delete(l);drop(l)};
  S.c.applyOptions({lastValueVisible:false})}
 function priceTags(g,Y,right){
- const rows=[],put=(price,color,name)=>{const y=Y(price);if(y!=null)rows.push({y,color:color.slice(0,7),text:`${name?name+' ':''}${price.toFixed(price<10000?2:0)}`})};
+ const rows=[],put=(price,color,name)=>{const y=Y(price);if(y!=null)rows.push({y,color:color.slice(0,7),text:`${name?name+' ':''}${fp(price)}`})};
  for(const o of TAGS.values())if(o.title)put(o.price,o.color,o.title);
  const last=tick||C.at(-1)?.[4];if(last)put(last,'#eef3ff','');
  g.save();g.font='600 9px system-ui,sans-serif';g.lineJoin='round';g.lineWidth=2.5;g.strokeStyle=HALO();
@@ -800,7 +813,7 @@ setInterval(infPanel,1000);
    breakout orders sit, then closing back. It is traded only in the same direction as the last 24 hours.
    Stop goes past the trap's tip, half off at 1x risk (stop to entry), the rest at 2x. Only closed candles decide. */
 const TRAP_KINDS={day:'Yesterday high/low',asia:'Asia range',swing:'Swing high/low',equal:'Equal highs/lows',round:'Round number'};
-const ROUND={BTC:500,XAU:25,ETH:50,SOL:2,DOGE:.01};
+const ROUND={BTC:500,XAU:25,ETH:50,SOL:2,DOGE:.001};
 /* Big money check: the candle that springs the trap must trade clearly more than usual (20 percent above the last 20 candles). Thin traps fail more often. */
 const SNIPE_VOL=1.2,volRatio=(c,i)=>{if(i<21)return 0;let v=0;for(let j=i-20;j<i;j++)v+=c[j][5];return c[i][5]/((v/20)||1)};
 function sniperRun(c,coin){
@@ -1222,7 +1235,7 @@ function mineTrade(px){
  q.status=adv.act;q.advice=adv;return q;
 }
 $('myStart').onclick=()=>{
- const d=+$('mySide').value,entry=+$('myEntry').value||tick,atr=A?.X.I.atr[A.n],stop=+$('myStop').value||(atr&&entry?+(entry-d*1.5*atr).toFixed(1):0),m=newMine(d,entry,stop);
+ const d=+$('mySide').value,entry=+$('myEntry').value||tick,atr=A?.X.I.atr[A.n],stop=+$('myStop').value||(atr&&entry?rd(entry-d*1.5*atr):0),m=newMine(d,entry,stop);
  if(!m){$('myMsg').textContent=d>0?'For a buy, the stop must be below your entry.':'For a sell, the stop must be above your entry.';return}
  $('myMsg').textContent='';store.mine=store.mine||{};store.mine[a]={...m,tf,setup:onChart&&onChart.d===d&&onChart.name!=='Mine'?onChart.name:null,time:C.at(-1)[0]};save();picked='Mine';shown='';plansPanel();paint();
  $('myEntry').value=$('myStop').value='';$('banner').textContent=`Tracking your ${d>0?'buy':'sell'} at ${usd(entry)}. Stop ${usd(stop)}. Put the same stop on your exchange.`;$('banner').hidden=false;
@@ -1329,7 +1342,7 @@ function bxAsk(d,stop,setup){
    if(stopped())throw Error(DONE_TEXT);
    const lev=+(await bx('account.position',{symbol:SYM[k]}))[0]?.leverage;if(!(lev>0))throw Error('Could not read your leverage from Binance, so nothing was sent.');
    if(lev>safeLev(gap,price))throw Error(`Blocked: at ${lev}x you could be liquidated before your stop. Set ${COIN[k]} leverage to ${safeLev(gap,price)}x or lower on Binance.`);
-   const r=await bxEnter(k,d,usdt,price,gap,3*gap),live=k===a&&tick?tick:price,m=newMine(d,live,+(live-d*gap).toFixed(2));
+   const r=await bxEnter(k,d,usdt,price,gap,3*gap),live=k===a&&tick?tick:price,m=newMine(d,live,rd(live-d*gap));
    store.mine=store.mine||{};store.mine[k]={...m,tf,setup,time:C.at(-1)[0],lev:store.lastLev||100,margin:null,live:r};save();
    silence();picked='Mine';shown='';plansPanel();paint();drawBoard();if(r.warn)bxTrouble('CHECK BINANCE',r.warn);else toast(`Filled at ${usd(r.fill)}. Stop ${usd(r.stop)} and target ${usd(r.tp)} are on Binance.`);
   }catch(e){silence();bxTrouble(e.danger?'CLOSE IT YOURSELF':'ORDER NOT PLACED',e.message)}
@@ -1405,7 +1418,7 @@ const signed=(n,f)=>(n<0?'−':'+')+f(Math.abs(n));
 function openMine(d,recordOnly){
  choosing=false;const atr=A?.X.I.atr[A.n],q=onChart&&onChart.d===d&&onChart.name!=='Mine'?onChart:null,st=q?.first??q?.stop;
  if(!tick||!atr||stale())return toast('Wait until it says Live.');
- const stop=st&&d*(tick-st)>0?st:+(tick-d*1.5*atr).toFixed(1),m=newMine(d,tick,stop);if(!m)return;
+ const stop=st&&d*(tick-st)>0?st:rd(tick-d*1.5*atr),m=newMine(d,tick,stop);if(!m)return;
  if(store.bx?.apiKey&&!practising()&&!stopped()&&!recordOnly){drawBoard();return bxAsk(d,stop,q?.name??null)}
  store.mine=store.mine||{};store.mine[a]={...m,tf,setup:q?.name??null,time:C.at(-1)[0],lev:store.lastLev||100,margin:store.lastMargin||null};
  save();picked='Mine';shown='';plansPanel();paint();drawBoard();
@@ -1418,7 +1431,7 @@ function closeMine(k){
 }
 function editMine(k,entry,margin,lev){
  const m=store.mine[k],gap=Math.abs(m.entry-m.first);
- if(entry>0&&entry!==m.entry){const stop=m.d*(entry-m.first)>0?m.first:entry-m.d*gap;Object.assign(m,newMine(m.d,entry,+stop.toFixed(1)))}
+ if(entry>0&&entry!==m.entry){const stop=m.d*(entry-m.first)>0?m.first:entry-m.d*gap;Object.assign(m,newMine(m.d,entry,rd(stop)))}
  m.margin=margin>0?margin:null;m.lev=lev>=1&&lev<=125?lev:m.lev||100;store.lastMargin=m.margin;store.lastLev=m.lev;
  save();editing=null;shown='';plansPanel();paint();drawBoard();
 }
@@ -1481,7 +1494,7 @@ function bindMineRow(){
  $('mOut').onclick=()=>{const act=makePlans().act,q=act.find(x=>x.name==='Mine')||act.find(x=>x.name===onChart?.name);if(q)iExited(q);else if(alertedNow()){delete store.alerted[PLAN_OF[view]+'|'+a];save();shown='';plansPanel();paint();toast('Alerted setup removed from the chart.')}else toast('No open trade is being tracked.')};
 }
 /* fill the form from a setup card, then correct the price to your real fill */
-function fillMine(q){$('mySide').value=String(q.d);$('myEntry').value=(tick||q.entry).toFixed(1);$('myStop').value=(q.first??q.stop).toFixed(1);picked=q.name;onChart=q;tab('Setups');$('myBox').scrollIntoView({behavior:'smooth',block:'center'})}
+function fillMine(q){$('mySide').value=String(q.d);$('myEntry').value=fx(tick||q.entry);$('myStop').value=fx(q.first??q.stop);picked=q.name;onChart=q;tab('Setups');$('myBox').scrollIntoView({behavior:'smooth',block:'center'})}
 /* SAFE-EXIT */
 /* A trailing exit: three average candle ranges behind the best price since entry. It only moves toward profit, never back. */
 function safeExit(q,candles,atr,live){
@@ -1545,7 +1558,7 @@ function safeTick(){
   if(x.name!=='Mine'&&view!=='mine'&&!muted(x.name)&&s!=null&&x.d*(tick-s)<=0&&x.d*(s-x.stop)>0&&x.d*(tick-x.stop)>0){const key=['safe',x.name,a,tf,x.time].join();if(!told.has(key)){told.add(key);$('banner').textContent=`${names[x.name]}: price reached the safe exit ${usd(s)}. Consider closing. Tap to close.`;$('banner').hidden=false;ring()}}}
 }
 setInterval(safeTick,1000);
-const VERSION='18.12-90';
+const VERSION='18.12-92';
 async function newer(){try{const r=await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'});if(!r.ok)return;const m=(await r.text()).match(/const VERSION='([^']+)'/);if(m&&m[1]!==VERSION)$('update').hidden=false}catch(e){}}
 $('update').onclick=()=>location.replace(location.pathname+'?v='+Date.now());
 setTimeout(newer,3000);setInterval(newer,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)newer()});
@@ -1715,7 +1728,10 @@ setInterval(sniperPanel,1000);
 /* HISTORY */
 /* every setup each terminal made in the last four weeks, on 5m, 15m, 30m and 1h */
 const HIST_TF=['5m','15m','30m','1h'],HIST_BAR={'5m':3e5,'15m':9e5,'30m':18e5,'1h':36e5},MONTH=28*864e5,hist={},histWait={},histBad={};
-async function monthOf(k,tfr){
+const monthMemo={},h1Memo={};
+function h1Of(k){const m=h1Memo[k];if(m&&Date.now()-m.at<24e4)return m.p;const p=klines(SYM[k],'1h',1000);h1Memo[k]={at:Date.now(),p};p.catch(()=>{delete h1Memo[k]});return p}
+function monthOf(k,tfr){const id=k+tfr,m=monthMemo[id];if(m&&Date.now()-m.at<24e4)return m.p;const p=monthOf0(k,tfr);monthMemo[id]={at:Date.now(),p};p.catch(()=>{delete monthMemo[id]});return p}
+async function monthOf0(k,tfr){
  let c=await klines(SYM[k],tfr,1500);const want=Math.round(MONTH/HIST_BAR[tfr])+300;
  while(c.length&&c.length<want){const r=await fetch(`${REST}?symbol=${SYM[k]}&interval=${tfr}&limit=${Math.min(1500,want-c.length+1)}&endTime=${c[0][0]-1}`);if(!r.ok)throw Error('history');
   const older=(await r.json()).map(row).filter(x=>x[0]<c[0][0]);if(!older.length)break;c=older.concat(c)}
@@ -1729,7 +1745,7 @@ async function histRun(kind,k,tfr){
  let list=[];
  const take=(name,trades)=>trades.forEach(q=>list.push({name,d:q.d,entry:q.entry,at:c[q.i][0]+HIST_BAR[tfr],pct:q.r*100,tfr}));
  const cache={};
- if(kind==='core'){const h=await klines(SYM[k],'1h',1000);cache.core=boxRun(c,hourBoxes(h.slice(0,-1)));take('Core',cache.core.trades)}
+ if(kind==='core'){const h=await h1Of(k);cache.core=boxRun(c,hourBoxes(h.slice(0,-1)));take('Core',cache.core.trades)}
  else if(kind==='claude'){cache.claude=aiRun(c,context(c).I);take('Claude',cache.claude.trades)}
  else if(kind==='inf'){const X=context(c),al=alphaRun(c,X.I,['pullback','breakout'],ALPHA_OPT);cache.inf=infinityRun(c,X.I,[aiRun(c,X.I),al,engine(c,X),breakRun(c,X.I.atr)]);take('Infinity',cache.inf.trades)}
  else if(kind==='alpha'){cache.alpha=alphaRun(c,context(c).I,['pullback','breakout'],ALPHA_OPT);take('Alpha',cache.alpha.trades)}
@@ -1843,7 +1859,7 @@ setInterval(cmdPanel,1500);
 const WH_T={BTC:300000,XAU:150000,ETH:200000,SOL:100000,DOGE:75000},WH_SYM=SYM,WH_MOVE={BTC:.5,XAU:.35,ETH:.8,SOL:1,DOGE:1.2},WH_STOP={BTC:.5,XAU:.4,ETH:.7,SOL:.9,DOGE:1};
 const mkW=()=>({big:[],px:[],vol:[],oi:null,fund:null,ls:null,tk:null});
 const WH={BTC:mkW(),XAU:mkW(),ETH:mkW(),SOL:mkW(),DOGE:mkW(),alerted:{},up:0};
-const whM=v=>'$'+(v>=1e6?(v/1e6).toFixed(2)+'M':Math.round(v/1e3)+'K');
+const whM=v=>'$'+(v>=1e6?(v/1e6).toFixed(2)+'M':v>=1e4?Math.round(v/1e3)+'K':v>=1e3?(v/1e3).toFixed(1)+'K':Math.round(v));
 function whConnect(){
  let s;try{s=new WebSocket(WS+COINS.map(k=>SYM[k].toLowerCase()+'@aggTrade').join('/'))}catch(e){return}
  s.onmessage=m=>{let d;try{d=JSON.parse(m.data).data}catch(e){return}if(!d||d.e!=='aggTrade')return;
@@ -1953,16 +1969,16 @@ setInterval(rgPoll,18e4);setTimeout(rgPoll,4000);
 /* Every trade that is open right now, on every terminal, both coins, 5m / 15m / 30m / 1h. Each is the open trade of that terminal's own replay of the past month. */
 const ACT_KINDS=[['core','★ Setup'],['claude','◆ Claude'],['snipe','🎯 Sniper'],['alpha','α Alpha'],['inf','∞ Infinity'],['mine','▤ Levels']],ACT_ID={core:'core',claude:'claude',snipe:'sniper',alpha:'alpha',inf:'inf',mine:'mine'},actPx={};
 let actShown='',actBusy=false;
-async function actPrices(){for(const k of COINS){try{const r=await fetch(`https://fapi.binance.com/fapi/v1/ticker/price?symbol=${SYM[k]}`,{cache:'no-store'});if(r.ok)actPx[k]=+(await r.json()).price}catch(e){}}}
+async function actPrices(){try{const r=await fetch('https://fapi.binance.com/fapi/v1/ticker/price',{cache:'no-store'});if(!r.ok)return;const L=await r.json();for(const k of COINS){const x=L.find(q=>q.symbol===SYM[k]);if(x&&+x.price>0)actPx[k]=+x.price}}catch(e){}}
 /* one check at a time, this coin first, so the phone stays smooth and a failure on one never blocks the rest */
 let actRun=false;
 async function actNext(){
- if(actRun)return;actRun=true;
- try{for(const k of[a,...COINS.filter(q=>q!==a)])for(const t of HIST_TF)for(const[kk]of ACT_KINDS){const id=ACT_ID[kk]+k+t;
-  if(hist[id]&&Date.now()-hist[id].got<3e5||Date.now()-(histBad[id]||0)<6e4)continue;
-  try{hist[id]={...await Promise.race([histRun(ACT_ID[kk],k,t),new Promise((_,j)=>setTimeout(()=>j(Error('slow')),45e3))]),got:Date.now()}}catch(e){histBad[id]=Date.now()}
-  actShown='';await new Promise(r=>setTimeout(r,30))}}
- finally{actRun=false}
+ if(actRun)return;actRun=true;const jobs=[];
+ for(const k of[a,...COINS.filter(q=>q!==a)])for(const t of HIST_TF)for(const[kk]of ACT_KINDS){const id=ACT_ID[kk]+k+t;if(hist[id]&&Date.now()-hist[id].got<3e5||Date.now()-(histBad[id]||0)<6e4)continue;jobs.push([ACT_ID[kk],k,t,id])}
+ const work=async()=>{while(jobs.length){const[kd,k,t,id]=jobs.shift();
+  try{hist[id]={...await Promise.race([histRun(kd,k,t),new Promise((_,j)=>setTimeout(()=>j(Error('slow')),45e3))]),got:Date.now()}}catch(e){histBad[id]=Date.now()}
+  actShown='';await new Promise(r=>setTimeout(r,20))}};
+ try{await Promise.all([work(),work()])}finally{actRun=false}
 }
 function activeList(){
  const out=[];let loaded=0,total=0,failed=0;
@@ -2013,7 +2029,7 @@ setInterval(activePanel,3000);
 /* HEALTH */
 /* Every 15 minutes (on the quarter hour) everything is rebuilt from fresh candles: the history of each terminal, the chart readings and the scan. Health shows what works. */
 let syncAt=Date.now(),syncN=0;
-function refresh15(){for(const k in hist)delete hist[k];for(const k in histBad)delete histBad[k];anaCache.clear();actShown='';histShown='';syncAt=Date.now();syncN++;scan();if(page==='Active')activePanel()}
+function refresh15(){for(const k in monthMemo)delete monthMemo[k];for(const k in h1Memo)delete h1Memo[k];for(const k in hist)delete hist[k];for(const k in histBad)delete histBad[k];anaCache.clear();actShown='';histShown='';syncAt=Date.now();syncN++;scan();if(page==='Active')activePanel()}
 (function sched(){const n=new Date(),next=new Date(n);next.setSeconds(5,0);next.setMinutes(Math.floor(n.getMinutes()/15)*15+15);setTimeout(()=>{refresh15();sched()},next-n)})();
 function healthRows(){
  const rows=[],ok=(t,good,why)=>rows.push([t,good,why]);
