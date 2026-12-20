@@ -1538,7 +1538,7 @@ function safeTick(){
   if(x.name!=='Mine'&&view!=='mine'&&!muted(x.name)&&s!=null&&x.d*(tick-s)<=0&&x.d*(s-x.stop)>0&&x.d*(tick-x.stop)>0){const key=['safe',x.name,a,tf,x.time].join();if(!told.has(key)){told.add(key);$('banner').textContent=`${names[x.name]}: price reached the safe exit ${usd(s)}. Consider closing. Tap to close.`;$('banner').hidden=false;ring()}}}
 }
 setInterval(safeTick,1000);
-const VERSION='18.12-85';
+const VERSION='18.12-86';
 async function newer(){try{const r=await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'});if(!r.ok)return;const m=(await r.text()).match(/const VERSION='([^']+)'/);if(m&&m[1]!==VERSION)$('update').hidden=false}catch(e){}}
 $('update').onclick=()=>location.replace(location.pathname+'?v='+Date.now());
 setTimeout(newer,3000);setInterval(newer,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)newer()});
@@ -1962,6 +1962,27 @@ function activeList(){
   for(const o of h.opens||[]){const px=k===a&&tick&&!stale()?tick:actPx[k]??h.px;if(!px)continue;if(o.d*(px-o.stop)<=0||o.d*(px-o.t2)>=0)continue;out.push({...o,k,px})}}
  return{out:out.sort((x,y)=>y.at-x.at),loaded,total,failed};
 }
+/* One combined trade per coin from the votes of all terminals: each terminal votes with its newest open trade. Majority wins. */
+function combined(out,k){
+ const by=new Map();for(const x of out.filter(x=>x.k===k)){const o=by.get(x.name);if(!o||(x.at||0)>(o.at||0))by.set(x.name,x)}
+ const v=[...by.values()],buy=v.filter(x=>x.d>0),sell=v.filter(x=>x.d<0),win=buy.length>sell.length?buy:sell.length>buy.length?sell:[],lose=win===buy?sell:buy;
+ const res={k,v,buy:buy.length,sell:sell.length};
+ if(win.length<3||win.length<=lose.length)return res;
+ const d=win[0].d,px=win[0].px,med=f=>{const a=win.map(f).filter(z=>z!=null&&isFinite(z)).sort((p,q)=>p-q);return a.length?a[a.length>>1]:null};
+ let stop=med(x=>x.stop),entry=med(x=>x.entry);const first=med(x=>x.first??x.stop),t2=med(x=>x.t2),t1=med(x=>x.t1);
+ const bad=d*(px-stop)<=0||d*(t2-px)<=0;
+ return{...res,d,win,px,entry,stop,first,t1,t2,bad,at:Math.max(...win.map(x=>x.at||0))};
+}
+function combCard(c){
+ const name=c.k==='XAU'?'Gold':'BTC',box=el('div',null,'box');box.style.cssText='margin-top:10px;border-width:2px';
+ box.append(el('b',`🧭 Combined trade · ${name}`));
+ const bar=el('div',`BUY votes: ${c.buy} · SELL votes: ${c.sell}`,'mute');bar.style.margin='4px 0';box.append(bar);
+ if(!c.d){box.append(el('div',c.v.length?'No clear majority (needs at least 3 terminals on the same side, and more than the other side). Wait.':'No terminal has an open trade on this coin.','sm'));return box}
+ const card=cmdCard({d:c.d,entry:c.entry,first:c.first,stop:c.stop,t1:c.t1,t2:c.t2,px:c.px,name:'Majority',k:c.k,tfr:'all',at:c.at});
+ card.onclick=()=>{const x=c.win[0];openSetup(x.k,x.tfr,x.name)};
+ box.append(card,el('div',`Voting ${c.d>0?'BUY':'SELL'}: ${c.win.map(x=>`${x.name} ${x.tfr}`).join(', ')}.`,'sm mute'),el('div','Levels are the middle of the agreeing terminals\' entries, stops and targets.'+(c.bad?' Price has already passed some of them. Do not chase; wait for a pullback.':''),'sm '+(c.bad?'down':'mute')));
+ return box;
+}
 function activePanel(){
  const box=$('pActive');if(!box)return;if(page!=='Active')return;
  if(!actBusy){actBusy=true;actPrices().finally(()=>setTimeout(()=>{actBusy=false},8000));
@@ -1971,6 +1992,7 @@ function activePanel(){
  kids[0].style.fontSize='15px';
  const hr=healthRows(),hq=hr.map(r=>r[1]).join();const per=HIST_TF.map(t=>t+': '+out.filter(x=>x.tfr===t).length).join(' · ');kids.push(el('p',loaded+failed<total?`Checking every terminal on 5m, 15m, 30m and 1h… ${loaded} of ${total} done${out.length?`, ${out.length} open so far`:''}.`:out.length?`${out.length} open now. Tap one to see it on its chart.`:'No trade is open on any terminal right now. The hunting line on each chart shows the next setup.','mute'));
  if(loaded+failed>=total)kids.push(el('p','Open by timeframe: '+per+'. Short charts (5m, 15m) close their trades within minutes to hours, so they are often empty.','mute'));
+ for(const k of[a,a==='BTC'?'XAU':'BTC'])kids.push(combCard(combined(out,k)));
  for(const[kk,label]of ACT_KINDS){const nm={core:'Core',claude:'Claude',snipe:'Sniper',alpha:'Alpha',inf:'Infinity',mine:'Levels'}[kk],mine=out.filter(x=>x.name===nm);const hd=el('b',`${label} (${mine.length})`);hd.style.cssText='display:block;margin-top:14px';kids.push(hd);if(!mine.length)kids.push(el('div','No open trade.','mute'));for(const x of mine)kids.push(cmdCard(x))}
  if(failed)kids.push(el('p',`${failed} checks could not load history from Binance and will retry.`,'down'));
  {const hb=el('div',null,'box');hb.style.marginTop='10px';hb.append(el('b',`Health · all terminals updated ${new Date(syncAt).toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Kolkata'})} IST, again every 15 minutes`));for(const[t,g,w]of hr){const r=el('div',null,'row between');r.style.fontSize='12px';r.append(el('span',t,'mute'),el('span',(g?'✓ ':'✗ ')+w,g?'up':'down'));hb.append(r)}kids.push(hb)}
