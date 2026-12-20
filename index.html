@@ -121,6 +121,21 @@ body.light #tabbar{background:rgba(255,255,255,.94)}
 body.light .box,body.light .plan,body.light .trade,body.light .choose{background:#fff;border-color:var(--line)}body.light .plan.up{border-left-color:var(--up)}body.light .plan.down{border-left-color:var(--down)}
 body.light #pChart #planLine{background:#f6f8fb}
 body.light #mIn{background:#e3f5ee}body.light #mOut{background:#fdeaed}body.light .tmain small{color:#566079}
+
+/* SETUPS-REDESIGN */
+.otc{display:block;width:100%;text-align:left;margin-top:10px;padding:12px;border-radius:16px;border:1px solid var(--line);background:var(--panel);color:var(--fg)}
+.otc.buy{border-color:rgba(0,217,163,.55);box-shadow:inset 4px 0 0 var(--up)}.otc.sell{border-color:rgba(255,77,109,.55);box-shadow:inset 4px 0 0 var(--down)}
+.otc .h{display:flex;align-items:center;gap:8px;justify-content:space-between}.otc .pill{font-weight:800;font-size:13px;padding:4px 11px;border-radius:999px;letter-spacing:.02em}
+.otc.buy .pill{background:rgba(0,217,163,.18);color:var(--up)}.otc.sell .pill{background:rgba(255,77,109,.16);color:var(--down)}
+.otc .who{font-size:12px;color:var(--mute);margin-left:8px;flex:1;min-width:0}.otc .pl{font-size:20px;font-weight:800;font-variant-numeric:tabular-nums}
+.otc .g3{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:10px}.otc .g3 div{background:rgba(148,163,210,.08);border-radius:10px;padding:6px 8px;min-width:0}
+.otc .g3 small{display:block;color:var(--mute);font-size:10.5px}.otc .g3 b{font-size:13px;font-variant-numeric:tabular-nums}
+.otc .bar{position:relative;height:8px;border-radius:99px;margin-top:11px;background:linear-gradient(90deg,rgba(255,77,109,.5),rgba(148,163,210,.25) 40%,rgba(0,217,163,.5))}
+.otc .bar i{position:absolute;top:-3px;width:14px;height:14px;border-radius:50%;background:#fff;border:3px solid var(--acc);transform:translateX(-50%)}.otc .bar u{position:absolute;top:-2px;width:2px;height:12px;background:var(--fg);opacity:.6}
+.otc .sm{font-size:12px;margin-top:8px}.otc .go{display:inline-block;margin-top:9px;padding:7px 13px;border-radius:999px;font-weight:700;font-size:12.5px;background:rgba(56,214,255,.14);color:var(--acc)}
+.cmdh{display:flex;justify-content:space-between;align-items:center}.cmdh b{font-size:16px}
+.dots{display:flex;gap:3px;flex-wrap:wrap;margin:6px 0}.dots i{width:9px;height:9px;border-radius:50%;background:var(--up)}.dots i.l{background:var(--down)}
+details.more{margin-top:10px}details.more>summary{padding:12px;border:1px dashed var(--line);border-radius:14px;font-weight:700;color:var(--mute);list-style:none}details.more[open]>summary{margin-bottom:6px}
 </style></head><body>
 <div class="app">
  <header id="top"></header><button id="update" hidden>New version ready. Tap to update.</button><div id="pChart"></div><div id="pSetups" hidden></div><div id="pActive" hidden></div><div id="pPredict" hidden></div><div id="pLiq" hidden></div><div id="pNews" hidden></div>
@@ -1498,7 +1513,7 @@ function safeTick(){
   if(x.name!=='Mine'&&view!=='mine'&&!muted(x.name)&&s!=null&&x.d*(tick-s)<=0&&x.d*(s-x.stop)>0&&x.d*(tick-x.stop)>0){const key=['safe',x.name,a,tf,x.time].join();if(!told.has(key)){told.add(key);$('banner').textContent=`${names[x.name]}: price reached the safe exit ${usd(s)}. Consider closing. Tap to close.`;$('banner').hidden=false;ring()}}}
 }
 setInterval(safeTick,1000);
-const VERSION='18.12-80';
+const VERSION='18.12-81';
 async function newer(){try{const r=await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'});if(!r.ok)return;const m=(await r.text()).match(/const VERSION='([^']+)'/);if(m&&m[1]!==VERSION)$('update').hidden=false}catch(e){}}
 $('update').onclick=()=>location.replace(location.pathname+'?v='+Date.now());
 setTimeout(newer,3000);setInterval(newer,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)newer()});
@@ -1734,23 +1749,57 @@ function tradesPanel(){
  const pnl=run?run.d*(px-run.entry)/run.entry*100:0;
  const key=JSON.stringify([view,a,tf,run&&[run.status,run.stop,Math.round(pnl*100)],plan&&[Math.round(plan.entry),Math.round(plan.stop)],g?.stage,got.map(x=>x?x.got:0)]);if(key===tradesShown)return;tradesShown=key;
  const row=(k,v,cls)=>{const r=el('div',null,'row between vote');r.append(el('span',k,'mute'),el('b',v,cls));return r};
- const parts=[el('b',`📋 ${TNAME[view]} trades · ${a}`),el('div','Active trade','mute')];
- if(run){const w=run.d>0?'BUY':'SELL';parts.push(el('b',`${run.status.startsWith('ENTER')?'🟢':'🟢'} ${run.status}`,tone(run.d)),
-  row('Entry',usd(run.entry)),row('Stop',usd(run.stop)),row('Targets',`${run.t1==null?'':usd(run.t1)+' / '}${usd(run.t2)}`),
-  row('Right now',`${plusPct(pnl)} price · about ${plusPct(pnl*100)} of margin at 100x`,tone(pnl)),
-  ...run.time?[row('Became active',istTime(run.time+(BAR[tf]||0)))]:[])}
+ const parts=[el('b',`📋 ${TNAME[view]} · ${a} · ${tf}`),el('div',run?'Open trade on this chart':'Open trade','mute')];
+ if(run){parts.push(cmdCard({...run,k:a,tfr:tf,px,name:PLAN_OF[view]||run.name}))}
  else{parts.push(el('div','No active trade right now.'));
   if(plan)parts.push(el('b',`⏳ Next: ${plan.d>0?'BUY':'SELL'} plan${plan.live===false?' (waiting)':''}`,tone(plan.d)),row('Entry',usd(plan.entry)),row('Stop',usd(plan.stop)),row('Targets',`${plan.t1==null?'':usd(plan.t1)+' / '}${usd(plan.t2)}`));
   if(g)parts.push(el('div',`${g.stage}${g.tentative?' (tentative)':''}`,'mute'))}
- parts.push(el('div','Previous trades','mute'));
+ parts.push(el('b','Past trades (last 4 weeks)'));
  const all=[];got.forEach(x=>{if(x?.list)all.push(...x.list)});all.sort((p,q)=>q.at-p.at);const seen=new Set();for(let i=all.length-1;i>=0;i--){const k=all[i].d+'|'+all[i].entry;if(seen.has(k))all.splice(i,1);else seen.add(k)}
  if(!all.length)parts.push(el('div',got.some(x=>!x)?'Loading past trades…':'No finished trades in the last 4 weeks.','mute'));
- else{const W=all.filter(t=>t.pct>0).length,L=all.length-W,net=all.reduce((q,t)=>q+t.pct,0),recent=all.slice(0,8),lost=all.filter(t=>t.pct<=0&&!recent.includes(t)).slice(0,4),show=recent.concat(lost).sort((p,q)=>q.at-p.at);
+ else{const W=all.filter(t=>t.pct>0).length,L=all.length-W,net=all.reduce((q,t)=>q+t.pct,0),recent=all.slice(0,6),lost=all.filter(t=>t.pct<=0&&!recent.includes(t)).slice(0,3),show=recent.concat(lost).sort((p,q)=>q.at-p.at);
   parts.push(el('div',`${all.length} trades in 4 weeks: ${W} worked, ${L} stopped · net ${plusPct(net)} price move`,net>=0?'up':'down'));
+  {const dots=el('div',null,'dots');all.slice(0,40).reverse().forEach(t=>dots.append(el('i',null,t.pct>0?'':'l')));parts.push(dots)}
   show.forEach(t=>{const r=el('div',null,'row between vote'),l=el('span');l.append(el('b',`${t.d>0?'BUY':'SELL'} ${usd(t.entry)}`,tone(t.d)),el('div',`Active ${istTime(t.at)} · ${t.tfr}${t.name&&t.name!==TNAME[view]?' · '+t.name:''}`,'mute'));r.append(l,el('b',`${t.pct>0?'✓ worked':'✗ stopped'} ${plusPct(t.pct)}`,tone(t.pct)));parts.push(r)})}
  box.replaceChildren(...parts);
 }
 setInterval(tradesPanel,1000);
+
+/* CMD-TOP */
+/* Top of Setups: every open trade now, all terminals, both coins. Alerted setups first, then open trades from each terminal's replay. */
+let cmdShown='';
+function cmdCard(x){
+ const px=x.px,d=x.d,pct=d*(px-x.entry)/x.entry*100,far=x.t2,near=x.stop;
+ const late=d*(px-x.entry)>.5*Math.abs(x.entry-(x.first??x.stop)),halfDone=x.t1==null&&x.stop===x.entry;
+ const frac=Math.max(0,Math.min(1,(d*(px-near))/(d*(far-near)||1))),ef=Math.max(0,Math.min(1,(d*(x.entry-near))/(d*(far-near)||1)));
+ const b=el('button',null,'otc '+(d>0?'buy':'sell'));
+ const h=el('div',null,'h');h.append(el('span',d>0?'BUY':'SELL','pill'),el('span',`${x.name} · ${x.k==='XAU'?'Gold':'BTC'} · ${x.tfr}`,'who'),el('span',plusPct(pct),'pl '+(pct>=0?'up':'down')));
+ const g=el('div',null,'g3');for(const[t,v]of[['Entry',usd(x.entry)],['Stop',usd(x.stop)],[halfDone?'Target':'Targets',(x.t1==null?'':usd(x.t1)+' / ')+usd(x.t2)]]){const c=el('div');c.append(el('small',t),el('b',v));g.append(c)}
+ const bar=el('div',null,'bar'),m=el('u');m.style.left=(ef*100)+'%';const dot=el('i');dot.style.left=(frac*100)+'%';bar.append(m,dot);
+ const say=halfDone?'Half already booked and stop moved to entry. Hold the rest for the final target.':late?'Price has run far from the entry. Do not join now. If you are already in, keep your stop.':pct<0?'Slightly against you. Keep the stop in place and wait.':'Near the entry and running fine. Stop in place.';
+ const st=el('div',say,'sm '+(late&&!halfDone?'down':'mute'));
+ const lev=el('div',`At 100x this is about ${plusPct(pct*100)} of margin. Use 10x or less.`,'sm mute');
+ const go=el('span','👁 See it on the chart','go');
+ b.append(h,g,bar,st,lev,go);b.onclick=()=>openSetup(x.k,x.tfr,x.name);return b;
+}
+function cmdItems(){
+ const out=[],seen=new Set();
+ for(const id of Object.keys(store.alerted||{})){const[n,k]=id.split('|'),r=alertedAt(k,n);if(!r)continue;const px=k===a&&tick&&!stale()?tick:other[k]?.p??actPx[k];if(!px)continue;seen.add([n,k,r.tfr].join());out.push({...r,name:r.name||n,k,px,src:'alert',at:r.at})}
+ const L=activeList();for(const o of L.out){const key=[o.name,o.k,o.tfr].join();if(seen.has(key))continue;seen.add(key);out.push(o)}
+ return{out:out.sort((x,y)=>(y.at||0)-(x.at||0)),L};
+}
+function cmdPanel(){
+ const box=$('cmdBox');if(!box||page!=='Setups')return;
+ if(!actBusy){actBusy=true;actPrices().finally(()=>setTimeout(()=>{actBusy=false},8000));actNext()}
+ const{out,L}=cmdItems(),key=JSON.stringify([out.map(x=>[x.name,x.k,x.tfr,Math.round(x.px/2),x.stop]),L.loaded,L.failed,Math.floor(Date.now()/2e4)]);if(key===cmdShown)return;cmdShown=key;
+ const kids=[],head=el('div',null,'cmdh');head.append(el('b',`● Open trades now (${out.length})`),el('span',L.loaded+L.failed<L.total?`checking ${L.loaded}/${L.total}…`:'all checked','mute'));kids.push(head);
+ kids.push(el('div','Every terminal, BTC and Gold, 5m to 1h. Tap a card to see the trade on the chart.','mute'));
+ if(!out.length)kids.push(el('div',L.loaded+L.failed<L.total?'Still checking the terminals…':'No open trade right now. All terminals are hunting for the next setup. You get an alert the moment one is ready.','sm'));
+ for(const x of out)kids.push(cmdCard(x));
+ box.replaceChildren(...kids);
+}
+setInterval(cmdPanel,1500);
+/* END-CMD-TOP */
 /* END-TRADES-TOP */
 /* END-HISTORY */
 /* WHALE */
@@ -2456,7 +2505,9 @@ const PAGES={Chart:$('pChart'),Setups:$('pSetups'),Active:$('pActive'),Liq:$('pL
  const trb=el('section',null,'box');trb.id='tradesBox';trb.hidden=true;
  const hsb=el('section',null,'box');hsb.id='histBox';
  const anb=el('section',null,'box');anb.id='anaBox';anb.hidden=true;
- PAGES.Setups.append(trb,anb,lead,aib,snb,alb,ifb,hsb,bxb,$('actBox'),$('myBox'),$('pendBox'),$('nextBox'),$('regime'),warn,size,$('core'),$('bb'),log,alert,journal);
+ const cmd=el('section',null,'box');cmd.id='cmdBox';
+ const more=el('details',null,'more'),mor=el('summary','▾ More: past results, track my trade, pending plans, size, log');more.append(mor,hsb,bxb,$('actBox'),$('myBox'),$('pendBox'),$('nextBox'),$('regime'),warn,size,$('core'),$('bb'),log,alert,journal);
+ PAGES.Setups.append(cmd,trb,anb,lead,aib,snb,alb,ifb,more);
  {const n=el('div',null,'mute');n.id='scanNote';n.style.cssText='font-size:11px;margin:6px 2px';lead.after(n);scanNote()}
  setTimeout(scan,4000);setInterval(scan,20000);
  PAGES.Liq.append($('nLiq'),$('liqbook'),$('lc'),real,key,far,pat,mtf);
