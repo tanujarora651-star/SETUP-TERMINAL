@@ -97,7 +97,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-s
 button,select{border-radius:10px}.box,.plan{border-radius:16px}
 button[aria-pressed=true]{background:rgba(56,214,255,.11);border-color:rgba(56,214,255,.45);color:var(--acc);font-weight:600}
 #top{background:var(--bg);border-bottom:0}body::before{background:var(--bg)}
-#top #wBTC,#top #wXAU{border-radius:999px;padding:4px 13px;font-size:12px}#top #price{font-size:23px;letter-spacing:-.02em;font-variant-numeric:tabular-nums}#top #chg{font-size:11px}
+#top #wBTC,#top #wXAU,#top #wETH,#top #wSOL,#top #wDOGE{border-radius:999px;padding:4px 13px;font-size:12px}#top #price{font-size:23px;letter-spacing:-.02em;font-variant-numeric:tabular-nums}#top #chg{font-size:11px}
 #tools{gap:4px}#tools button,#tools select{padding:6px 4px;font-size:12px;border-color:transparent;background:var(--panel)}#tools button[aria-pressed=true]{background:rgba(56,214,255,.13);color:var(--acc);border-color:transparent}
 #pChart #planLine{border-radius:14px;border-color:var(--line);background:linear-gradient(180deg,rgba(148,163,210,.1),rgba(148,163,210,.04));padding:8px 12px}#pChart #planLine b{font-size:12.5px;font-weight:700}
 #chartwrap{border:0;border-radius:14px;background:#080d1f}
@@ -146,7 +146,7 @@ details.more{margin-top:10px}details.more>summary{padding:12px;border:1px dashed
 <div class="app">
  <header id="top"></header><button id="update" hidden>New version ready. Tap to update.</button><div id="pChart"></div><div id="pSetups" hidden></div><div id="pActive" hidden></div><div id="pPredict" hidden></div><div id="pLiq" hidden></div><div id="pNews" hidden></div>
  <div id="mkts"></div><div class="mute" id="mktNote">Stock market hours, shown in India time. Holidays are not included. BTC trades all day, every day.</div>
- <div class="row between"><div class="row"><button id="wBTC">BTCUSDT</button><button id="wXAU">Gold XAUUSDT</button></div><div style="text-align:right"><div class="num" id="price">–</div><div class="num" id="chg"></div></div></div>
+ <div class="row between"><div class="row" style="flex-wrap:wrap;gap:6px"><button id="wBTC">BTCUSDT</button><button id="wXAU">Gold XAUUSDT</button><button id="wETH">ETH</button><button id="wSOL">SOL</button><button id="wDOGE">DOGE</button></div><div style="text-align:right"><div class="num" id="price">–</div><div class="num" id="chg"></div></div></div>
  <div class="mute" id="status">Connecting to Binance…</div><div id="banner" hidden></div><div id="enter" role="alertdialog" hidden></div>
  <section class="box" id="now"><div class="row between"><b>Right now</b><span class="mute">tap a line to open it</span></div>
   <button class="line" id="nNews"><span><b>Next big news</b><small id="nNewsWhen">–</small></span><b id="nNewsAct">–</b></button>
@@ -200,10 +200,10 @@ details.more{margin-top:10px}details.more>summary{padding:12px;border:1px dashed
 </script>
 <script>
 "use strict";
-const SYM={BTC:'BTCUSDT',XAU:'XAUUSDT'},TF=[['1m','1m'],['3m','3m'],['5m','5m'],['15m','15m'],['30m','30m'],['1h','1H'],['4h','4H'],['1d','1D']],FEE=0.0005,H=24;
+const COINS=['BTC','XAU','ETH','SOL','DOGE'],CN={BTC:'BTC',XAU:'Gold',ETH:'ETH',SOL:'SOL',DOGE:'DOGE'},SYM={BTC:'BTCUSDT',XAU:'XAUUSDT',ETH:'ETHUSDT',SOL:'SOLUSDT',DOGE:'DOGEUSDT'},TF=[['1m','1m'],['3m','3m'],['5m','5m'],['15m','15m'],['30m','30m'],['1h','1H'],['4h','4H'],['1d','1D']],FEE=0.0005,H=24;
 const REST='https://fapi.binance.com/fapi/v1/klines',WS='wss://fstream.binance.com/market/stream?streams=';
 const $=id=>document.getElementById(id);
-const usd=n=>'$'+n.toLocaleString('en-US',{minimumFractionDigits:n<10000?2:1,maximumFractionDigits:n<10000?2:1});
+const usd=n=>{const d=n<1?5:n<10?4:n<10000?2:1;return'$'+n.toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d})};
 const pct=n=>(n>=0?'+':'')+(n*100).toFixed(2)+'%';
 const when=t=>new Date(t).toLocaleString('en-IN',{timeZone:'Asia/Kolkata',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
 let store={levels:{BTC:[],XAU:[]},journal:[],alerts:[]};
@@ -329,7 +329,7 @@ function analyse(){
 }
 
 /* chart */
-const L=window.LightweightCharts,base={autoSize:true,layout:{background:{color:'#080d1f'},textColor:'#7f8bb0',fontSize:10},grid:{vertLines:{color:'rgba(148,163,210,.05)'},horzLines:{color:'rgba(148,163,210,.07)'}},rightPriceScale:{borderColor:'transparent',minimumWidth:40},timeScale:{borderColor:'transparent',timeVisible:true},crosshair:{mode:0},localization:{priceFormatter:p=>p.toFixed(p<10000?2:1)}};
+const L=window.LightweightCharts,base={autoSize:true,layout:{background:{color:'#080d1f'},textColor:'#7f8bb0',fontSize:10},grid:{vertLines:{color:'rgba(148,163,210,.05)'},horzLines:{color:'rgba(148,163,210,.07)'}},rightPriceScale:{borderColor:'transparent',minimumWidth:40},timeScale:{borderColor:'transparent',timeVisible:true},crosshair:{mode:0},localization:{priceFormatter:p=>p.toFixed(p<1?5:p<10?4:p<10000?2:1)}};
 const main=L.createChart($('main'),base),low=L.createChart($('sub'),base),T=t=>Math.floor(t/1000)+19800;
 const S={c:main.addCandlestickSeries({upColor:'#00d9a3',downColor:'#ff4d6d',wickUpColor:'#00d9a3',wickDownColor:'#ff4d6d',borderVisible:false}),vol:main.addHistogramSeries({priceScaleId:'v',priceFormat:{type:'volume'},lastValueVisible:false,priceLineVisible:false})};
 main.priceScale('v').applyOptions({scaleMargins:{top:.84,bottom:0}});
@@ -357,7 +357,7 @@ const lns=color=>main.addLineSeries({color,lineWidth:1,lastValueVisible:false,pr
 S.e20=lns('#f0b90b');S.e50=lns('#b07cff');S.bu=lns('#4a90e2');S.bl=lns('#4a90e2');S.vw=lns('#ff8a3d');
 const so=color=>({color,lineWidth:1,priceLineVisible:false}),P={h:low.addHistogramSeries(so('#848e9c')),a:low.addLineSeries(so('#b07cff')),b:low.addLineSeries(so('#f0b90b'))};
 let busy=false,lines=[];const sync=(x,y)=>x.timeScale().subscribeVisibleLogicalRangeChange(r=>{if(busy||!r)return;busy=true;y.timeScale().setVisibleLogicalRange(r);busy=false});sync(main,low);sync(low,main);
-main.subscribeClick(p=>{if(!draw||!p.point)return;const v=S.c.coordinateToPrice(p.point.y);if(v!=null){store.levels[a].push(v);save();paint()}});
+main.subscribeClick(p=>{if(!draw||!p.point)return;const v=S.c.coordinateToPrice(p.point.y);if(v!=null){(store.levels[a]=store.levels[a]||[]).push(v);save();paint()}});
 /* LIQ-REAL */
 /* Liquidations Binance has actually reported in the last 24h, grouped by price. The two largest groups. */
 function liqClusters(list,px,now){
@@ -391,7 +391,7 @@ function paint(){
  if(sub==='rsi'){P.h.setData([]);P.a.setData(ser(I.rsi,true));P.b.setData(ser(I.rsi.map(()=>50),true))}else{P.h.setData(I.hist.map((x,i)=>({time:t[i],value:x,color:x>=0?'#0ecb8188':'#f6465d88'})));P.a.setData(ser(I.macd,true));P.b.setData(ser(I.sig,true))}
  lines.forEach(l=>S.c.removePriceLine(l));lines=[];
  const pl=(price,color,title,style=2)=>(clean&&!/ENTRY|STOP|TP|Y-|MY LEVEL|above|below/.test(title))||lines.push(S.c.createPriceLine({price,color,title,lineStyle:style,lineWidth:1,axisLabelVisible:true}));
- store.levels[a].forEach(p=>pl(p,'#f0b90b','MY LEVEL',0));
+ (store.levels[a]=store.levels[a]||[]).forEach(p=>pl(p,'#f0b90b','MY LEVEL',0));
  liqLines();
  if(view==='ai'){[S.bu,S.bl,S.vw].forEach(q=>q.setData([]));S.e20.setData(ser(I.e20,true));S.e50.setData(ser(I.e50,true));S.e20.applyOptions({color:'#38d6ff'});S.e50.applyOptions({color:'#b07cff'});
   const o=A?.ai.o;S.c.setMarkers((A?A.ai.trades.slice(-8).concat(o?[o]:[]):[]).map(q=>({time:t[q.i],position:q.d>0?'belowBar':'aboveBar',shape:q.d>0?'arrowUp':'arrowDown',color:q.d>0?'#00d9a3':'#ff4d6d',text:q.d>0?'Buy':'Sell'})));
@@ -462,7 +462,7 @@ function fvgAll(g,Y,X,right){
   const up=z.d>0,rgb=up?'46,230,200':'255,107,138',h=Math.max(2,y2-y1);
   g.fillStyle=`rgba(${rgb},${isOpen?.2:.07})`;g.fillRect(x,y1,xe-x,h);g.strokeStyle=`rgba(${rgb},${isOpen?.75:.25})`;g.lineWidth=1;g.setLineDash(isOpen?[]:[3,3]);g.strokeRect(x+.5,y1+.5,xe-x-1,h-1);g.setLineDash([]);
   if(isOpen){const my=(y1+y2)/2;g.strokeStyle=`rgba(${rgb},.45)`;g.setLineDash([2,3]);g.beginPath();g.moveTo(x,my);g.lineTo(xe,my);g.stroke();g.setLineDash([]);
-   if(h>=9&&!lastY.some(v=>Math.abs(v-y1)<11)){lastY.push(y1);const t=`${up?'▲':'▼'} FVG ${Math.round(z.lo).toLocaleString('en-US')}–${Math.round(z.hi).toLocaleString('en-US')}`,tx=Math.max(4,x+4);g.lineWidth=3;g.strokeStyle=HALO();g.strokeText(t,tx,y1+9);g.fillStyle=`rgb(${rgb})`;g.fillText(t,tx,y1+9)}}};
+   if(h>=9&&!lastY.some(v=>Math.abs(v-y1)<11)){lastY.push(y1);const t=`${up?'▲':'▼'} FVG ${usd(z.lo)}–${usd(z.hi)}`,tx=Math.max(4,x+4);g.lineWidth=3;g.strokeStyle=HALO();g.strokeText(t,tx,y1+9);g.fillStyle=`rgb(${rgb})`;g.fillText(t,tx,y1+9)}}};
  filled.forEach(z=>draw(z,false));open.forEach(z=>draw(z,true));g.restore();
 }
 /* boxes, pattern lines and liquidation dots */
@@ -508,7 +508,7 @@ function header(){
  const d=D.at(-1);if(d){const c=px/d[1]-1;$('chg').textContent=pct(c)+' today';$('chg').className='num '+tone(c)}
 }
 function panels(){
- press($('wBTC'),a==='BTC');press($('wXAU'),a==='XAU');[...$('tfs').children].forEach(e=>press(e,e.dataset.tf===tf));[...$('inds').children].forEach(e=>press(e,on[e.textContent]));press($('tDraw'),draw);
+ COINS.forEach(k=>press($('w'+k),a===k));[...$('tfs').children].forEach(e=>press(e,e.dataset.tf===tf));[...$('inds').children].forEach(e=>press(e,on[e.textContent]));press($('tDraw'),draw);
  $('status').textContent=stale()?'○ NOT LIVE. Do not trade from this screen. '+(fail||'Waiting for Binance…'):`● Live · delay about ${lag} ms`;$('status').className=stale()?'down':'up';
  if(!A){$('action').textContent='–';return}
  const {e,n,done,f}=A,o=e.o,px=tick||C.at(-1)[4],score=f.reduce((s,v)=>s+v,0),last=e.trades.at(-1);
@@ -798,7 +798,7 @@ setInterval(infPanel,1000);
    breakout orders sit, then closing back. It is traded only in the same direction as the last 24 hours.
    Stop goes past the trap's tip, half off at 1x risk (stop to entry), the rest at 2x. Only closed candles decide. */
 const TRAP_KINDS={day:'Yesterday high/low',asia:'Asia range',swing:'Swing high/low',equal:'Equal highs/lows',round:'Round number'};
-const ROUND={BTC:500,XAU:25};
+const ROUND={BTC:500,XAU:25,ETH:50,SOL:2,DOGE:.01};
 function sniperRun(c,coin){
  const n=c.length,bar=n>1?c[1][0]-c[0][0]:1,atr=[],traps=[],open=new Map(),trades=[];
  let a=0,day=0,dh=-1e18,dl=1e18,pd=null,ah=-1e18,al=1e18;const piv=[];
@@ -1268,7 +1268,7 @@ const bxMarket=(k,side,quantity,extra={})=>bx('order.place',{symbol:SYM[k],side,
 const bxShut=(k,pos)=>bxMarket(k,+pos.positionAmt>0?'SELL':'BUY',Math.abs(+pos.positionAmt),{reduceOnly:'true'});
 /* Entry, then stop and target sized off the real fill. No stop means no position: it is closed again at once. */
 async function bxEnter(k,d,usdt,price,stopGap,tpGap){
- const[step,tick]=STEP[k],qty=bxQty(usdt,price,step),side=d>0?'BUY':'SELL',out=d>0?'SELL':'BUY';
+ if(!STEP[k])throw Error('Real orders are only set up for BTC and Gold.');const[step,tick]=STEP[k],qty=bxQty(usdt,price,step),side=d>0?'BUY':'SELL',out=d>0?'SELL':'BUY';
  if(!(qty>0))throw Error('Order size is too small for this coin');
  if(await bxPosition(k))throw Error('There is already an open position on this coin');
  const cid='gt'+Date.now();let o;
@@ -1394,7 +1394,7 @@ function myPnl(d,entry,px,lev,margin){
 }
 /* END-MY-PNL */
 /* MY TRADES: the block above the buttons, one card per coin you are in */
-const COIN={BTC:'BTC',XAU:'GOLD'},other={};
+const COIN={BTC:'BTC',XAU:'GOLD',ETH:'ETH',SOL:'SOL',DOGE:'DOGE'},other={};
 let choosing=false,editing=null,closing=null,boardKey='';
 const priceOf=k=>k===a?(stale()?null:tick):other[k]&&Date.now()-other[k].at<15000?other[k].p:null;
 const signed=(n,f)=>(n<0?'−':'+')+f(Math.abs(n));
@@ -1430,11 +1430,11 @@ function tradeCard(k,m){
  if(openRow!==k)return c;
  const grid=el('div',null,'tgrid');for(const [f,l] of [['entry','Entry'],['now','Now'],['stop','Stop'],['tp','Target']]){const g=cell(l,'–');g.querySelector('b').dataset.f=f;grid.append(g)}
  const sub=el('small');sub.dataset.f='sub';const note=el('small');note.dataset.f='note';c.append(grid,sub,note);
- if(m.live){const n=el('small');n.dataset.f='live';c.append(n);if(k!==a){const go=el('button',`Show ${COIN[k]} chart`,'wide');go.onclick=()=>$(k==='BTC'?'wBTC':'wXAU').click();c.append(go)}}
+ if(m.live){const n=el('small');n.dataset.f='live';c.append(n);if(k!==a){const go=el('button',`Show ${COIN[k]} chart`,'wide');go.onclick=()=>$('w'+k).click();c.append(go)}}
  else if(editing===k){const form=el('div',null,'tform'),box=(l,v)=>{const w=el('label',l),i=el('input');i.type='number';i.inputMode='decimal';i.value=v??'';w.append(i);form.append(w);return i};
   const e=box('My entry',m.entry),mg=box('Money in ($)',m.margin),lv=box('Leverage',m.lev||100),ok=el('button','Save','wide');ok.onclick=()=>editMine(k,+e.value,+mg.value,+lv.value);c.append(form,ok)}
  else{const ed=el('button',m.margin?'Edit':'Edit price, money, leverage','wide');ed.onclick=()=>{editing=k;drawBoard()};c.append(ed);
-  if(k!==a){const go=el('button',`Show ${COIN[k]} chart`,'wide');go.onclick=()=>$(k==='BTC'?'wBTC':'wXAU').click();c.append(go)}}
+  if(k!==a){const go=el('button',`Show ${COIN[k]} chart`,'wide');go.onclick=()=>$('w'+k).click();c.append(go)}}
  return c;
 }
 function drawBoard(){
@@ -1469,6 +1469,9 @@ async function otherPrice(){
    if(!told.has(key)&&alarm(hit==='TP1'?2:3,key,hit==='EXIT NOW'?'sell':'buy',`${COIN[k]} · ${hit==='TP1'?'BOOK PROFIT · HALF':hit==='TAKE PROFIT'?'BOOK PROFIT · ALL':hit}`,`Your ${m.d>0?'buy':'sell'} at ${usd(m.entry)}`,[`Price ${usd(px)}`],j.why||'TP1 reached. Take half and move the stop to your entry.'))told.add(key)}catch(e){}}
 }
 setInterval(otherPrice,2000);
+/* prices of every other coin in one request, so setups alerted on a coin that is not on screen are still watched */
+async function allPrices(){try{const r=await fetch('https://fapi.binance.com/fapi/v1/ticker/price',{cache:'no-store'});if(!r.ok)return;const L=await r.json();for(const k of COINS){if(k===a)continue;const x=L.find(q=>q.symbol===SYM[k]);if(x&&+x.price>0)other[k]={p:+x.price,at:Date.now()}}}catch(e){}}
+setInterval(allPrices,3000);setTimeout(allPrices,1500);
 function bindMineRow(){
  $('mIn').onclick=()=>{if(!tick||stale())return toast('Wait until it says Live.');choosing=true;drawBoard()};
  $('mOut').onclick=()=>{const act=makePlans().act,q=act.find(x=>x.name==='Mine')||act.find(x=>x.name===onChart?.name);if(q)iExited(q);else if(alertedNow()){delete store.alerted[PLAN_OF[view]+'|'+a];save();shown='';plansPanel();paint();toast('Alerted setup removed from the chart.')}else toast('No open trade is being tracked.')};
@@ -1538,7 +1541,7 @@ function safeTick(){
   if(x.name!=='Mine'&&view!=='mine'&&!muted(x.name)&&s!=null&&x.d*(tick-s)<=0&&x.d*(s-x.stop)>0&&x.d*(tick-x.stop)>0){const key=['safe',x.name,a,tf,x.time].join();if(!told.has(key)){told.add(key);$('banner').textContent=`${names[x.name]}: price reached the safe exit ${usd(s)}. Consider closing. Tap to close.`;$('banner').hidden=false;ring()}}}
 }
 setInterval(safeTick,1000);
-const VERSION='18.12-86';
+const VERSION='18.12-87';
 async function newer(){try{const r=await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'});if(!r.ok)return;const m=(await r.text()).match(/const VERSION='([^']+)'/);if(m&&m[1]!==VERSION)$('update').hidden=false}catch(e){}}
 $('update').onclick=()=>location.replace(location.pathname+'?v='+Date.now());
 setTimeout(newer,3000);setInterval(newer,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)newer()});
@@ -1799,7 +1802,7 @@ function cmdCard(x){
  const late=d*(px-x.entry)>.5*Math.abs(x.entry-(x.first??x.stop)),halfDone=x.t1==null&&x.stop===x.entry;
  const frac=Math.max(0,Math.min(1,(d*(px-near))/(d*(far-near)||1))),ef=Math.max(0,Math.min(1,(d*(x.entry-near))/(d*(far-near)||1)));
  const b=el('button',null,'otc '+(d>0?'buy':'sell'));
- const h=el('div',null,'h');h.append(el('span',d>0?'BUY':'SELL','pill'),el('span',`${x.name} · ${x.k==='XAU'?'Gold':'BTC'} · ${x.tfr}`,'who'),el('span',plusPct(pct),'pl '+(pct>=0?'up':'down')));
+ const h=el('div',null,'h');h.append(el('span',d>0?'BUY':'SELL','pill'),el('span',`${x.name} · ${CN[x.k]} · ${x.tfr}`,'who'),el('span',plusPct(pct),'pl '+(pct>=0?'up':'down')));
  const g=el('div',null,'g3');for(const[t,v]of[['Entry',usd(x.entry)],['Stop',usd(x.stop)],[halfDone?'Target':'Targets',(x.t1==null?'':usd(x.t1)+' / ')+usd(x.t2)]]){const c=el('div');c.append(el('small',t),el('b',v));g.append(c)}
  const bar=el('div',null,'bar'),m=el('u');m.style.left=(ef*100)+'%';const dot=el('i');dot.style.left=(frac*100)+'%';bar.append(m,dot);
  const say=halfDone?'Half already booked and stop moved to entry. Hold the rest for the final target.':late?'Price has run far from the entry. Do not join now. If you are already in, keep your stop.':pct<0?'Slightly against you. Keep the stop in place and wait.':'Near the entry and running fine. Stop in place.';
@@ -1832,14 +1835,14 @@ setInterval(cmdPanel,1500);
 /* Big-money watch, running all the time on its own connection, whatever chart is open.
    It reads real Binance futures trades: single trades above a size, buy vs sell volume, open interest, funding, long/short ratio, liquidations.
    It cannot see wallets, other exchanges or news. It alerts on two things: one-sided big orders, and a sudden fast move. */
-const WH_T={BTC:300000,XAU:150000},WH_SYM={BTC:'BTCUSDT',XAU:'XAUUSDT'},WH_MOVE={BTC:.5,XAU:.35},WH_STOP={BTC:.5,XAU:.4};
+const WH_T={BTC:300000,XAU:150000,ETH:200000,SOL:100000,DOGE:75000},WH_SYM=SYM,WH_MOVE={BTC:.5,XAU:.35,ETH:.8,SOL:1,DOGE:1.2},WH_STOP={BTC:.5,XAU:.4,ETH:.7,SOL:.9,DOGE:1};
 const mkW=()=>({big:[],px:[],vol:[],oi:null,fund:null,ls:null,tk:null});
-const WH={BTC:mkW(),XAU:mkW(),alerted:{},up:0};
+const WH={BTC:mkW(),XAU:mkW(),ETH:mkW(),SOL:mkW(),DOGE:mkW(),alerted:{},up:0};
 const whM=v=>'$'+(v>=1e6?(v/1e6).toFixed(2)+'M':Math.round(v/1e3)+'K');
 function whConnect(){
- let s;try{s=new WebSocket(WS+'btcusdt@aggTrade/xauusdt@aggTrade')}catch(e){return}
+ let s;try{s=new WebSocket(WS+COINS.map(k=>SYM[k].toLowerCase()+'@aggTrade').join('/'))}catch(e){return}
  s.onmessage=m=>{let d;try{d=JSON.parse(m.data).data}catch(e){return}if(!d||d.e!=='aggTrade')return;
-  const k=d.s==='BTCUSDT'?'BTC':'XAU',w=WH[k],p=+d.p,u=p*+d.q,buy=!d.m,t=d.T,sec=Math.floor(t/1e4);WH.up=Date.now();
+  const k=COINS.find(q=>SYM[q]===d.s),w=k&&WH[k];if(!w)return;const _x=0,p=+d.p,u=p*+d.q,buy=!d.m,t=d.T,sec=Math.floor(t/1e4);WH.up=Date.now();
   let b=w.vol.at(-1);if(!b||b.t!==sec){b={t:sec,b:0,s:0};w.vol.push(b);while(w.vol.length>130)w.vol.shift()}b[buy?'b':'s']+=u;
   const l=w.px.at(-1);if(!l||t-l.t>=1000){w.px.push({t,p});while(w.px.length&&w.px[0].t<t-12*6e4)w.px.shift()}else l.p=p;
   if(u>=WH_T[k]){w.big.push({t,p,u,buy});while(w.big.length>200)w.big.shift()}};
@@ -1847,7 +1850,7 @@ function whConnect(){
 }
 async function whPoll(){
  const get=u=>fetch('https://fapi.binance.com'+u,{cache:'no-store'}).then(r=>r.ok?r.json():null).catch(()=>null);
- for(const k of['BTC','XAU']){const y=WH_SYM[k],w=WH[k],[oi,pi,ls,tk]=await Promise.all([get(`/futures/data/openInterestHist?symbol=${y}&period=5m&limit=4`),get(`/fapi/v1/premiumIndex?symbol=${y}`),get(`/futures/data/globalLongShortAccountRatio?symbol=${y}&period=5m&limit=1`),get(`/futures/data/takerlongshortRatio?symbol=${y}&period=5m&limit=3`)]);
+ for(const k of COINS){const y=WH_SYM[k],w=WH[k],[oi,pi,ls,tk]=await Promise.all([get(`/futures/data/openInterestHist?symbol=${y}&period=5m&limit=4`),get(`/fapi/v1/premiumIndex?symbol=${y}`),get(`/futures/data/globalLongShortAccountRatio?symbol=${y}&period=5m&limit=1`),get(`/futures/data/takerlongshortRatio?symbol=${y}&period=5m&limit=3`)]);
   if(oi?.length>1){const f=+oi[0].sumOpenInterestValue,l=+oi.at(-1).sumOpenInterestValue;if(f>0)w.oi=(l-f)/f*100}
   if(pi?.lastFundingRate!=null)w.fund=+pi.lastFundingRate*100;
   if(ls?.[0])w.ls={r:+ls[0].longShortRatio,l:+ls[0].longAccount};
@@ -1865,7 +1868,7 @@ function whSig(k,min=5){
 }
 function whCheck(){
  if(Date.now()-WH.up>15e3)return;
- for(const k of['BTC','XAU']){const g=whSig(k,5);if(!g.p)continue;
+ for(const k of COINS){const g=whSig(k,5);if(!g.p)continue;
   let kind=null,d=0;
   if(Math.abs(g.move)>=WH_MOVE[k]){kind='move';d=Math.sign(g.move)}
   else if(Math.abs(g.bb-g.bs)>=4*WH_T[k]&&Math.abs(g.ib)>=.6&&Math.sign(g.ib)*g.move>=-.05){kind='whale';d=Math.sign(g.ib)}
@@ -1912,10 +1915,10 @@ whConnect();setInterval(whPoll,6e4);setTimeout(whPoll,2500);setInterval(whCheck,
 /* RANGE */
 /* Range watch: on 1h, 4h and 1d it looks for a range held by two valid trend lines, and tells you which way it broke.
    It reads the candles of both coins in the background (separate from the Levels terminal, which gives no alerts). */
-const RG={BTC:{},XAU:{}},RG_TF=['1h','4h','1d'];
+const RG=Object.fromEntries(COINS.map(k=>[k,{}])),RG_TF=['1h','4h','1d'];
 const rgRange=s=>s&&s.res&&s.sup&&s.res.now>s.sup.now?s:null;
 async function rgPoll(){
- for(const k of['BTC','XAU'])for(const t of RG_TF){
+ for(const k of COINS)for(const t of RG_TF){
   try{const r=await fetch(`https://fapi.binance.com/fapi/v1/klines?symbol=${SYM[k]}&interval=${t}&limit=400`,{cache:'no-store'});if(!r.ok)continue;
    const c=(await r.json()).map(x=>[+x[0],+x[1],+x[2],+x[3],+x[4],+x[5]]);if(c.length<80)continue;
    const done=c.slice(0,-1),s=study(done);RG[k][t]={s,time:done.at(-1)[0],px:c.at(-1)[4],atr:s?.atr};rgAlert(k,t)}catch(e){}}
@@ -1945,12 +1948,12 @@ setInterval(rgPoll,18e4);setTimeout(rgPoll,4000);
 /* Every trade that is open right now, on every terminal, both coins, 5m / 15m / 30m / 1h. Each is the open trade of that terminal's own replay of the past month. */
 const ACT_KINDS=[['core','★ Setup'],['claude','◆ Claude'],['snipe','🎯 Sniper'],['alpha','α Alpha'],['inf','∞ Infinity'],['mine','▤ Levels']],ACT_ID={core:'core',claude:'claude',snipe:'sniper',alpha:'alpha',inf:'inf',mine:'mine'},actPx={};
 let actShown='',actBusy=false;
-async function actPrices(){for(const k of['BTC','XAU']){try{const r=await fetch(`https://fapi.binance.com/fapi/v1/ticker/price?symbol=${SYM[k]}`,{cache:'no-store'});if(r.ok)actPx[k]=+(await r.json()).price}catch(e){}}}
+async function actPrices(){for(const k of COINS){try{const r=await fetch(`https://fapi.binance.com/fapi/v1/ticker/price?symbol=${SYM[k]}`,{cache:'no-store'});if(r.ok)actPx[k]=+(await r.json()).price}catch(e){}}}
 /* one check at a time, this coin first, so the phone stays smooth and a failure on one never blocks the rest */
 let actRun=false;
 async function actNext(){
  if(actRun)return;actRun=true;
- try{for(const k of[a,a==='BTC'?'XAU':'BTC'])for(const t of HIST_TF)for(const[kk]of ACT_KINDS){const id=ACT_ID[kk]+k+t;
+ try{for(const k of[a,...COINS.filter(q=>q!==a)])for(const t of HIST_TF)for(const[kk]of ACT_KINDS){const id=ACT_ID[kk]+k+t;
   if(hist[id]&&Date.now()-hist[id].got<3e5||Date.now()-(histBad[id]||0)<6e4)continue;
   try{hist[id]={...await Promise.race([histRun(ACT_ID[kk],k,t),new Promise((_,j)=>setTimeout(()=>j(Error('slow')),45e3))]),got:Date.now()}}catch(e){histBad[id]=Date.now()}
   actShown='';await new Promise(r=>setTimeout(r,30))}}
@@ -1958,7 +1961,7 @@ async function actNext(){
 }
 function activeList(){
  const out=[];let loaded=0,total=0,failed=0;
- for(const[kk]of ACT_KINDS)for(const k of['BTC','XAU'])for(const t of HIST_TF){total++;const id=ACT_ID[kk]+k+t,h=hist[id];if(!h){if(histBad[id]&&Date.now()-histBad[id]<6e4)failed++;continue}loaded++;
+ for(const[kk]of ACT_KINDS)for(const k of COINS)for(const t of HIST_TF){total++;const id=ACT_ID[kk]+k+t,h=hist[id];if(!h){if(histBad[id]&&Date.now()-histBad[id]<6e4)failed++;continue}loaded++;
   for(const o of h.opens||[]){const px=k===a&&tick&&!stale()?tick:actPx[k]??h.px;if(!px)continue;if(o.d*(px-o.stop)<=0||o.d*(px-o.t2)>=0)continue;out.push({...o,k,px})}}
  return{out:out.sort((x,y)=>y.at-x.at),loaded,total,failed};
 }
@@ -1974,7 +1977,7 @@ function combined(out,k){
  return{...res,d,win,px,entry,stop,first,t1,t2,bad,at:Math.max(...win.map(x=>x.at||0))};
 }
 function combCard(c){
- const name=c.k==='XAU'?'Gold':'BTC',box=el('div',null,'box');box.style.cssText='margin-top:10px;border-width:2px';
+ const name=CN[c.k],box=el('div',null,'box');box.style.cssText='margin-top:10px;border-width:2px';
  box.append(el('b',`🧭 Combined trade · ${name}`));
  const bar=el('div',`BUY votes: ${c.buy} · SELL votes: ${c.sell}`,'mute');bar.style.margin='4px 0';box.append(bar);
  if(!c.d){box.append(el('div',c.v.length?'No clear majority (needs at least 3 terminals on the same side, and more than the other side). Wait.':'No terminal has an open trade on this coin.','sm'));return box}
@@ -1992,7 +1995,7 @@ function activePanel(){
  kids[0].style.fontSize='15px';
  const hr=healthRows(),hq=hr.map(r=>r[1]).join();const per=HIST_TF.map(t=>t+': '+out.filter(x=>x.tfr===t).length).join(' · ');kids.push(el('p',loaded+failed<total?`Checking every terminal on 5m, 15m, 30m and 1h… ${loaded} of ${total} done${out.length?`, ${out.length} open so far`:''}.`:out.length?`${out.length} open now. Tap one to see it on its chart.`:'No trade is open on any terminal right now. The hunting line on each chart shows the next setup.','mute'));
  if(loaded+failed>=total)kids.push(el('p','Open by timeframe: '+per+'. Short charts (5m, 15m) close their trades within minutes to hours, so they are often empty.','mute'));
- for(const k of[a,a==='BTC'?'XAU':'BTC'])kids.push(combCard(combined(out,k)));
+ for(const k of COINS.filter(q=>q===a||out.some(x=>x.k===q)))kids.push(combCard(combined(out,k)));
  for(const[kk,label]of ACT_KINDS){const nm={core:'Core',claude:'Claude',snipe:'Sniper',alpha:'Alpha',inf:'Infinity',mine:'Levels'}[kk],mine=out.filter(x=>x.name===nm);const hd=el('b',`${label} (${mine.length})`);hd.style.cssText='display:block;margin-top:14px';kids.push(hd);if(!mine.length)kids.push(el('div','No open trade.','mute'));for(const x of mine)kids.push(cmdCard(x))}
  if(failed)kids.push(el('p',`${failed} checks could not load history from Binance and will retry.`,'down'));
  {const hb=el('div',null,'box');hb.style.marginTop='10px';hb.append(el('b',`Health · all terminals updated ${new Date(syncAt).toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Kolkata'})} IST, again every 15 minutes`));for(const[t,g,w]of hr){const r=el('div',null,'row between');r.style.fontSize='12px';r.append(el('span',t,'mute'),el('span',(g?'✓ ':'✗ ')+w,g?'up':'down'));hb.append(r)}kids.push(hb)}
@@ -2334,7 +2337,7 @@ function alertedAt(k,name){
  const id=name+'|'+k,r=store.alerted?.[id];if(!r)return null;
  let over=Date.now()-r.at>432e5||Object.entries(store.exits||{}).some(([key,t])=>key.startsWith([name,k,r.tfr,r.time].join())),why=null;
  const live=k===a?(tick&&!stale()?tick:null):(other[k]&&Date.now()-other[k].at<15e3?other[k].p:null);
- if(!over&&live){const tell=(tag,title,note,cls)=>{const key=['al',tag,id,r.time].join();if(told.has(key))return;if(!ringing||ringing.done)if(alarm(2,key,cls,title,`${k==='XAU'?'Gold':'BTC'} ${r.tfr} · ${r.name||name} ${r.d>0?'buy':'sell'} at ${usd(r.entry)}`,[`Price ${usd(live)}`,`${r.d*(live-r.entry)>=0?'Profit':'Loss'} ${plusPct(r.d*(live-r.entry)/r.entry*100)}`],note))told.add(key)};
+ if(!over&&live){const tell=(tag,title,note,cls)=>{const key=['al',tag,id,r.time].join();if(told.has(key))return;if(!ringing||ringing.done)if(alarm(2,key,cls,title,`${CN[k]} ${r.tfr} · ${r.name||name} ${r.d>0?'buy':'sell'} at ${usd(r.entry)}`,[`Price ${usd(live)}`,`${r.d*(live-r.entry)>=0?'Profit':'Loss'} ${plusPct(r.d*(live-r.entry)/r.entry*100)}`],note))told.add(key)};
   const bars=k===a?[...C.filter(c=>c[0]>=r.at),[0,0,live,live]]:[[0,0,live,live]];
   for(const[,,h,l]of bars){
    if(r.d>0?l<=r.stop:h>=r.stop){over=true;why=r.stop===r.entry?'be':'stop';break}
@@ -2355,11 +2358,11 @@ function alertedNow(){
 }
 function alertedLine(px){
  const name=PLAN_OF[view];if(!name||store.mine?.[a])return false;
- const other=a==='BTC'?'XAU':'BTC',k=alertedNow()?a:!alertedAt(a,name)&&alertedAt(other,name)?other:null;if(!k)return false;
+ const oc=COINS.find(c=>c!==a&&alertedAt(c,name)),k=alertedNow()?a:oc||null;if(!k)return false;
  const r=store.alerted[name+'|'+k],late=k===a&&r.d*(px-r.entry)>.5*Math.abs(r.entry-r.first),word=r.d>0?'BUY':'SELL',tn=TNAME[view]||name;
  $('planLine').classList.add('story');
  $('planLine').replaceChildren(el('b',late?`${tn} · ${word} setup running`:`🟢 ${word} NOW · ${tn}`,tone(r.d)),
-  el('span',`${k==='XAU'?'Gold':'BTC'} ${r.tfr} · Entry ${usd(r.entry)} · Stop ${usd(r.stop)} · TP ${r.t1==null?'':usd(r.t1)+' / '}${usd(r.t2)}`),
+  el('span',`${CN[k]} ${r.tfr} · Entry ${usd(r.entry)} · Stop ${usd(r.stop)} · TP ${r.t1==null?'':usd(r.t1)+' / '}${usd(r.t2)}`),
   el('span',late?'Price has already run from the entry. Do not join late.':`Alerted ${new Date(r.at).toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Kolkata'})} IST. Set the stop first.${k!==a||r.tfr!==tf?` Tap to open the ${r.tfr} chart.`:''}`));
  return k;
 }
@@ -2484,14 +2487,14 @@ let scanning=false,scanAt=null,scanBad=false;
 const inTrade=()=>Object.values(store.mine||{}).some(Boolean);
 function openSetup(k,tfr,name){
  silence();tf=tfr;view=name==='Claude'?'ai':name==='Core'?'core':name==='Sniper'?'snipe':name==='Alpha'?'alpha':name==='Infinity'?'inf':'mine';picked=name;
- if(k!==a)$(k==='BTC'?'wBTC':'wXAU').click();else load();
+ if(k!==a)$('w'+k).click();else load();
  tab('Chart');
 }
 function scanNote(){
- $('scanNote').textContent=!scanAt?'Searching BTC and Gold for the next setup…':`${scanBad?'Some data did not load. ':''}Searching BTC and Gold on 5m, 15m, 30m and 1h · last check ${new Date(scanAt).toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'})} · you get an alert when a setup is ready.`;
+ $('scanNote').textContent=!scanAt?'Searching BTC and Gold for the next setup…':`${scanBad?'Some data did not load. ':''}Searching BTC, Gold, ETH, SOL and DOGE on 5m, 15m, 30m and 1h · last check ${new Date(scanAt).toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'})} · you get an alert when a setup is ready.`;
 }
 async function scanTraps(){
- for(const k of ['BTC','XAU'])for(const tfr of SNIPE_TF){
+ for(const k of COINS)for(const tfr of SNIPE_TF){
   try{
    const d=await sniperLoad(k,tfr),ok=armedSet(d),last=d.c.length-1;
    for(const q of d.run.trades){
@@ -2500,7 +2503,7 @@ async function scanTraps(){
     const key=['Sniper',k,tfr,d.c[last][0]].join();if(told.has(key)||ringing&&!ringing.done)continue;
     const soon=upcoming(Date.now())[0];if(soon&&soon.t-Date.now()<=QUIET){told.add(key);continue}
     const go=el('button','📈 Open 🎯 Sniper terminal');go.id='eOpen';go.onclick=()=>openSetup(k,tfr,'Sniper');
-    if(alarm(1,key,q.d>0?'buy':'sell',`🎯 ${q.kind?'TRAP SPRUNG':'SNIPER SIGNAL'} · ${q.d>0?'BUY':'SELL'}`,`${k==='XAU'?'Gold':'BTC'} · ${tfr} · ${q.key2}`,[`Entry ${usd(q.entry)}`,`Stop ${usd(q.stop)}`,`${q.t1==null?'Target':'TP1 '+usd(q.t1)+' · TP2'} ${usd(q.t2)}`],
+    if(alarm(1,key,q.d>0?'buy':'sell',`🎯 ${q.kind?'TRAP SPRUNG':'SNIPER SIGNAL'} · ${q.d>0?'BUY':'SELL'}`,`${CN[k]} · ${tfr} · ${q.key2}`,[`Entry ${usd(q.entry)}`,`Stop ${usd(q.stop)}`,`${q.t1==null?'Target':'TP1 '+usd(q.t1)+' · TP2'} ${usd(q.t2)}`],
      (stopped()?'You have 2 losses today. Skipping this is fine. ':'')+(q.R/q.entry>.006?'At 100x you would be liquidated before this stop. Use 10x or less.':'A rule signal, not a sure win. Set the stop first.'),go)){markTerm('Sniper');told.add(key)}
    }
   }catch(e){}
@@ -2508,7 +2511,7 @@ async function scanTraps(){
 }
 async function scan(){
  if(scanning)return;if(!$('scanNote'))return;scanning=true;let bad=false,live=false,got=0;
- for(const k of ['BTC','XAU'])for(const tfr of SCAN_TF){
+ for(const k of COINS)for(const tfr of SCAN_TF){
   try{
    const c=await klines(SYM[k],tfr,1500);if(c.length<220)continue;got++;
    const list=scanSetups(c).filter(q=>q.name!=='Levels'||tfr==='30m'||tfr==='1h');
@@ -2519,7 +2522,7 @@ async function scan(){
     if(soon&&soon.t-Date.now()<=QUIET){told.add(key);$('banner').textContent=`${names[q.name]} signalled on ${k} ${tfr}, but ${soon.name} is close. Do not enter. Tap to close.`;$('banner').hidden=false;continue}
     remember(k,tfr,q);const go=el('button',`📈 Open ${TERM[q.name][0]} terminal`);go.id='eOpen';go.onclick=()=>openSetup(k,tfr,q.name);
     const far=Math.abs(q.entry-q.stop)/q.entry>.006;
-    if(alarm(1,key,q.d>0?'buy':'sell',`SETUP READY · ${q.d>0?'BUY':'SELL'}`,`${k==='XAU'?'Gold':'BTC'} · ${tfr} · ${names[q.name]}`,[`Entry ${usd(q.entry)}`,`Stop ${usd(q.stop)}`,`${q.t1==null?'Target':'TP1 '+usd(q.t1)+' · TP2'} ${usd(q.t2)}`],
+    if(alarm(1,key,q.d>0?'buy':'sell',`SETUP READY · ${q.d>0?'BUY':'SELL'}`,`${CN[k]} · ${tfr} · ${names[q.name]}`,[`Entry ${usd(q.entry)}`,`Stop ${usd(q.stop)}`,`${q.t1==null?'Target':'TP1 '+usd(q.t1)+' · TP2'} ${usd(q.t2)}`],
      (stopped()?'You have 2 losses today. Skipping this is fine. ':'')+(far?'At 100x you would be liquidated before this stop. Use 10x or less.':'A rule signal, not a sure win. Set the stop first.'),go)){markTerm(q.name);told.add(key);ringing.scan=true;ringing.from=k+tfr}
    }
   }catch(e){bad=true}
@@ -2641,7 +2644,7 @@ function tab(name){
  scrollTo(0,0);if(name==='Chart')show(view);if(name==='Active')activePanel();if(name==='Predict'){prShown='';prPanel()}if(name==='Liq')requestAnimationFrame(()=>{heat();bookPanel()});
 }
 for(const k in PAGES)$('b'+k).onclick=()=>tab(k);
-$('planLine').onclick=()=>{const n=PLAN_OF[view];if(n&&!store.mine?.[a])for(const k of [a,a==='BTC'?'XAU':'BTC']){const r=alertedAt(k,n);if(r&&(k!==a||r.tfr!==tf))return openSetup(k,r.tfr,n)}tab('Setups')};
+$('planLine').onclick=()=>{const n=PLAN_OF[view];if(n&&!store.mine?.[a])for(const k of [a,...COINS.filter(q=>q!==a)]){const r=alertedAt(k,n);if(r&&(k!==a||r.tfr!==tf))return openSetup(k,r.tfr,n)}tab('Setups')};
 bindMineRow();
 bxPanel();
 /* The hunting line: always looking for the next setup, even while a trade is open. The box above it is the trade itself. */
@@ -2770,13 +2773,13 @@ for(const[id,v]of[['vTV','tv'],['vMine','mine'],['vCore','core'],['vAI','ai'],['
 async function load(){$('banner').hidden=true;onChart=null;if(newsSeen)newsWidgets();K=null;mkt={};book=null;$('cRec').textContent=$('record').textContent='';setTimeout(depth,300);setTimeout(()=>market().then(liqPanel),1500);autoFit();tvDraw();
  const g=++gen;if(ws){ws.close();ws=null}C=[];D=[];HR=[];HT={W:[],M:[],H4:[]};M={};A=null;tick=null;fail='';flow=[];lastMsg=0;$('price').textContent='–';$('chg').textContent='';
  S.c.setData([]);S.c.setMarkers([]);[S.vol,S.e20,S.e50,S.bu,S.bl,S.vw,P.h,P.a,P.b].forEach(s=>s.setData([]));lines.forEach(l=>S.c.removePriceLine(l));lines=[];panels();
- try{const sym=SYM[a],extra=(i,n)=>klines(sym,i,n).catch(()=>[]);const [c,d,h,h4,w,mo]=await Promise.all([klines(sym,tf,1500),klines(sym,'1d',120),klines(sym,'1h',500),extra('4h',200),extra('1w',60),extra('1M',36)]);if(g!==gen)return;C=c;D=d;HR=h;HT={H4:h4,W:w,M:mo};analyse();paint();header();main.timeScale().setVisibleLogicalRange(range());setTimeout(()=>{if(g===gen)main.timeScale().setVisibleLogicalRange(range())},400);connect(g);higher(g)}
+ try{const sym=SYM[a],extra=(i,n)=>klines(sym,i,n).catch(()=>[]);const [c,d,h,h4,w,mo]=await Promise.all([klines(sym,tf,1500),klines(sym,'1d',120),klines(sym,'1h',500),extra('4h',200),extra('1w',60),extra('1M',36)]);if(g!==gen)return;C=c;D=d;HR=h;HT={H4:h4,W:w,M:mo};{const q=c.at(-1)?.[4]||1,pr=q<1?5:q<10?4:q<1000?3:2;S.c.applyOptions({priceFormat:{type:'price',precision:pr,minMove:Math.pow(10,-pr)}})}analyse();paint();header();main.timeScale().setVisibleLogicalRange(range());setTimeout(()=>{if(g===gen)main.timeScale().setVisibleLogicalRange(range())},400);connect(g);higher(g)}
  catch(e){if(g!==gen)return;fail='Could not load Binance data ('+e.message+'). If this is a file preview, open the page in Safari or Chrome instead. Retrying every 10 seconds.';panels();setTimeout(()=>{if(g===gen)load()},10000)}
 }
 async function higher(g){for(const [i] of TF){try{const c=await klines(SYM[a],i,200);if(g!==gen)return;M[i]=c;if(i==='1d')D=c.slice(-120)}catch(e){}}panels()}
 TF.forEach(([v,l])=>{const e=el('button',l);e.dataset.tf=v;e.onclick=()=>{tf=v;load()};$('tfs').append(e)});
 Object.keys(on).forEach(k=>{const e=el('button',k);e.onclick=()=>{on[k]=!on[k];paint();panels()};$('inds').append(e)});
-for(const k of ['BTC','XAU'])$('w'+k).onclick=()=>{a=k;load()};
+for(const k of COINS)$('w'+k).onclick=()=>{a=k;load()};
 $('subBtn').onclick=()=>{sub=sub==='rsi'?'macd':'rsi';$('subBtn').textContent='Lower panel: '+sub.toUpperCase();paint()};
 $('tDraw').onclick=()=>{draw=!draw;panels()};$('clear').onclick=()=>{store.levels[a]=[];save();paint()};$('fit').onclick=()=>autoFit()||main.timeScale().setVisibleLogicalRange(range());
 $('cap').oninput=$('risk').oninput=panels;
