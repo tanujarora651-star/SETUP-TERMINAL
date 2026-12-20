@@ -1498,7 +1498,7 @@ function safeTick(){
   if(x.name!=='Mine'&&view!=='mine'&&!muted(x.name)&&s!=null&&x.d*(tick-s)<=0&&x.d*(s-x.stop)>0&&x.d*(tick-x.stop)>0){const key=['safe',x.name,a,tf,x.time].join();if(!told.has(key)){told.add(key);$('banner').textContent=`${names[x.name]}: price reached the safe exit ${usd(s)}. Consider closing. Tap to close.`;$('banner').hidden=false;ring()}}}
 }
 setInterval(safeTick,1000);
-const VERSION='18.12-77';
+const VERSION='18.12-78';
 async function newer(){try{const r=await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'});if(!r.ok)return;const m=(await r.text()).match(/const VERSION='([^']+)'/);if(m&&m[1]!==VERSION)$('update').hidden=false}catch(e){}}
 $('update').onclick=()=>location.replace(location.pathname+'?v='+Date.now());
 setTimeout(newer,3000);setInterval(newer,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)newer()});
@@ -1939,8 +1939,8 @@ async function prLoad(k){
  const out={k,d,w,at:Date.now()};
  const [pi,oi,ls,fg,nw]=await Promise.all([prGet(`https://fapi.binance.com/fapi/v1/premiumIndex?symbol=${y}`),prGet(`https://fapi.binance.com/futures/data/openInterestHist?symbol=${y}&period=1d&limit=30`),prGet(`https://fapi.binance.com/futures/data/globalLongShortAccountRatio?symbol=${y}&period=1d&limit=7`),
   k==='BTC'?prGet('https://api.alternative.me/fng/?limit=30'):null,k==='BTC'?prGet('https://min-api.cryptocompare.com/data/v2/news/?lang=EN&categories=BTC'):null]);
- out.fund=pi?+pi.lastFundingRate*100:null;
- out.oi=oi?.length>1?(+oi.at(-1).sumOpenInterestValue-+oi[0].sumOpenInterestValue)/+oi[0].sumOpenInterestValue*100:null;
+ out.fund=pi&&isFinite(+pi.lastFundingRate)?+pi.lastFundingRate*100:null;
+ out.oi=oi?.length>1&&isFinite(+oi[0].sumOpenInterestValue)?(+oi.at(-1).sumOpenInterestValue-+oi[0].sumOpenInterestValue)/+oi[0].sumOpenInterestValue*100:null;
  out.ls=ls?.length?ls.reduce((q,x)=>q+ +x.longAccount,0)/ls.length:null;
  out.fg=fg?.data?.length?{now:+fg.data[0].value,cls:fg.data[0].value_classification,avg:fg.data.reduce((q,x)=>q+ +x.value,0)/fg.data.length}:null;
  if(nw?.Data?.length){let sc=0,n=0;const heads=[];for(const x of nw.Data.slice(0,30)){const t=(x.title||'').toLowerCase();let v=0;for(const q of POS)if(t.includes(q)){v++}for(const q of NEG)if(t.includes(q)){v--}if(v){sc+=Math.sign(v);n++}if(heads.length<4)heads.push(x.title)}out.news={score:sc,n,heads}}
@@ -1972,7 +1972,7 @@ function prPanel(){
  const k=a,o=PR[k];
  if((!o||Date.now()-o.at>9e5)&&!prBusy){prBusy=true;prLoad(k).then(r=>{PR[k]=r;prShown=''}).catch(()=>{prShown='err'}).finally(()=>{prBusy=false})}
  if(!o){const t=prShown==='err'?'Could not load the history. It will retry.':'Reading trend, positioning, sentiment and news…';if(prShown!==t){prShown=t;box.replaceChildren(el('b','🔮 Prediction'),el('p',t,'mute'))}return}
- const key=k+o.at+(page==='Predict');if(key===prShown)return;prShown=key;
+ const key=k+o.at+(ALT.rows?ALT.at:ALT.err?'e':'-');if(key===prShown)return;prShown=key;
  const v=prRead(o),r=(x,y,c)=>{const e=el('div',null,'row between');e.style.fontSize='12.5px';e.append(el('span',x,'mute'),el('b',y,c));return e},kids=[];
  const h=el('b','🔮 Long-term outlook · '+(k==='BTC'?'BTC':'Gold'));h.style.fontSize='15px';kids.push(h);
  const big=el('div',v.lean[0],v.lean[1]);big.style.cssText='font-size:20px;font-weight:800;margin:6px 0 2px';kids.push(big,el('p',`Score ${v.pct>=0?'+':''}${v.pct.toFixed(0)} out of 100. Updated ${new Date(o.at).toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Kolkata'})} IST, refreshes every 15 minutes.`,'mute'));
@@ -1984,10 +1984,52 @@ function prPanel(){
  for(const x of v.rows){const rr=el('div');rr.style.cssText='margin-top:6px;font-size:12.5px';const t=el('div',null,'row between');t.append(el('b',x.name),el('b',x.s>0?'▲ bullish':x.s<0?'▼ bearish':'● neutral',x.s>0?'up':x.s<0?'down':'mute'));rr.append(t,el('div',x.txt,'mute'));rb.append(rr)}kids.push(rb);
  if(o.news?.heads?.length){const nb=el('div',null,'box');nb.style.marginTop='8px';nb.append(el('b','Latest BTC headlines'));for(const t of o.news.heads){const p=el('div',t,'mute');p.style.cssText='font-size:12px;margin-top:4px';nb.append(p)}kids.push(nb)}
  kids.push(el('p',k==='XAU'?'Gold here is the Binance XAUUSDT contract. Fear and greed and headlines are only read for BTC, so Gold uses trend, momentum, positioning and events.':'Nobody can predict price over months. This is a weighted reading of today\'s evidence, not a promise. Do not size a 100x trade from it.','mute'));
- box.replaceChildren(...kids);
+ kids.push(altBox());box.replaceChildren(...kids);
 }
 let prShown='';setInterval(prPanel,2500);
 /* END-PREDICT */
+/* ALTS */
+/* Spot-holding ranking of liquid altcoins against BTC: trend, strength versus BTC, momentum, drawdown, volatility and liquidity. */
+const ALTS=['ETH','BNB','SOL','XRP','ADA','DOGE','TRX','AVAX','LINK','DOT','LTC','BCH','SUI','NEAR','APT','ARB','OP','ATOM','UNI','AAVE','INJ','HBAR','XLM','ETC','TON'];
+let ALT={at:0,rows:null,busy:false,err:false};
+async function altLoad(){
+ if(ALT.busy)return;ALT.busy=true;
+ try{
+  const get=async s=>{const r=await fetch(`https://api.binance.com/api/v3/klines?symbol=${s}USDT&interval=1d&limit=400`,{cache:'no-store'});if(!r.ok)return null;return(await r.json()).map(x=>[+x[0],+x[1],+x[2],+x[3],+x[4],+x[5],+x[7]])};
+  const btc=await get('BTC');if(!btc||btc.length<250)throw Error('btc');const rows=[];
+  for(let i=0;i<ALTS.length;i+=5){const part=await Promise.all(ALTS.slice(i,i+5).map(async s=>{try{return[s,await get(s)]}catch(e){return[s,null]}}));
+   for(const[s,d]of part){if(!d||d.length<250)continue;rows.push(altScore(s,d,btc))}}
+  rows.sort((x,y)=>y.score-x.score);ALT={at:Date.now(),rows,busy:false,err:false}
+ }catch(e){ALT.busy=false;ALT.err=true;ALT.at=Date.now()-6e5}
+}
+function altScore(s,d,btc){
+ const cl=d.map(x=>x[4]),n=cl.length-1,px=cl[n],e50=ema(cl,50)[n],e200=ema(cl,200)[n],R=rsi(cl)[n],ret=b=>(px/cl[n-b]-1)*100,bc=btc.map(x=>x[4]),bn=bc.length-1,bret=b=>(bc[bn]/bc[bn-b]-1)*100;
+ const hi=Math.max(...d.slice(-365).map(x=>x[2])),dd=(px/hi-1)*100,rs90=ret(90)-bret(90),rs30=ret(30)-bret(30),vol=d.slice(-8,-1).reduce((q,x)=>q+x[6],0)/7;
+ const lr=cl.slice(-61).map((v,i,a)=>i?Math.log(v/a[i-1]):0).slice(1),m=lr.reduce((q,v)=>q+v,0)/lr.length,sd=Math.sqrt(lr.reduce((q,v)=>q+(v-m)**2,0)/lr.length)*100;
+ let sc=0;const why=[];
+ if(px>e200){sc+=25;why.push('above 200-day')}else{sc-=20;why.push('below 200-day')}
+ if(px>e50){sc+=10}else sc-=8;
+ sc+=Math.max(-20,Math.min(20,rs90/2));if(rs90>5)why.push(`beats BTC by ${rs90.toFixed(0)}% (90d)`);else if(rs90<-5)why.push(`lags BTC by ${(-rs90).toFixed(0)}% (90d)`);
+ sc+=Math.max(-10,Math.min(10,rs30/2));
+ if(R>78){sc-=12;why.push('overheated, RSI '+R.toFixed(0))}else if(R<30){sc+=5;why.push('oversold')}
+ if(dd<-60){sc-=6;why.push(`${dd.toFixed(0)}% below its 1-year high`)}
+ if(vol<5e6){sc-=15;why.push('thin trading')}
+ sc-=Math.max(0,sd-4)*2.5;if(sd>6)why.push('very volatile');
+ return{s,px,score:Math.round(sc),r30:ret(30),r90:ret(90),rs90,dd,rsi:R,sd,vol,why,above:px>e200};
+}
+function altBox(){
+ const b=el('div',null,'box');b.style.marginTop='12px';const h=el('b','🪙 Altcoins for spot holding');h.style.fontSize='15px';b.append(h);
+ if(!ALT.rows){b.append(el('p',ALT.err?'Could not load altcoin history. It will retry.':'Ranking 25 altcoins against BTC… this takes a few seconds.','mute'));return b}
+ const good=ALT.rows.filter(x=>x.score>=20&&x.above).slice(0,6),weak=ALT.rows.slice(-4).filter(x=>x.score<0),row=(x,i)=>{const r=el('div');r.style.cssText='margin-top:8px;font-size:12.5px';const t=el('div',null,'row between');t.append(el('b',`${i!=null?i+1+'. ':''}${x.s} · $${x.px<1?x.px.toPrecision(3):x.px.toLocaleString('en-US',{maximumFractionDigits:2})}`),el('b',`score ${x.score}`,x.score>=20?'up':x.score<0?'down':'mute'));
+  r.append(t,el('div',`30d ${plusPct(x.r30)} · 90d ${plusPct(x.r90)} · ${x.why.slice(0,3).join(' · ')}`,'mute'));return r};
+ b.append(el('p',good.length?`Strongest ${good.length} right now (uptrend, ahead of BTC, not overheated):`:'None of the 25 coins passes the trend test right now. Cash or BTC is the safer place to wait.','mute'));
+ good.forEach((x,i)=>b.append(row(x,i)));
+ if(weak.length){b.append(el('p','Weakest, avoid for now:','mute'));weak.forEach(x=>b.append(row(x)))}
+ b.append(el('p',`Ranked ${new Date(ALT.at).toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Kolkata'})} IST from daily candles of 25 liquid coins. Altcoins usually fall further than BTC in a down market, and many never recover their old highs. If you hold spot, buy in several parts over weeks, keep each coin small, and size as money you can leave for years. This is a ranking of trend and strength, not advice.`,'mute'));
+ return b;
+}
+setInterval(()=>{if(page==='Predict'&&Date.now()-ALT.at>18e5&&!ALT.busy)altLoad().then(()=>{prShown=''})},3000);
+/* END-ALTS */
 /* NEXT-ZONE */
 /* While you have no trade: where the next entry is likely on this terminal. Reaching the zone is a heads-up,
    the entry itself is still the terminal's signal. */
