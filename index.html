@@ -1498,7 +1498,7 @@ function safeTick(){
   if(x.name!=='Mine'&&view!=='mine'&&!muted(x.name)&&s!=null&&x.d*(tick-s)<=0&&x.d*(s-x.stop)>0&&x.d*(tick-x.stop)>0){const key=['safe',x.name,a,tf,x.time].join();if(!told.has(key)){told.add(key);$('banner').textContent=`${names[x.name]}: price reached the safe exit ${usd(s)}. Consider closing. Tap to close.`;$('banner').hidden=false;ring()}}}
 }
 setInterval(safeTick,1000);
-const VERSION='18.12-78';
+const VERSION='18.12-79';
 async function newer(){try{const r=await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'});if(!r.ok)return;const m=(await r.text()).match(/const VERSION='([^']+)'/);if(m&&m[1]!==VERSION)$('update').hidden=false}catch(e){}}
 $('update').onclick=()=>location.replace(location.pathname+'?v='+Date.now());
 setTimeout(newer,3000);setInterval(newer,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)newer()});
@@ -1972,7 +1972,7 @@ function prPanel(){
  const k=a,o=PR[k];
  if((!o||Date.now()-o.at>9e5)&&!prBusy){prBusy=true;prLoad(k).then(r=>{PR[k]=r;prShown=''}).catch(()=>{prShown='err'}).finally(()=>{prBusy=false})}
  if(!o){const t=prShown==='err'?'Could not load the history. It will retry.':'Reading trend, positioning, sentiment and news…';if(prShown!==t){prShown=t;box.replaceChildren(el('b','🔮 Prediction'),el('p',t,'mute'))}return}
- const key=k+o.at+(ALT.rows?ALT.at:ALT.err?'e':'-');if(key===prShown)return;prShown=key;
+ const key=k+o.at+(ALT.rows?ALT.at:ALT.err?'e':'-')+(MOON.rows?MOON.at:MOON.err?'e':'-');if(key===prShown)return;prShown=key;
  const v=prRead(o),r=(x,y,c)=>{const e=el('div',null,'row between');e.style.fontSize='12.5px';e.append(el('span',x,'mute'),el('b',y,c));return e},kids=[];
  const h=el('b','🔮 Long-term outlook · '+(k==='BTC'?'BTC':'Gold'));h.style.fontSize='15px';kids.push(h);
  const big=el('div',v.lean[0],v.lean[1]);big.style.cssText='font-size:20px;font-weight:800;margin:6px 0 2px';kids.push(big,el('p',`Score ${v.pct>=0?'+':''}${v.pct.toFixed(0)} out of 100. Updated ${new Date(o.at).toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Kolkata'})} IST, refreshes every 15 minutes.`,'mute'));
@@ -1984,7 +1984,7 @@ function prPanel(){
  for(const x of v.rows){const rr=el('div');rr.style.cssText='margin-top:6px;font-size:12.5px';const t=el('div',null,'row between');t.append(el('b',x.name),el('b',x.s>0?'▲ bullish':x.s<0?'▼ bearish':'● neutral',x.s>0?'up':x.s<0?'down':'mute'));rr.append(t,el('div',x.txt,'mute'));rb.append(rr)}kids.push(rb);
  if(o.news?.heads?.length){const nb=el('div',null,'box');nb.style.marginTop='8px';nb.append(el('b','Latest BTC headlines'));for(const t of o.news.heads){const p=el('div',t,'mute');p.style.cssText='font-size:12px;margin-top:4px';nb.append(p)}kids.push(nb)}
  kids.push(el('p',k==='XAU'?'Gold here is the Binance XAUUSDT contract. Fear and greed and headlines are only read for BTC, so Gold uses trend, momentum, positioning and events.':'Nobody can predict price over months. This is a weighted reading of today\'s evidence, not a promise. Do not size a 100x trade from it.','mute'));
- kids.push(altBox());box.replaceChildren(...kids);
+ kids.push(altBox(),moonBox());box.replaceChildren(...kids);
 }
 let prShown='';setInterval(prPanel,2500);
 /* END-PREDICT */
@@ -2030,6 +2030,51 @@ function altBox(){
 }
 setInterval(()=>{if(page==='Predict'&&Date.now()-ALT.at>18e5&&!ALT.busy)altLoad().then(()=>{prShown=''})},3000);
 /* END-ALTS */
+/* MOON */
+/* Moonshot hunt: coins and meme coins that are moving on real volume today, plus what CoinGecko says is trending. It finds heat, not guaranteed winners. */
+const MEMES=new Set(['DOGE','SHIB','PEPE','BONK','WIF','FLOKI','BOME','MEME','NEIRO','PNUT','ACT','GOAT','MOODENG','TURBO','POPCAT','BRETT','MEW','DOGS','CATI','HMSTR','PENGU','TRUMP','FARTCOIN','SPX','MOG','1000SATS','1000CAT','CHILLGUY','AIXBT','PEOPLE','LUNC','BABYDOGE','1MBABYDOGE','VINE','USUAL','TST','BANANAS31']);
+let MOON={at:0,rows:null,trend:null,busy:false,err:false};
+async function moonLoad(){
+ if(MOON.busy)return;MOON.busy=true;
+ try{
+  const r=await fetch('https://api.binance.com/api/v3/ticker/24hr',{cache:'no-store'});if(!r.ok)throw Error('t');
+  const all=(await r.json()).filter(x=>/USDT$/.test(x.symbol)&&!/(UP|DOWN|BULL|BEAR)USDT$/.test(x.symbol)&&+x.quoteVolume>=2e6&&+x.lastPrice>0).map(x=>({s:x.symbol.replace(/USDT$/,''),px:+x.lastPrice,ch:+x.priceChangePercent,vol:+x.quoteVolume}));
+  const stable=new Set(['USDC','FDUSD','TUSD','USDP','DAI','EUR','TRY','BRL','AEUR','USD1','XUSD','RLUSD']);
+  const pool=all.filter(x=>!stable.has(x.s));
+  const pick=new Map();for(const x of[...pool].sort((a,b)=>b.ch-a.ch).slice(0,14))pick.set(x.s,x);for(const x of pool.filter(x=>MEMES.has(x.s)).sort((a,b)=>b.vol-a.vol).slice(0,10))pick.set(x.s,x);
+  const rows=[];const list=[...pick.values()];
+  for(let i=0;i<list.length;i+=6){const part=await Promise.all(list.slice(i,i+6).map(async x=>{try{const k=await fetch(`https://api.binance.com/api/v3/klines?symbol=${x.s}USDT&interval=1d&limit=60`,{cache:'no-store'});if(!k.ok)return null;const d=(await k.json()).map(v=>[+v[0],+v[1],+v[2],+v[3],+v[4],+v[7]]);return d.length>=8?moonScore(x,d):null}catch(e){return null}}));for(const q of part)if(q)rows.push(q)}
+  rows.sort((a,b)=>b.heat-a.heat);
+  let trend=null;try{const t=await fetch('https://api.coingecko.com/api/v3/search/trending');if(t.ok)trend=(await t.json()).coins.slice(0,7).map(c=>({n:c.item.name,s:c.item.symbol,rank:c.item.market_cap_rank,ch:c.item.data?.price_change_percentage_24h?.usd}))}catch(e){}
+  MOON={at:Date.now(),rows,trend,busy:false,err:false}
+ }catch(e){MOON.busy=false;MOON.err=true;MOON.at=Date.now()-15e5}
+}
+function moonScore(x,d){
+ const n=d.length-1,cl=d.map(v=>v[4]),px=cl[n],c7=n>=7?(px/cl[n-7]-1)*100:null,v20=d.slice(Math.max(0,n-21),n-1).reduce((q,v)=>q+v[5],0)/Math.max(1,Math.min(20,n-1)),surge=v20>0?d[n][5]/v20:1,hi=Math.max(...d.map(v=>v[2])),lo=Math.min(...d.map(v=>v[3])),dd=(px/hi-1)*100,up=(px/lo-1)*100,isNew=d.length<58;
+ let heat=Math.min(surge,8)*8+Math.min(x.ch,40)*.6;const tags=[];
+ if(surge>=2)tags.push(`volume ${surge.toFixed(1)}x normal`);
+ if(c7!=null&&c7>150){heat-=30;tags.push('already up '+c7.toFixed(0)+'% in 7d: late, chasing')}else if(c7!=null&&c7>=15&&c7<=80){heat+=12;tags.push('early move, +'+c7.toFixed(0)+'% in 7d')}
+ if(up>400){heat-=15;tags.push('up '+up.toFixed(0)+'% from 60d low')}
+ if(isNew){heat-=10;tags.push('new listing, little history')}
+ if(x.vol<5e6){heat-=10;tags.push('thin trading')}
+ const risk=isNew||x.vol<5e6||c7>150?'EXTREME':'HIGH';
+ return{...x,c7,surge,dd,heat:Math.round(heat),tags,meme:MEMES.has(x.s),risk};
+}
+function moonBox(){
+ const b=el('div',null,'box');b.style.marginTop='12px';const h=el('b','🚀 Moonshot hunt · altcoins and meme coins');h.style.fontSize='15px';b.append(h);
+ b.append(el('p','Reality check: turning a few dollars into a million needs about 10,000 times your money. A very few coins did that, usually in a bull market and often only on paper. Most small coins go to zero. Use money you can lose completely.','down'));
+ if(!MOON.rows){b.append(el('p',MOON.err?'Could not load the market. It will retry.':'Scanning every Binance USDT coin for volume and momentum…','mute'));return b}
+ const row=(x,i)=>{const r=el('div');r.style.cssText='margin-top:8px;font-size:12.5px';const t=el('div',null,'row between');t.append(el('b',`${i+1}. ${x.s}${x.meme?' 🐸':''} · $${x.px<1?x.px.toPrecision(3):x.px.toLocaleString('en-US',{maximumFractionDigits:2})}`),el('b',plusPct(x.ch)+' 24h',x.ch>=0?'up':'down'));r.append(t,el('div',`Risk ${x.risk} · $${(x.vol/1e6).toFixed(0)}M traded in 24h · ${x.tags.join(' · ')||'moving'}`,'mute'));return r};
+ const memes=MOON.rows.filter(x=>x.meme),alts=MOON.rows.filter(x=>!x.meme);
+ b.append(el('p','Hottest coins today (volume and early momentum):','mute'));alts.slice(0,6).forEach((x,i)=>b.append(row(x,i)));
+ if(memes.length){b.append(el('p','Meme coins on Binance, hottest first:','mute'));memes.slice(0,5).forEach((x,i)=>b.append(row(x,i)))}
+ if(MOON.trend?.length){b.append(el('p','Trending on CoinGecko right now (many are tiny and unlisted on Binance):','mute'));for(const c of MOON.trend){const r=el('div',`${c.n} (${c.s.toUpperCase()}) · rank ${c.rank??'unranked'}${c.ch!=null?' · '+plusPct(c.ch)+' 24h':''}`,'mute');r.style.cssText='font-size:12.5px;margin-top:4px';b.append(r)}}
+ const rules=el('div',null,'box');rules.style.marginTop='10px';rules.append(el('b','Rules if you try this'),...['Spend only 1 to 2% of your money in total, split across 5 or more coins.','Spot only. Never use 100x leverage on a meme coin.','Skip anything marked "late, chasing". Look for early moves with real volume.','Sell half when it doubles so your first money is safe. Let the rest run with a stop about 30% below.','Check the coin has a Binance or large-exchange listing. Never buy unlisted coins from links or DMs: most are scams.'].map(t=>{const p=el('div','• '+t,'mute');p.style.cssText='font-size:12.5px;margin-top:4px';return p}));
+ b.append(rules,el('p',`Scanned ${new Date(MOON.at).toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Kolkata'})} IST. This finds heat, not guaranteed winners. A coin already on this list has often made its move.`,'mute'));
+ return b;
+}
+setInterval(()=>{if(page==='Predict'&&Date.now()-MOON.at>9e5&&!MOON.busy)moonLoad().then(()=>{prShown=''})},3000);
+/* END-MOON */
 /* NEXT-ZONE */
 /* While you have no trade: where the next entry is likely on this terminal. Reaching the zone is a heads-up,
    the entry itself is still the terminal's signal. */
