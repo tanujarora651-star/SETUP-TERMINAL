@@ -42,7 +42,7 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 #huntLine{margin-top:4px;padding:5px 10px;border:1px dashed var(--line);border-radius:12px;font-size:11px;line-height:1.3;text-align:left}#huntLine b{display:block;font-size:11.5px}#huntLine span{display:block;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#huntLine.hb b{color:var(--up)}#huntLine.hs b{color:var(--down)}body.full #huntLine{display:none}
 #planLine{width:100%;text-align:left;margin-top:6px;padding:7px 10px}#planLine b{display:block}#planLine span{display:block;font-size:11px;color:var(--mute)}
 #pChart #chartwrap{margin-top:4px}#pChart #main{height:calc(100dvh - 455px);min-height:330px}#pChart #sub{height:90px}#pChart #tv{height:calc(100dvh - 340px)!important;min-height:420px!important}
-#tabbar{position:fixed;left:0;right:0;bottom:0;z-index:20;display:grid;grid-template-columns:repeat(5,1fr);gap:4px;background:#0e1630;border-top:1px solid var(--line);padding:6px 8px calc(6px + env(safe-area-inset-bottom,0px))}
+#tabbar{position:fixed;left:0;right:0;bottom:0;z-index:20;display:grid;grid-template-columns:repeat(6,1fr);gap:4px;background:#0e1630;border-top:1px solid var(--line);padding:6px 8px calc(6px + env(safe-area-inset-bottom,0px))}
 #tabbar button{padding:6px 2px;line-height:1.2;font-size:11px;border-color:transparent;min-width:0}#tabbar i{display:block;font-style:normal;font-size:18px}
 #news table{font-size:11.5px}#news td,#news th{padding:6px 3px}#news td:nth-child(2){white-space:normal}
 #pChart #sub{height:72px}
@@ -123,7 +123,7 @@ body.light #pChart #planLine{background:#f6f8fb}
 body.light #mIn{background:#e3f5ee}body.light #mOut{background:#fdeaed}body.light .tmain small{color:#566079}
 </style></head><body>
 <div class="app">
- <header id="top"></header><button id="update" hidden>New version ready. Tap to update.</button><div id="pChart"></div><div id="pSetups" hidden></div><div id="pActive" hidden></div><div id="pLiq" hidden></div><div id="pNews" hidden></div>
+ <header id="top"></header><button id="update" hidden>New version ready. Tap to update.</button><div id="pChart"></div><div id="pSetups" hidden></div><div id="pActive" hidden></div><div id="pPredict" hidden></div><div id="pLiq" hidden></div><div id="pNews" hidden></div>
  <div id="mkts"></div><div class="mute" id="mktNote">Stock market hours, shown in India time. Holidays are not included. BTC trades all day, every day.</div>
  <div class="row between"><div class="row"><button id="wBTC">BTCUSDT</button><button id="wXAU">Gold XAUUSDT</button></div><div style="text-align:right"><div class="num" id="price">–</div><div class="num" id="chg"></div></div></div>
  <div class="mute" id="status">Connecting to Binance…</div><div id="banner" hidden></div><div id="enter" role="alertdialog" hidden></div>
@@ -168,7 +168,7 @@ body.light #mIn{background:#e3f5ee}body.light #mOut{background:#fdeaed}body.ligh
  <section class="box"><b>Journal</b><div class="mute" id="jsum"></div><div class="scroll"><table><tbody id="jbody"></tbody></table></div></section>
  <p class="mute">These are Binance perpetual futures prices in USDT. Your broker, spot or MCX prices will differ. Setups come from fixed rules and can lose. This is not financial advice and no orders are placed.</p>
 </div>
-<nav id="tabbar"><button id="bChart"><i>▤</i>Chart</button><button id="bSetups"><i>◎</i><span>Setups</span></button><button id="bActive"><i>●</i><span>Active</span></button><button id="bLiq"><i>≋</i>Liquidity</button><button id="bNews"><i>◷</i>News</button></nav>
+<nav id="tabbar"><button id="bChart"><i>▤</i>Chart</button><button id="bSetups"><i>◎</i><span>Setups</span></button><button id="bActive"><i>●</i><span>Active</span></button><button id="bLiq"><i>≋</i>Liquidity</button><button id="bPredict"><i>🔮</i>Predict</button><button id="bNews"><i>◷</i>News</button></nav>
 <script>/*!
  * @license
  * TradingView Lightweight Charts™ v4.2.3
@@ -1498,7 +1498,7 @@ function safeTick(){
   if(x.name!=='Mine'&&view!=='mine'&&!muted(x.name)&&s!=null&&x.d*(tick-s)<=0&&x.d*(s-x.stop)>0&&x.d*(tick-x.stop)>0){const key=['safe',x.name,a,tf,x.time].join();if(!told.has(key)){told.add(key);$('banner').textContent=`${names[x.name]}: price reached the safe exit ${usd(s)}. Consider closing. Tap to close.`;$('banner').hidden=false;ring()}}}
 }
 setInterval(safeTick,1000);
-const VERSION='18.12-76';
+const VERSION='18.12-77';
 async function newer(){try{const r=await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'});if(!r.ok)return;const m=(await r.text()).match(/const VERSION='([^']+)'/);if(m&&m[1]!==VERSION)$('update').hidden=false}catch(e){}}
 $('update').onclick=()=>location.replace(location.pathname+'?v='+Date.now());
 setTimeout(newer,3000);setInterval(newer,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)newer()});
@@ -1928,6 +1928,66 @@ function healthRows(){
  return rows;
 }
 /* END-HEALTH */
+/* PREDICT */
+/* Long-term outlook. Not a forecast: it adds up what the big picture says today (trend, momentum, crowd positioning, fear and greed, headlines, coming events) and gives a lean plus the price levels that would prove it wrong. */
+let PR={},prBusy=false;
+const prGet=u=>fetch(u,{cache:'no-store'}).then(r=>r.ok?r.json():null).catch(()=>null);
+const POS=['rise','rises','surge','surges','jump','jumps','rally','rallies','soar','soars','gain','gains','record','bullish','inflow','inflows','adopt','approval','approves','buy','buys','accumulate','upgrade','recover','recovers','rebound'],
+ NEG=['fall','falls','drop','drops','plunge','plunges','crash','crashes','slump','selloff','sell-off','bearish','outflow','outflows','hack','hacked','ban','bans','lawsuit','sues','probe','fraud','liquidat','fear','warns','warning','decline','declines','dump','dumps','tumble','tumbles'];
+async function prLoad(k){
+ const y=SYM[k],[d,w]=await Promise.all([klines(y,'1d',500),klines(y,'1w',200)]);
+ const out={k,d,w,at:Date.now()};
+ const [pi,oi,ls,fg,nw]=await Promise.all([prGet(`https://fapi.binance.com/fapi/v1/premiumIndex?symbol=${y}`),prGet(`https://fapi.binance.com/futures/data/openInterestHist?symbol=${y}&period=1d&limit=30`),prGet(`https://fapi.binance.com/futures/data/globalLongShortAccountRatio?symbol=${y}&period=1d&limit=7`),
+  k==='BTC'?prGet('https://api.alternative.me/fng/?limit=30'):null,k==='BTC'?prGet('https://min-api.cryptocompare.com/data/v2/news/?lang=EN&categories=BTC'):null]);
+ out.fund=pi?+pi.lastFundingRate*100:null;
+ out.oi=oi?.length>1?(+oi.at(-1).sumOpenInterestValue-+oi[0].sumOpenInterestValue)/+oi[0].sumOpenInterestValue*100:null;
+ out.ls=ls?.length?ls.reduce((q,x)=>q+ +x.longAccount,0)/ls.length:null;
+ out.fg=fg?.data?.length?{now:+fg.data[0].value,cls:fg.data[0].value_classification,avg:fg.data.reduce((q,x)=>q+ +x.value,0)/fg.data.length}:null;
+ if(nw?.Data?.length){let sc=0,n=0;const heads=[];for(const x of nw.Data.slice(0,30)){const t=(x.title||'').toLowerCase();let v=0;for(const q of POS)if(t.includes(q)){v++}for(const q of NEG)if(t.includes(q)){v--}if(v){sc+=Math.sign(v);n++}if(heads.length<4)heads.push(x.title)}out.news={score:sc,n,heads}}
+ return out;
+}
+function prRead(o){
+ const d=o.d,cl=d.map(x=>x[4]),px=cl.at(-1),n=cl.length-1,e50=ema(cl,50)[n],e200=ema(cl,200)[n],R=rsi(cl)[n],wc=o.w.map(x=>x[4]),we=ema(wc,21).at(-1),wpx=wc.at(-1);
+ const ret=(b)=>n>=b?(px/cl[n-b]-1)*100:null,r30=ret(30),r90=ret(90),hi=Math.max(...d.slice(-365).map(x=>x[2])),lo=Math.min(...d.slice(-365).map(x=>x[3])),dd=(px/hi-1)*100;
+ const rets=cl.slice(-91).map((v,i,a)=>i?Math.log(v/a[i-1]):0).slice(1),m=rets.reduce((q,v)=>q+v,0)/rets.length,sd=Math.sqrt(rets.reduce((q,v)=>q+(v-m)**2,0)/rets.length);
+ const rows=[];const add=(name,s,txt)=>rows.push({name,s:Math.max(-2,Math.min(2,s)),txt});
+ add('Daily trend',(px>e50?1:-1)+(px>e200?1:-1)+(e50>e200?0:0),`Price ${usd(px)} is ${px>e200?'above':'below'} the 200-day average (${usd(e200)}) and ${px>e50?'above':'below'} the 50-day (${usd(e50)}).`);
+ add('Weekly trend',wpx>we?1:-1,`Price is ${wpx>we?'above':'below'} the 21-week average (${usd(we)}).`);
+ add('Momentum',(r30>5?1:r30<-5?-1:0)+(r90>10?1:r90<-10?-1:0),`${r30==null?'':`30 days ${plusPct(r30)}`}${r90==null?'':` · 90 days ${plusPct(r90)}`} · daily RSI ${R.toFixed(0)}${R>70?' (stretched up)':R<30?' (stretched down, bounce likely)':''}.`);
+ if(R>75)rows.at(-1).s-=1;if(R<25)rows.at(-1).s+=1;
+ add('Position in the year',dd>-10?.5:dd<-40?.5:-.5,`${dd.toFixed(0)}% from the 1-year high (${usd(hi)}); 1-year low ${usd(lo)}. Deep drawdowns often mark late selling, but can go lower.`);
+ if(o.fg)add('Fear and greed',o.fg.now<25?1:o.fg.now<45?.5:o.fg.now>75?-1.5:o.fg.now>60?-.5:0,`${o.fg.now} (${o.fg.cls}), 30-day average ${o.fg.avg.toFixed(0)}. Extreme fear has been a contrarian buy zone; extreme greed a warning.`);
+ if(o.fund!=null)add('Funding rate',Math.abs(o.fund)<.02?0:o.fund>.05?-1:o.fund<-.02?1:-.5,`${o.fund>=0?'+':''}${o.fund.toFixed(4)}% per 8h. ${o.fund>.05?'Longs are crowded and paying a lot.':o.fund<-.02?'Shorts are paying, a squeeze can lift price.':'Balanced.'}`);
+ if(o.oi!=null)add('Open interest, 30 days',0,`${o.oi>=0?'+':''}${o.oi.toFixed(1)}%. ${o.oi>10?'Leverage is building, so moves can be violent either way.':o.oi<-10?'Leverage has been flushed out.':'Little change.'}`);
+ if(o.ls!=null)add('Long vs short accounts',o.ls>.62?-.5:o.ls<.45?.5:0,`${(o.ls*100).toFixed(0)}% of accounts are long (7-day average).`);
+ if(o.news)add('News headlines',Math.max(-1,Math.min(1,o.news.score/Math.max(4,o.news.n/1.5))),`${o.news.score>=0?'+':''}${o.news.score} from ${o.news.n} of the last 30 headlines that carried a clear word. Crude word counting, not reading.`);
+ const ev=upcoming(Date.now()).filter(e=>e.t-Date.now()<14*864e5);add('Events in 14 days',0,ev.length?ev.slice(0,3).map(e=>e.name+' '+when(e.t)).join(' · ')+'. Expect sharp moves around them.':'No major scheduled event in the next 14 days.');
+ const tot=rows.reduce((q,r)=>q+r.s,0),max=rows.reduce((q,r)=>q+(r.name==='Open interest, 30 days'||r.name.startsWith('Events')?0:2),0),pct=tot/max*100;
+ const lean=pct>=35?['BULLISH lean','up']:pct>=12?['Mildly bullish','up']:pct<=-35?['BEARISH lean','down']:pct<=-12?['Mildly bearish','down']:['Neutral, no clear edge','mute'];
+ const s30=px*sd*Math.sqrt(30),s90=px*sd*Math.sqrt(90),up=Math.max(e200,px)>px?e200:hi,sup=Math.min(lo,Math.max(e200,px*.9));
+ return{px,rows,pct,lean,s30,s90,hi,lo,e200,e50,sd};
+}
+function prPanel(){
+ const box=$('pPredict');if(!box||page!=='Predict')return;
+ const k=a,o=PR[k];
+ if((!o||Date.now()-o.at>9e5)&&!prBusy){prBusy=true;prLoad(k).then(r=>{PR[k]=r;prShown=''}).catch(()=>{prShown='err'}).finally(()=>{prBusy=false})}
+ if(!o){const t=prShown==='err'?'Could not load the history. It will retry.':'Reading trend, positioning, sentiment and news…';if(prShown!==t){prShown=t;box.replaceChildren(el('b','🔮 Prediction'),el('p',t,'mute'))}return}
+ const key=k+o.at+(page==='Predict');if(key===prShown)return;prShown=key;
+ const v=prRead(o),r=(x,y,c)=>{const e=el('div',null,'row between');e.style.fontSize='12.5px';e.append(el('span',x,'mute'),el('b',y,c));return e},kids=[];
+ const h=el('b','🔮 Long-term outlook · '+(k==='BTC'?'BTC':'Gold'));h.style.fontSize='15px';kids.push(h);
+ const big=el('div',v.lean[0],v.lean[1]);big.style.cssText='font-size:20px;font-weight:800;margin:6px 0 2px';kids.push(big,el('p',`Score ${v.pct>=0?'+':''}${v.pct.toFixed(0)} out of 100. Updated ${new Date(o.at).toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Kolkata'})} IST, refreshes every 15 minutes.`,'mute'));
+ const b=el('div',null,'box');b.style.marginTop='8px';b.append(el('b','Where price may be in 30 and 90 days'));
+ b.append(r('Typical 30-day range',`${usd(v.px-v.s30)} to ${usd(v.px+v.s30)}`,'mute'),r('Typical 90-day range',`${usd(v.px-v.s90)} to ${usd(v.px+v.s90)}`,'mute'),el('p','"Typical" means the swing price made about two times in three over the past 90 days of daily moves. A bigger move is possible.','mute'));kids.push(b);
+ const lv=el('div',null,'box');lv.style.marginTop='8px';lv.append(el('b','What would change the view'));
+ const hiL=Math.max(v.e50,v.e200),loL=Math.min(v.e50,v.e200);lv.append(r(v.px<hiL?'Turns bullish on a daily close above':'Bullish trend holds above',usd(v.px<hiL?hiL:loL),'up'),r(v.px>loL?'Turns bearish on a daily close below':'Bearish trend holds below',usd(v.px>loL?loL:hiL),'down'),r('200-day average',usd(v.e200),'mute'),r('1-year high · low',`${usd(v.hi)} · ${usd(v.lo)}`,'mute'));kids.push(lv);
+ const rb=el('div',null,'box');rb.style.marginTop='8px';rb.append(el('b','What it is based on'));
+ for(const x of v.rows){const rr=el('div');rr.style.cssText='margin-top:6px;font-size:12.5px';const t=el('div',null,'row between');t.append(el('b',x.name),el('b',x.s>0?'▲ bullish':x.s<0?'▼ bearish':'● neutral',x.s>0?'up':x.s<0?'down':'mute'));rr.append(t,el('div',x.txt,'mute'));rb.append(rr)}kids.push(rb);
+ if(o.news?.heads?.length){const nb=el('div',null,'box');nb.style.marginTop='8px';nb.append(el('b','Latest BTC headlines'));for(const t of o.news.heads){const p=el('div',t,'mute');p.style.cssText='font-size:12px;margin-top:4px';nb.append(p)}kids.push(nb)}
+ kids.push(el('p',k==='XAU'?'Gold here is the Binance XAUUSDT contract. Fear and greed and headlines are only read for BTC, so Gold uses trend, momentum, positioning and events.':'Nobody can predict price over months. This is a weighted reading of today\'s evidence, not a promise. Do not size a 100x trade from it.','mute'));
+ box.replaceChildren(...kids);
+}
+let prShown='';setInterval(prPanel,2500);
+/* END-PREDICT */
 /* NEXT-ZONE */
 /* While you have no trade: where the next entry is likely on this terminal. Reaching the zone is a heads-up,
    the entry itself is still the terminal's signal. */
@@ -2285,7 +2345,7 @@ function shade(g,Y,X,right){
  g.fillStyle='rgba(255,77,109,.13)';g.fillRect(x,Math.min(e,st),right-x,Math.abs(st-e));g.fillStyle='rgba(0,217,163,.11)';g.fillRect(x,Math.min(e,t),right-x,Math.abs(t-e));
 }
 /* pages: move each section under its tab */
-const PAGES={Chart:$('pChart'),Setups:$('pSetups'),Active:$('pActive'),Liq:$('pLiq'),News:$('pNews')};
+const PAGES={Chart:$('pChart'),Setups:$('pSetups'),Active:$('pActive'),Liq:$('pLiq'),Predict:$('pPredict'),News:$('pNews')};
 (()=>{
  const sect=id=>$(id).closest('section'),titled=t=>[...document.querySelectorAll('section.box')].find(x=>x.querySelector('b')?.textContent.startsWith(t));
  const rows=[titled('How far'),titled('Chart pattern'),titled('Key levels'),titled('Real liquidations'),titled('All timeframes'),titled('Price alert'),titled('Journal'),titled('Signal log'),titled('Trade size')];
@@ -2320,7 +2380,7 @@ const PAGES={Chart:$('pChart'),Setups:$('pSetups'),Active:$('pActive'),Liq:$('pL
 let page='Chart';
 function tab(name){
  page=name;document.body.classList.toggle('p-Chart',name==='Chart');for(const k in PAGES){PAGES[k].hidden=k!==name;press($('b'+k),k===name)}
- scrollTo(0,0);if(name==='Chart')show(view);if(name==='Active')activePanel();if(name==='Liq')requestAnimationFrame(()=>{heat();bookPanel()});
+ scrollTo(0,0);if(name==='Chart')show(view);if(name==='Active')activePanel();if(name==='Predict'){prShown='';prPanel()}if(name==='Liq')requestAnimationFrame(()=>{heat();bookPanel()});
 }
 for(const k in PAGES)$('b'+k).onclick=()=>tab(k);
 $('planLine').onclick=()=>{const n=PLAN_OF[view];if(n&&!store.mine?.[a])for(const k of [a,a==='BTC'?'XAU':'BTC']){const r=alertedAt(k,n);if(r&&(k!==a||r.tfr!==tf))return openSetup(k,r.tfr,n)}tab('Setups')};
