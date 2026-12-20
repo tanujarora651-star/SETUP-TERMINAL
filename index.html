@@ -836,7 +836,7 @@ function sniperRun(c,coin){
     const d=-side,stop=trap.tip+side*.2*A,R=d*(x-stop),s={i,kind,d,level:L,type:trap.type,beyond:Math.abs(trap.tip-L)/A,hr};
     traps.push(s);
     /* risk must be big enough to pay the fees and small enough to be a real trap */
-    if(Math.sign(x-c[Math.max(0,i-Math.round(864e5/bar))][4])===d&&R>.0015*x&&R<4*A&&volRatio(c,i)>=SNIPE_VOL&&(!best||R<best.R))best={...s,R,entry:x,stop,first:stop,t1:x+d*R,t2:x+d*2*R,half:false,key2:kind+' · '+trap.type};
+    if(Math.sign(x-c[Math.max(0,i-Math.round(864e5/bar))][4])===d&&R>.0015*x&&R<4*A&&volRatio(c,i)>=SNIPE_VOL&&(!best||R<best.R))best={...s,R:R*HUNT_STOP,entry:x,stop:x-d*R*HUNT_STOP,first:x-d*R*HUNT_STOP,t1:x+d*R,t2:x+d*2*R,half:false,key2:kind+' · '+trap.type};
    }
    if(best)sweeps.push(best);
   }
@@ -1545,7 +1545,7 @@ function safeTick(){
   if(x.name!=='Mine'&&view!=='mine'&&!muted(x.name)&&s!=null&&x.d*(tick-s)<=0&&x.d*(s-x.stop)>0&&x.d*(tick-x.stop)>0){const key=['safe',x.name,a,tf,x.time].join();if(!told.has(key)){told.add(key);$('banner').textContent=`${names[x.name]}: price reached the safe exit ${usd(s)}. Consider closing. Tap to close.`;$('banner').hidden=false;ring()}}}
 }
 setInterval(safeTick,1000);
-const VERSION='18.12-89';
+const VERSION='18.12-90';
 async function newer(){try{const r=await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'});if(!r.ok)return;const m=(await r.text()).match(/const VERSION='([^']+)'/);if(m&&m[1]!==VERSION)$('update').hidden=false}catch(e){}}
 $('update').onclick=()=>location.replace(location.pathname+'?v='+Date.now());
 setTimeout(newer,3000);setInterval(newer,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)newer()});
