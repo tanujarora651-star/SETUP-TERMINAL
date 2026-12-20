@@ -582,7 +582,7 @@ function aiRun(c,I){
   if(o&&typeof userOut==='function'&&userOut('Claude',c,o.i,i))close(i,cl,'you exited');
   if(o)continue;
   const d=score[i]>=AI_NEED&&score[i-1]<AI_NEED?1:score[i]<=-AI_NEED&&score[i-1]>-AI_NEED?-1:0;if(!d)continue;
-  const R=2*I.atr[i];if(!(R>.0012*cl))continue;
+  const R=2*I.atr[i];if(!(R>.0012*cl))continue;if(d>0?I.rsi[i]>=68:I.rsi[i]<=32)continue;
   o={d,i,entry:cl,first:cl-d*R,stop:cl-d*R,t1:cl+d*1.5*R,t2:cl+d*3*R,half:false};
  }
  return{trades,o,votes:V.at(-1)||[],score:score.at(-1)||0};
@@ -631,7 +631,7 @@ function alphaRun(c,I,fams,o){
    else{if(!q.half&&(q.d>0?h>=q.t1:l<=q.t1)){q.half=true;q.stop=q.entry}
     if(q.d>0?h>=q.t2:l<=q.t2){trades.push({...q,j:i,r:(q.half?.5*q.d*(q.t1-q.entry)/q.entry:0)+(q.half?.5:1)*q.d*(q.t2-q.entry)/q.entry-2*FEE});open=null}}}
   if(open)continue;
-  for(const fam of fams){const d=alphaSignal(c,I,P,i,fam,o);if(!d)continue;const R=alphaStop(c,I,i,d,fam);
+  for(const fam of fams){const d=alphaSignal(c,I,P,i,fam,o);if(!d||(d>0?I.rsi[i]>=68:I.rsi[i]<=32))continue;const R=alphaStop(c,I,i,d,fam);
    open={d,i,fam,entry:cl,first:cl-d*R,stop:cl-d*R,t1:cl+d*1.5*R,t2:cl+d*3*R,half:false,R};break}}
  return{trades,open,P};
 }
@@ -699,7 +699,7 @@ setInterval(alphaPanel,1000);
 function infinityRun(c,I,runs){
  const sig=[];for(const r of runs){const o=r.o||r.open;for(const q of(r.trades||[]).concat(o?[o]:[]))sig.push({i:q.i,d:q.d})}
  sig.sort((x,y)=>x.i-y.i);const trades=[];let busy=-1,open=null;
- for(const s of sig){if(s.i<=busy)continue;const e=c[s.i][4],R=2*I.atr[s.i];if(!R)continue;const st=e-s.d*R,tp=e+s.d*2*R;let done=false;
+ for(const s of sig){if(s.i<=busy||(s.d>0?I.rsi[s.i]>=68:I.rsi[s.i]<=32))continue;const e=c[s.i][4],R=2*I.atr[s.i];if(!R)continue;const st=e-s.d*R,tp=e+s.d*2*R;let done=false;
   for(let j=s.i+1;j<c.length;j++){const h=c[j][2],l=c[j][3];
    if(s.d>0?l<=st:h>=st){trades.push({d:s.d,i:s.i,j,entry:e,first:st,stop:st,t2:tp,R,r:s.d*(st-e)/e-2*FEE});busy=j;done=true;break}
    if(s.d>0?h>=tp:l<=tp){trades.push({d:s.d,i:s.i,j,entry:e,first:st,stop:st,t2:tp,R,r:s.d*(tp-e)/e-2*FEE});busy=j;done=true;break}}
@@ -1498,7 +1498,7 @@ function safeTick(){
   if(x.name!=='Mine'&&view!=='mine'&&!muted(x.name)&&s!=null&&x.d*(tick-s)<=0&&x.d*(s-x.stop)>0&&x.d*(tick-x.stop)>0){const key=['safe',x.name,a,tf,x.time].join();if(!told.has(key)){told.add(key);$('banner').textContent=`${names[x.name]}: price reached the safe exit ${usd(s)}. Consider closing. Tap to close.`;$('banner').hidden=false;ring()}}}
 }
 setInterval(safeTick,1000);
-const VERSION='18.12-79';
+const VERSION='18.12-80';
 async function newer(){try{const r=await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'});if(!r.ok)return;const m=(await r.text()).match(/const VERSION='([^']+)'/);if(m&&m[1]!==VERSION)$('update').hidden=false}catch(e){}}
 $('update').onclick=()=>location.replace(location.pathname+'?v='+Date.now());
 setTimeout(newer,3000);setInterval(newer,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)newer()});
