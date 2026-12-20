@@ -212,6 +212,52 @@ body.p-Chart #pChart #sub{height:70px}
 </script>
 <script>
 "use strict";
+/* BINANCE-GATE: every request to Binance goes through here. One shared speed limit, answers kept for a while, and a full stop when Binance says "too many requests" (429) or blocks the phone (418), so the page never makes a block longer. */
+const GATE=(()=>{
+ const real=window.fetch.bind(window),LS=(()=>{try{return window.localStorage}catch(e){return null}})();
+ const hosts={'fapi.binance.com':{budget:1000,log:[]},'api.binance.com':{budget:2500,log:[]}};
+ const until={};try{const s=JSON.parse(LS&&LS.getItem('binUntil')||'{}');for(const h in s)if(s[h]>Date.now())until[h]=s[h]}catch(e){}
+ const cache=new Map(),flying=new Map();
+ const save=()=>{try{LS&&LS.setItem('binUntil',JSON.stringify(until))}catch(e){}};
+ const wt=(u)=>{const p=u.pathname,n=+u.searchParams.get('limit')||0;
+  if(/\/klines$/.test(p))return n>=1000?10:n>=500?5:n>=100?2:1;
+  if(/\/depth$/.test(p))return n>=1000?20:n>=500?10:n>=100?5:2;
+  if(/ticker\/price$/.test(p))return u.searchParams.get('symbol')?1:2;
+  if(/ticker\/24hr$/.test(p))return u.searchParams.get('symbol')?1:40;
+  return 2};
+ const ttl=(u)=>{const p=u.pathname;
+  if(/\/klines$/.test(p)){if(u.searchParams.get('endTime'))return 6e5;const m=u.searchParams.get('interval')||'',n=parseInt(m),unit=m.slice(-1),ms=n*({m:6e4,h:36e5,d:864e5,w:6048e5}[unit]||6e4);const left=ms-(Date.now()%ms);return Math.max(8e3,Math.min(9e4,left+2e3))}
+  if(/ticker\/price$/.test(p))return 1500;if(/\/depth$/.test(p))return 15e3;return 3e4};
+ const err=(m,paused)=>{const e=new Error(m);if(paused)e.paused=true;return e};
+ const left=h=>Math.max(0,(until[h]||0)-Date.now());
+ const mins=ms=>ms>=6e4?Math.ceil(ms/6e4)+' min':Math.ceil(ms/1e3)+' s';
+ async function slot(h,w,ctl){const H=hosts[h];const t0=performance.now();
+  for(;;){const now=performance.now();H.log=H.log.filter(x=>now-x[0]<6e4);const used=H.log.reduce((s,x)=>s+x[1],0);
+   const cap=ctl.bg?Math.round(H.budget*.55):H.budget;if(used+w<=cap){H.log.push([now,w]);return}
+   if(now-t0>25e3)throw err('Binance is busy, slowing down');await new Promise(r=>setTimeout(r,400))}}
+ async function go(url,opt,h,u,ctl){
+  if(left(h))throw err('Binance has paused this phone for '+mins(left(h))+' (too many requests). Waiting automatically.',true);
+  await slot(h,wt(u),ctl);
+  if(left(h))throw err('Binance has paused this phone for '+mins(left(h))+' (too many requests). Waiting automatically.',true);
+  const r=await real(url,opt);
+  if(r.status===429||r.status===418){
+   let ms=r.status===418?3e5:6e4;const ra=+r.headers.get('retry-after');if(ra>0)ms=ra*1e3;
+   try{const t=await r.clone().text();const m=t.match(/until (\d{10,13})/);if(m){const v=+m[1];ms=Math.max(ms,(v<1e12?v*1e3:v)-Date.now())}}catch(e){}
+   until[h]=Date.now()+Math.min(ms,36e5*6);save();try{window.dispatchEvent(new Event('binpause'))}catch(e){}}
+  return r}
+ const wrapped=function(url,opt){
+  let u;try{u=new URL(typeof url==='string'?url:url.url,location.href)}catch(e){return real(url,opt)}
+  const h=u.hostname;if(!hosts[h]||opt&&opt.method&&opt.method!=='GET')return real(url,opt);
+  const key=u.href,c=cache.get(key);
+  if(c&&c.exp>Date.now()&&c.text!=null)return Promise.resolve(new Response(c.text,{status:200,headers:{'content-type':'application/json'}}));
+  const mk=q=>q.then(t=>new Response(t,{status:200,headers:{'content-type':'application/json'}}),x=>{if(x&&typeof x==='object'&&'ok' in x)return x;throw x});
+  if(flying.has(key)){const f=flying.get(key);if(!(opt&&opt.bg))f.ctl.bg=false;return mk(f.q)}
+  const ctl={bg:!!(opt&&opt.bg)};
+  const p=go(url,{...(opt||{}),cache:'default'},h,u,ctl).then(async r=>{if(!r.ok||typeof r.text!=='function')return{r};const t=await r.text();return{t,r}});
+  const q=p.then(x=>{if(x.t!=null){cache.set(key,{text:x.t,exp:Date.now()+ttl(u)});if(cache.size>70)cache.delete(cache.keys().next().value);return x.t}throw x.r}).finally(()=>flying.delete(key));
+  flying.set(key,{q,ctl});return mk(q)};
+ window.fetch=wrapped;
+ return{left:()=>Math.max(left('fapi.binance.com'),left('api.binance.com')),mins,clear(){for(const h in until)delete until[h];save()},flush(){cache.clear()},pend(){return [...flying].map(([k,f])=>k.replace(/.*v1./,'')+(f.ctl.bg?' bg':''))},used(){const n=performance.now();return hosts['fapi.binance.com'].log.filter(x=>n-x[0]<6e4).reduce((t,x)=>t+x[1],0)}}})();
 const COINS=['BTC','XAU','ETH','SOL','DOGE'],CN={BTC:'BTC',XAU:'Gold',ETH:'ETH',SOL:'SOL',DOGE:'DOGE'},SYM={BTC:'BTCUSDT',XAU:'XAUUSDT',ETH:'ETHUSDT',SOL:'SOLUSDT',DOGE:'DOGEUSDT'},TF=[['1m','1m'],['3m','3m'],['5m','5m'],['15m','15m'],['30m','30m'],['1h','1H'],['4h','4H'],['1d','1D']],FEE=0.0005,H=24;
 const REST='https://fapi.binance.com/fapi/v1/klines',WS='wss://fstream.binance.com/market/stream?streams=';
 const $=id=>document.getElementById(id);
@@ -248,7 +294,7 @@ function levels(c){
 
 /* data */
 const row=k=>[+k[0],+k[1],+k[2],+k[3],+k[4],+k[5]];
-async function klines(sym,i,limit){const r=await fetch(`${REST}?symbol=${sym}&interval=${i}&limit=${limit}`);if(!r.ok)throw Error('Binance answered '+r.status);return(await r.json()).map(row)}
+async function klines(sym,i,limit,bg){const r=await fetch(`${REST}?symbol=${sym}&interval=${i}&limit=${limit}`,bg?{bg:1}:undefined);if(!r.ok)throw Error('Binance answered '+r.status);return(await r.json()).map(row)}
 
 /* structure */
 /* BUY and SELL zones: the nearest price below and above where the chart has turned at least three times in 300 candles */
@@ -522,7 +568,7 @@ function header(){
 }
 function panels(){
  COINS.forEach(k=>press($('w'+k),a===k));[...$('tfs').children].forEach(e=>press(e,e.dataset.tf===tf));[...$('inds').children].forEach(e=>press(e,on[e.textContent]));press($('tDraw'),draw);
- $('status').textContent=stale()?'○ NOT LIVE. Do not trade from this screen. '+(fail||'Waiting for Binance…'):`● Live · delay about ${lag} ms`;$('status').className=stale()?'down':'up';
+ $('status').textContent=GATE.left()?'⏸ PAUSED. Binance blocked this phone for sending too many requests. Back in about '+GATE.mins(GATE.left())+'. The app waits and reconnects by itself. Do not trade from this screen.':stale()?'○ NOT LIVE. Do not trade from this screen. '+(fail||'Waiting for Binance…'):`● Live · delay about ${lag} ms`;$('status').className=stale()?'down':'up';
  if(!A){$('action').textContent='–';return}
  const {e,n,done,f}=A,o=e.o,px=tick||C.at(-1)[4],score=f.reduce((s,v)=>s+v,0),last=e.trades.at(-1);
  let act='WAIT',cl='',txt=`Score ${score>0?'+':''}${score} of 7. A buy needs +4 or more, a sell −4 or less, on a closed candle.`;
@@ -1558,7 +1604,7 @@ function safeTick(){
   if(x.name!=='Mine'&&view!=='mine'&&!muted(x.name)&&s!=null&&x.d*(tick-s)<=0&&x.d*(s-x.stop)>0&&x.d*(tick-x.stop)>0){const key=['safe',x.name,a,tf,x.time].join();if(!told.has(key)){told.add(key);$('banner').textContent=`${names[x.name]}: price reached the safe exit ${usd(s)}. Consider closing. Tap to close.`;$('banner').hidden=false;ring()}}}
 }
 setInterval(safeTick,1000);
-const VERSION='18.12-92';
+const VERSION='18.12-93';
 async function newer(){try{const r=await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'});if(!r.ok)return;const m=(await r.text()).match(/const VERSION='([^']+)'/);if(m&&m[1]!==VERSION)$('update').hidden=false}catch(e){}}
 $('update').onclick=()=>location.replace(location.pathname+'?v='+Date.now());
 setTimeout(newer,3000);setInterval(newer,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)newer()});
@@ -1729,11 +1775,11 @@ setInterval(sniperPanel,1000);
 /* every setup each terminal made in the last four weeks, on 5m, 15m, 30m and 1h */
 const HIST_TF=['5m','15m','30m','1h'],HIST_BAR={'5m':3e5,'15m':9e5,'30m':18e5,'1h':36e5},MONTH=28*864e5,hist={},histWait={},histBad={};
 const monthMemo={},h1Memo={};
-function h1Of(k){const m=h1Memo[k];if(m&&Date.now()-m.at<24e4)return m.p;const p=klines(SYM[k],'1h',1000);h1Memo[k]={at:Date.now(),p};p.catch(()=>{delete h1Memo[k]});return p}
+function h1Of(k){const m=h1Memo[k];if(m&&Date.now()-m.at<24e4)return m.p;const p=klines(SYM[k],'1h',1000,1);h1Memo[k]={at:Date.now(),p};p.catch(()=>{delete h1Memo[k]});return p}
 function monthOf(k,tfr){const id=k+tfr,m=monthMemo[id];if(m&&Date.now()-m.at<24e4)return m.p;const p=monthOf0(k,tfr);monthMemo[id]={at:Date.now(),p};p.catch(()=>{delete monthMemo[id]});return p}
 async function monthOf0(k,tfr){
- let c=await klines(SYM[k],tfr,1500);const want=Math.round(MONTH/HIST_BAR[tfr])+300;
- while(c.length&&c.length<want){const r=await fetch(`${REST}?symbol=${SYM[k]}&interval=${tfr}&limit=${Math.min(1500,want-c.length+1)}&endTime=${c[0][0]-1}`);if(!r.ok)throw Error('history');
+ let c=await klines(SYM[k],tfr,1500,1);const want=Math.round(MONTH/HIST_BAR[tfr])+300;
+ while(c.length&&c.length<want){const r=await fetch(`${REST}?symbol=${SYM[k]}&interval=${tfr}&limit=${Math.min(1500,want-c.length+1)}&endTime=${c[0][0]-1}`,{bg:1});if(!r.ok)throw Error('history');
   const older=(await r.json()).map(row).filter(x=>x[0]<c[0][0]);if(!older.length)break;c=older.concat(c)}
  return c.slice(0,-1).slice(-want);
 }
@@ -1940,7 +1986,7 @@ const RG=Object.fromEntries(COINS.map(k=>[k,{}])),RG_TF=['1h','4h','1d'];
 const rgRange=s=>s&&s.res&&s.sup&&s.res.now>s.sup.now?s:null;
 async function rgPoll(){
  for(const k of COINS)for(const t of RG_TF){
-  try{const r=await fetch(`https://fapi.binance.com/fapi/v1/klines?symbol=${SYM[k]}&interval=${t}&limit=400`,{cache:'no-store'});if(!r.ok)continue;
+  try{const r=await fetch(`https://fapi.binance.com/fapi/v1/klines?symbol=${SYM[k]}&interval=${t}&limit=400`,{cache:'no-store',bg:1});if(!r.ok)continue;
    const c=(await r.json()).map(x=>[+x[0],+x[1],+x[2],+x[3],+x[4],+x[5]]);if(c.length<80)continue;
    const done=c.slice(0,-1),s=study(done);RG[k][t]={s,time:done.at(-1)[0],px:c.at(-1)[4],atr:s?.atr};rgAlert(k,t)}catch(e){}}
 }
@@ -1976,7 +2022,7 @@ async function actNext(){
  if(actRun)return;actRun=true;const jobs=[];
  for(const k of[a,...COINS.filter(q=>q!==a)])for(const t of HIST_TF)for(const[kk]of ACT_KINDS){const id=ACT_ID[kk]+k+t;if(hist[id]&&Date.now()-hist[id].got<3e5||Date.now()-(histBad[id]||0)<6e4)continue;jobs.push([ACT_ID[kk],k,t,id])}
  const work=async()=>{while(jobs.length){const[kd,k,t,id]=jobs.shift();
-  try{hist[id]={...await Promise.race([histRun(kd,k,t),new Promise((_,j)=>setTimeout(()=>j(Error('slow')),45e3))]),got:Date.now()}}catch(e){histBad[id]=Date.now()}
+  try{hist[id]={...await Promise.race([histRun(kd,k,t),new Promise((_,j)=>setTimeout(()=>j(Error('slow')),45e3))]),got:Date.now()}}catch(e){if(e&&e.paused){jobs.length=0;break}histBad[id]=Date.now()}
   actShown='';await new Promise(r=>setTimeout(r,20))}};
  try{await Promise.all([work(),work()])}finally{actRun=false}
 }
@@ -2795,7 +2841,7 @@ async function load(){$('banner').hidden=true;onChart=null;if(newsSeen)newsWidge
  const g=++gen;if(ws){ws.close();ws=null}C=[];D=[];HR=[];HT={W:[],M:[],H4:[]};M={};A=null;tick=null;fail='';flow=[];lastMsg=0;$('price').textContent='–';$('chg').textContent='';
  S.c.setData([]);S.c.setMarkers([]);[S.vol,S.e20,S.e50,S.bu,S.bl,S.vw,P.h,P.a,P.b].forEach(s=>s.setData([]));lines.forEach(l=>S.c.removePriceLine(l));lines=[];panels();
  try{const sym=SYM[a],extra=(i,n)=>klines(sym,i,n).catch(()=>[]);const [c,d,h,h4,w,mo]=await Promise.all([klines(sym,tf,1500),klines(sym,'1d',120),klines(sym,'1h',500),extra('4h',200),extra('1w',60),extra('1M',36)]);if(g!==gen)return;C=c;D=d;HR=h;HT={H4:h4,W:w,M:mo};{const q=c.at(-1)?.[4]||1,pr=q<1?5:q<10?4:q<1000?3:2;S.c.applyOptions({priceFormat:{type:'price',precision:pr,minMove:Math.pow(10,-pr)}})}analyse();paint();header();main.timeScale().setVisibleLogicalRange(range());setTimeout(()=>{if(g===gen)main.timeScale().setVisibleLogicalRange(range())},400);connect(g);higher(g)}
- catch(e){if(g!==gen)return;fail='Could not load Binance data ('+e.message+'). If this is a file preview, open the page in Safari or Chrome instead. Retrying every 10 seconds.';panels();setTimeout(()=>{if(g===gen)load()},10000)}
+ catch(e){if(g!==gen)return;const L=GATE.left();fail=L?'Binance paused this phone for too many requests. Retrying by itself in '+GATE.mins(L)+'.':'Could not load Binance data ('+e.message+'). If this is a file preview, open the page in Safari or Chrome instead. Retrying in 10 seconds.';panels();setTimeout(()=>{if(g===gen)load()},Math.max(10000,L+3000))}
 }
 async function higher(g){for(const [i] of TF){try{const c=await klines(SYM[a],i,200);if(g!==gen)return;M[i]=c;if(i==='1d')D=c.slice(-120)}catch(e){}}panels()}
 TF.forEach(([v,l])=>{const e=el('button',l);e.dataset.tf=v;e.onclick=()=>{tf=v;load()};$('tfs').append(e)});
