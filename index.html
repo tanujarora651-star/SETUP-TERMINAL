@@ -162,6 +162,7 @@ body.p-Chart #pChart #sub{height:70px}
 #snipeBlk .pill{font-weight:800;font-size:12px;padding:2px 10px;border-radius:999px}#snipeBlk.buy .pill{background:rgba(57,255,136,.18);color:var(--up)}#snipeBlk.sell .pill{background:rgba(255,92,92,.18);color:var(--down)}
 #snipeBlk .sg{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:6px}#snipeBlk .sg div{background:rgba(255,255,255,.05);border-radius:9px;padding:5px 6px;min-width:0}
 #snipeBlk .sg small{display:block;font-size:9.5px;color:var(--mute);letter-spacing:.04em}#snipeBlk .sg b{font-size:12.5px;font-variant-numeric:tabular-nums;white-space:nowrap}
+#snipeBlk .sm{display:flex;flex-wrap:wrap;gap:5px;align-items:center;margin-top:6px}#snipeBlk .sm small{font-size:10px;color:var(--mute)}#snipeBlk .sm button{font-size:11px;padding:3px 9px;border-radius:999px;border:1px solid var(--line);background:rgba(255,255,255,.05);color:var(--fg)}
 #snipeBlk .sf{display:block;margin-top:5px;font-size:10px;color:var(--mute);line-height:1.3}#snipeBlk.none span{display:block;font-size:11px;color:var(--mute);margin-top:2px}
 body.sniper.p-Chart #pChart #main{height:calc(100dvh - 430px);min-height:340px}
 </style></head><body>
@@ -1647,7 +1648,7 @@ function safeTick(){
   if(x.name!=='Mine'&&view!=='mine'&&!muted(x.name)&&s!=null&&x.d*(tick-s)<=0&&x.d*(s-x.stop)>0&&x.d*(tick-x.stop)>0){const key=['safe',x.name,a,tf,x.time].join();if(!told.has(key)){told.add(key);$('banner').textContent=`${names[x.name]}: price reached the safe exit ${usd(s)}. Consider closing. Tap to close.`;$('banner').hidden=false;ring()}}}
 }
 setInterval(safeTick,1000);
-const VERSION='18.12-96';
+const VERSION='18.12-97';
 async function newer(){try{const r=await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'});if(!r.ok)return;const m=(await r.text()).match(/const VERSION='([^']+)'/);if(m&&m[1]!==VERSION)$('update').hidden=false}catch(e){}}
 $('update').onclick=()=>location.replace(location.pathname+'?v='+Date.now());
 setTimeout(newer,3000);setInterval(newer,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)newer()});
@@ -2779,19 +2780,22 @@ function huntLine(){
 function snipeBlk(){
  const box=$('snipeBlk');if(!box)return;const on=view==='snipe'&&page==='Chart';box.hidden=!on;if(!on)return;
  const px=tick||C.at(-1)?.[4];if(!px||!A||stale()){box.replaceChildren(el('b','🎯 Sniper · waiting for live data'));return}
- let x=null,tag='';
+ let x=null,tag='',others=[];
+ try{others=activeList().out.filter(q=>q.name==='Sniper'&&q.k!==a).sort((m,n)=>n.at-m.at);}catch(e){}
  try{const b=sniperOpen();if(b){const p=snipePlans(px).act.find(q=>q.name==='Sniper');if(p){x={d:p.d,entry:p.entry,stop:p.stop,t1:p.t1,t2:p.t2,tfr:p.tfr};tag=p.status.startsWith('ENTER')?'ENTER NOW':p.status.startsWith('HOLD')?'ACTIVE TRADE':p.status}}
  if(!x){const pl=tradePlan();if(pl){x={d:pl.d,entry:pl.entry,stop:pl.stop,t1:pl.t1,t2:pl.t2,tfr:pl.tfr||tf};tag=pl.live?'ACTIVE TRADE':'PLANNED · wait for the trigger'}}
- if(!x){const o=activeList().out.filter(q=>q.name==='Sniper'&&q.k===a).sort((m,n)=>n.at-m.at)[0];if(o){x={d:o.d,entry:o.entry,stop:o.stop,t1:o.t1,t2:o.t2,tfr:o.tfr};tag='OPEN · started '+trapTime(o.at)}}}catch(e){}
- const key=x?[x.d,x.entry,x.stop,x.t2,tag,a].join():'none'+a+Math.round(px/(px<10?.01:10));
+ if(!x){const o=activeList().out.filter(q=>q.name==='Sniper'&&q.k===a).sort((m,n)=>n.at-m.at)[0];if(o){x={d:o.d,entry:o.entry,stop:o.stop,t1:o.t1,t2:o.t2,tfr:o.tfr};tag='OPEN · started '+trapTime(o.at)}}
+ if(!x){const o=others[0];if(o){x={d:o.d,entry:o.entry,stop:o.stop,t1:o.t1,t2:o.t2,tfr:o.tfr,k:o.k};tag='OPEN on '+CN[o.k]+' · started '+trapTime(o.at)}}}catch(e){}
+ const more=others.filter(q=>!(x&&x.k===q.k&&x.entry===q.entry)).slice(0,3),key=(x?[x.d,x.entry,x.stop,x.t2,tag,a].join():'none'+a+Math.round(px/(px<10?.01:10)))+more.map(q=>q.k+q.tfr+q.entry).join();
  if(box.dataset.k===key)return;box.dataset.k=key;
- if(!x){const st=px?sniperStory(px):null;box.className='sblk none';box.replaceChildren(el('b','🎯 SNIPER · no safe trade right now'),el('span',st?st.lines[0]||st.title:'Waiting for the next trap.'));return}
+ if(!x){const st=px?sniperStory(px):null;box.className='sblk none';box.replaceChildren(el('b','🎯 SNIPER · no safe trade on '+CN[a]+' right now'),el('span',st?st.lines[0]||st.title:'Waiting for the next trap.'),...moreRow(more));return}
  const risk=Math.abs(x.entry-x.stop)/x.entry*100,gain=Math.abs(x.t2-x.entry)/x.entry*100,rr=risk?gain/risk:0;
  box.className='sblk '+(x.d>0?'buy':'sell');
- const h=el('div',null,'sh');h.append(el('span',x.d>0?'BUY':'SELL','pill'),el('b',`${CN[a]} · ${x.tfr}`),el('small',tag));
+ const h=el('div',null,'sh');h.append(el('span',x.d>0?'BUY':'SELL','pill'),el('b',`${CN[x.k||a]} · ${x.tfr}`),el('small',tag));
  const g=el('div',null,'sg');for(const[t,v,c]of[['ENTRY',usd(x.entry),''],['STOP · EXIT',usd(x.stop),'down'],['TP 1',x.t1==null?'–':usd(x.t1),'up'],['TP 2',usd(x.t2),'up']]){const q=el('div');q.append(el('small',t),el('b',v,c));g.append(q)}
  const f=el('small',`Risk ${risk.toFixed(2)}% · Reward ${gain.toFixed(2)}% · 1 : ${rr.toFixed(1)} · stop kept ${HUNT_STOP}× wide against stop hunts${risk>=1?' · ⚠ at 100x this stop is past liquidation, use 10x or less':''}`,'sf');
- box.replaceChildren(h,g,f)}
+ box.replaceChildren(h,g,f,...moreRow(more));if(x.k&&x.k!==a){box.onclick=e=>{if(!e.target.closest('.sm'))openSetup(x.k,x.tfr,'Sniper')}}else box.onclick=null}
+function moreRow(L){if(!L.length)return[];const r=el('div',null,'sm');r.append(el('small','Other open Sniper trades: '));for(const q of L){const b=el('button',`${CN[q.k]} ${q.d>0?'BUY':'SELL'} ${q.tfr}`);b.onclick=e=>{e.stopPropagation();openSetup(q.k,q.tfr,'Sniper')};r.append(b)}return[r]}
 setInterval(snipeBlk,700);
 setInterval(huntLine,1000);
 function chartLine(){
