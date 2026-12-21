@@ -156,14 +156,15 @@ body.p-Chart #pChart #main{height:calc(100dvh - 330px);min-height:400px}
 body.p-Chart #pChart #sub{height:70px}
 
 /* SNIPER-BLOCK */
-#snipeBlk{margin-top:4px;padding:8px 10px;border-radius:14px;border:1px solid var(--line);background:var(--panel)}
-#snipeBlk.buy{border-color:rgba(57,255,136,.6);box-shadow:inset 4px 0 0 var(--up)}#snipeBlk.sell{border-color:rgba(255,92,92,.6);box-shadow:inset 4px 0 0 var(--down)}
-#snipeBlk .sh{display:flex;align-items:center;gap:8px}#snipeBlk .sh b{font-size:13px}#snipeBlk .sh small{margin-left:auto;font-size:10.5px;color:var(--mute);text-align:right}
-#snipeBlk .pill{font-weight:800;font-size:12px;padding:2px 10px;border-radius:999px}#snipeBlk.buy .pill{background:rgba(57,255,136,.18);color:var(--up)}#snipeBlk.sell .pill{background:rgba(255,92,92,.18);color:var(--down)}
-#snipeBlk .sg{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:6px}#snipeBlk .sg div{background:rgba(255,255,255,.05);border-radius:9px;padding:5px 6px;min-width:0}
-#snipeBlk .sg small{display:block;font-size:9.5px;color:var(--mute);letter-spacing:.04em}#snipeBlk .sg b{font-size:12.5px;font-variant-numeric:tabular-nums;white-space:nowrap}
+#snipeBlk,#lvBlk{margin-top:4px;padding:8px 10px;border-radius:14px;border:1px solid var(--line);background:var(--panel)}
+#snipeBlk.buy,#lvBlk.buy{border-color:rgba(57,255,136,.6);box-shadow:inset 4px 0 0 var(--up)}#snipeBlk.sell,#lvBlk.sell{border-color:rgba(255,92,92,.6);box-shadow:inset 4px 0 0 var(--down)}
+#snipeBlk .sh,#lvBlk .sh{display:flex;align-items:center;gap:8px}#snipeBlk .sh b,#lvBlk .sh b{font-size:13px}#snipeBlk .sh small,#lvBlk .sh small{margin-left:auto;font-size:10.5px;color:var(--mute);text-align:right}
+#snipeBlk .pill,#lvBlk .pill{font-weight:800;font-size:12px;padding:2px 10px;border-radius:999px}#snipeBlk.buy .pill,#lvBlk.buy .pill{background:rgba(57,255,136,.18);color:var(--up)}#snipeBlk.sell .pill,#lvBlk.sell .pill{background:rgba(255,92,92,.18);color:var(--down)}
+#snipeBlk .sg,#lvBlk .sg{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:6px}#snipeBlk .sg div,#lvBlk .sg div{background:rgba(255,255,255,.05);border-radius:9px;padding:5px 6px;min-width:0}
+#snipeBlk .sg small,#lvBlk .sg small{display:block;font-size:9.5px;color:var(--mute);letter-spacing:.04em}#snipeBlk .sg b,#lvBlk .sg b{font-size:12.5px;font-variant-numeric:tabular-nums;white-space:nowrap}
 #snipeBlk .sm{display:flex;flex-wrap:wrap;gap:5px;align-items:center;margin-top:6px}#snipeBlk .sm small{font-size:10px;color:var(--mute)}#snipeBlk .sm button{font-size:11px;padding:3px 9px;border-radius:999px;border:1px solid var(--line);background:rgba(255,255,255,.05);color:var(--fg)}
-#snipeBlk .sf{display:block;margin-top:5px;font-size:10px;color:var(--mute);line-height:1.3}#snipeBlk.none span{display:block;font-size:11px;color:var(--mute);margin-top:2px}
+#snipeBlk .sf,#lvBlk .sf{display:block;margin-top:5px;font-size:10px;color:var(--mute);line-height:1.3}#snipeBlk.none span,#lvBlk.none span{display:block;font-size:11px;color:var(--mute);margin-top:2px}
+body.levels.p-Chart #pChart #main{height:calc(100dvh - 440px);min-height:340px}body.levels.p-Chart #planLine,body.levels.p-Chart #huntLine{display:none!important}#lvBlk .sh b{white-space:nowrap}
 body.sniper.p-Chart #pChart #main{height:calc(100dvh - 430px);min-height:340px}
 
 /* SNIPER-BRAIN */
@@ -1652,7 +1653,7 @@ function safeTick(){
   if(x.name!=='Mine'&&view!=='mine'&&!muted(x.name)&&s!=null&&x.d*(tick-s)<=0&&x.d*(s-x.stop)>0&&x.d*(tick-x.stop)>0){const key=['safe',x.name,a,tf,x.time].join();if(!told.has(key)){told.add(key);$('banner').textContent=`${names[x.name]}: price reached the safe exit ${usd(s)}. Consider closing. Tap to close.`;$('banner').hidden=false;ring()}}}
 }
 setInterval(safeTick,1000);
-const VERSION='18.12-99';
+const VERSION='18.12-100';
 async function newer(){try{const r=await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'});if(!r.ok)return;const m=(await r.text()).match(/const VERSION='([^']+)'/);if(m&&m[1]!==VERSION)$('update').hidden=false}catch(e){}}
 $('update').onclick=()=>location.replace(location.pathname+'?v='+Date.now());
 setTimeout(newer,3000);setInterval(newer,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)newer()});
@@ -2739,8 +2740,8 @@ const PAGES={Chart:$('pChart'),Setups:$('pSetups'),Active:$('pActive'),Liq:$('pL
  const line=el('button');line.id='planLine';const hunt=el('div');hunt.id='huntLine';
  const mineRow=el('div');mineRow.id='mineRow';const inB=el('button','✚ I entered');inB.id='mIn';const outB=el('button','✓ I exited');outB.id='mOut';mineRow.append(inB,outB);
  const board=el('div');board.id='board';board.hidden=true;
- const sblk=el('div');sblk.id='snipeBlk';sblk.hidden=true;const sbr=document.createElement('details');sbr.id='snipeBrain';sbr.hidden=true;sbr.append(document.createElement('summary'),el('div',null,'bb'));sbr.addEventListener('toggle',()=>{sbr.dataset.k='';brainChart()});const lbr=document.createElement('details');lbr.id='lvBrain';lbr.className='brainBox';lbr.hidden=true;lbr.append(document.createElement('summary'),el('div',null,'bb'));lbr.addEventListener('toggle',()=>{lbr.dataset.k='';lvBrainChart()});
- PAGES.Chart.append(views,$('tfs'),sblk,sbr,lbr,line,hunt,$('tv'),$('mine'),board,mineRow);
+ const sblk=el('div');sblk.id='snipeBlk';sblk.hidden=true;const sbr=document.createElement('details');sbr.id='snipeBrain';sbr.hidden=true;sbr.append(document.createElement('summary'),el('div',null,'bb'));sbr.addEventListener('toggle',()=>{sbr.dataset.k='';brainChart()});const lvb=el('div');lvb.id='lvBlk';lvb.hidden=true;const lbr=document.createElement('details');lbr.id='lvBrain';lbr.className='brainBox';lbr.hidden=true;lbr.append(document.createElement('summary'),el('div',null,'bb'));lbr.addEventListener('toggle',()=>{lbr.dataset.k='';lvBrainChart()});
+ PAGES.Chart.append(views,$('tfs'),sblk,lvb,sbr,lbr,line,hunt,$('tv'),$('mine'),board,mineRow);
  const warn=el('section',null,'box');warn.append($('levWarn'),help);
  const lead=el('section',null,'box');lead.id='leadBox';
  const bxb=el('section',null,'box');bxb.id='bxBox';
@@ -2830,15 +2831,38 @@ function levBrain(px){
  try{const wg=whSig(a,5);row('7 · Big money, last 5 min',wg.score>=25?'Buyers in control':wg.score<=-25?'Sellers in control':'Balanced',wg.score>=25?'up':wg.score<=-25?'down':'');
   if(WH_T[a]&&(wg.lL+wg.lS)>0)row('8 · Liquidations, last 5 min',`longs ${whM(wg.lL)} · shorts ${whM(wg.lS)} ${wg.lS>wg.lL?'(shorts squeezed, pushes up)':wg.lL>wg.lS?'(longs flushed, pushes down)':''}`);}catch(e){}
  if(typeof book!=='undefined'&&book&&book.k===a&&book.buy&&book.sell){const b=book.buy[0],sl=book.sell[0];row('9 · Order book walls',`buy ${b?usd(b.p):'–'} · sell ${sl?usd(sl.p):'–'} (walls can be pulled, so treat as hints)`,'')}
+ {const h=hist['mine'+a+tf],rec=h&&h.list?stats(h.list):null;row(`10 · Past 4 weeks, Levels on ${CN[a]} ${tf}`,rec&&rec.n?`${rec.n} setups · ${rec.won} won · ${plusPct(rec.pnl)} (no leverage, after fees)`:'loading or none','')}
  const lp=lm?levelPlan(lm):null;
- const ok=!block.length,say=ok?(lp?`${lp.d>0?'BUY':'SELL'} if a candle rejects ${usd(lp.entry)} (${lp.lv.kind})`:'Allowed. Waiting for a candle to reject a level'):`Blocked: ${block.join(', ')}`;
+ const bad=block.length+(sp>=2?1:0),pass=Math.max(0,5-bad),ok=!block.length,say=ok?(lp?`${lp.d>0?'BUY':'SELL'} if a candle rejects ${usd(lp.entry)} (${lp.lv.kind})`:'Allowed. Waiting for a candle to reject a level'):`Blocked: ${block.join(', ')}`;
  nodes.push(el('div',ok?'✅ '+say:'⛔ '+say,'brainSay'));
- return{nodes,say,ok}}
+ return{nodes,say,ok,pass,total:5,block}}
 function lvBrainChart(){
  const box=$('lvBrain');if(!box)return;const on=view==='mine'&&page==='Chart';box.hidden=!on;if(!on)return;
  const px=tick||C.at(-1)?.[4],r=levBrain(px);box.querySelector('summary').textContent='🧠 Levels brain · '+r.say;
  if(box.open){const k=r.say+Math.round(px/(px<10?.001:px<1000?.1:5));if(box.dataset.k!==k){box.dataset.k=k;box.querySelector('.bb').replaceChildren(...r.nodes)}}}
 setInterval(lvBrainChart,1500);
+/* LEVELS-BLOCK: planned or open Levels trade with checks, exact size for the chosen risk, safe leverage and the past record */
+function lvBlk(){
+ const box=$('lvBlk');if(!box)return;const on=view==='mine'&&page==='Chart';box.hidden=!on;if(!on)return;
+ const px=tick||C.at(-1)?.[4];if(!px||!A||stale()||!A.done||A.done.length<80){box.className='sblk none';box.replaceChildren(el('b','▤ LEVELS · waiting for live data'));return}
+ histLoad('mine',a);
+ let x=null,tag='';
+ try{const o=focusOpen();if(o){x={d:o.d,entry:o.entry,stop:o.stop,t1:o.t1,t2:o.t2};tag='OPEN · started '+trapTime(o.at)}
+  if(!x){const lp=levelPlan(lvMap());if(lp){x={d:lp.d,entry:lp.entry,stop:lp.stop,t1:lp.t1,t2:lp.t2};tag='PLANNED · rejection at '+usd(lp.entry)}}}catch(e){}
+ const br=levBrain(px),h=hist['mine'+a+tf],rec=h&&h.list?stats(h.list):null;
+ const key=JSON.stringify([x,tag,br.say,br.pass,rec,a,tf,$('cap').value,$('risk').value,$('lev').value]);if(box.dataset.k===key)return;box.dataset.k=key;
+ if(!x){box.className='sblk none';box.replaceChildren(el('b','▤ LEVELS · no trade planned on '+CN[a]+' '+tf),el('span',br.say));return}
+ const risk=Math.abs(x.entry-x.stop)/x.entry*100,gain=Math.abs(x.t2-x.entry)/x.entry*100,rr=risk?gain/risk:0;
+ box.className='sblk '+(x.d>0?'buy':'sell');
+ const hd=el('div',null,'sh');hd.append(el('span',x.d>0?'BUY':'SELL','pill'),el('b',`${CN[a]} · ${tf}`),el('small',tag));
+ const g=el('div',null,'sg');for(const[t,v,c]of[['ENTRY',usd(x.entry),''],['STOP · EXIT',usd(x.stop),'down'],['TP 1',x.t1==null?'–':usd(x.t1),'up'],['TP 2',usd(x.t2),'up']]){const q=el('div');q.append(el('small',t),el('b',v,c));g.append(q)}
+ const lev=num('lev',1,125),z=plan({d:x.d,stop:x.stop},x.entry,num('cap',0,1e12),num('risk',0,100)/100,lev);
+ const f1=el('small',`Checks ${br.pass}/${br.total} ${br.ok?'✅':'⛔ '+br.block.join(', ')} · Risk ${risk.toFixed(2)}% · Reward ${gain.toFixed(2)}% · 1 : ${rr.toFixed(1)}`,'sf');
+ const f2=el('small',`Size for your risk: ${z.u.toFixed(a==='BTC'?4:a==='XAU'?3:1)} ${CN[a]} (${usd(z.value)}), margin ${usd(z.margin)} at ${lev}x. A stop loses about ${usd(z.loss)} with fees. ${z.unsafe?'⚠ At '+lev+'x you are liquidated BEFORE the stop. Use '+z.safe+'x or less.':'Safe leverage up to '+z.safe+'x.'}`,'sf');
+ const f3=el('small',rec&&rec.n?`Past 4 weeks, Levels on ${CN[a]} ${tf}: ${rec.n} setups, ${rec.won} won, ${plusPct(rec.pnl)} (no leverage, after fees). Past results do not promise future ones.`:'Past 4 weeks record: loading or no setups on this chart.','sf');
+ box.replaceChildren(hd,g,f1,f2)}
+setInterval(lvBlk,900);
+
 
 /* SNIPER-BRAIN: shows how Sniper thinks, step by step, and what it is waiting for */
 const brow=(n,v,cls)=>{const r=el('div',null,'row between vote');r.append(el('span',n),el('b',v,cls));return r};
