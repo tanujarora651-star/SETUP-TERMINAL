@@ -164,8 +164,8 @@ body.p-Chart #pChart #sub{height:70px}
 #snipeBlk .sg small,#lvBlk .sg small{display:block;font-size:9.5px;color:var(--mute);letter-spacing:.04em}#snipeBlk .sg b,#lvBlk .sg b{font-size:12.5px;font-variant-numeric:tabular-nums;white-space:nowrap}
 #snipeBlk .sm{display:flex;flex-wrap:wrap;gap:5px;align-items:center;margin-top:6px}#snipeBlk .sm small{font-size:10px;color:var(--mute)}#snipeBlk .sm button{font-size:11px;padding:3px 9px;border-radius:999px;border:1px solid var(--line);background:rgba(255,255,255,.05);color:var(--fg)}
 #snipeBlk .sf,#lvBlk .sf{display:block;margin-top:5px;font-size:10px;color:var(--mute);line-height:1.3}#snipeBlk.none span,#lvBlk.none span{display:block;font-size:11px;color:var(--mute);margin-top:2px}
-body.levels.p-Chart #pChart #main{height:calc(100dvh - 440px);min-height:340px}body.levels.p-Chart #planLine,body.levels.p-Chart #huntLine{display:none!important}#lvBlk .sh b{white-space:nowrap}
-body.sniper.p-Chart #pChart #main{height:calc(100dvh - 430px);min-height:340px}
+body.levels.p-Chart #pChart #main{height:calc(100dvh - 440px);min-height:340px}body.levels.p-Chart #planLine,body.levels.p-Chart #huntLine{display:none!important}body.sniper.p-Chart #planLine{display:none!important}#lvBlk .sh b{white-space:nowrap}
+body.sniper.p-Chart #pChart #main{height:calc(100dvh - 400px);min-height:340px}
 
 /* SNIPER-BRAIN */
 #snipeBrain,#lvBrain{margin-top:4px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}#snipeBrain summary,#lvBrain summary{padding:6px 10px;font-size:12px;font-weight:700;cursor:pointer;list-style:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#snipeBrain summary::-webkit-details-marker,#lvBrain summary::-webkit-details-marker{display:none}
@@ -1654,7 +1654,7 @@ function safeTick(){
   if(x.name!=='Mine'&&view!=='mine'&&!muted(x.name)&&s!=null&&x.d*(tick-s)<=0&&x.d*(s-x.stop)>0&&x.d*(tick-x.stop)>0){const key=['safe',x.name,a,tf,x.time].join();if(!told.has(key)){told.add(key);$('banner').textContent=`${names[x.name]}: price reached the safe exit ${usd(s)}. Consider closing. Tap to close.`;$('banner').hidden=false;ring()}}}
 }
 setInterval(safeTick,1000);
-const VERSION='18.12-101';
+const VERSION='18.12-102';
 async function newer(){try{const r=await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'});if(!r.ok)return;const m=(await r.text()).match(/const VERSION='([^']+)'/);if(m&&m[1]!==VERSION)$('update').hidden=false}catch(e){}}
 $('update').onclick=()=>location.replace(location.pathname+'?v='+Date.now());
 setTimeout(newer,3000);setInterval(newer,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)newer()});
@@ -2523,7 +2523,7 @@ function tradePlan(){
 /* an open trade of this terminal on this coin and timeframe (from the month replay), drawn when there is no live or planned one */
 function focusOpen(){
  const px=tick||C.at(-1)?.[4],name=PLAN_OF[view];if(!name||!px||!A||stale()||store.mine?.[a])return null;
- let o=null;try{o=activeList().out.filter(x=>x.k===a&&x.tfr===tf&&x.name===name&&x.d*(px-x.stop)>0&&x.d*(px-x.t2)<0).sort((x,y)=>y.at-x.at)[0]}catch(e){}
+ let o=null;try{o=activeList().out.filter(x=>x.k===a&&x.name===name&&x.d*(px-x.stop)>0&&x.d*(px-x.t2)<0).sort((x,y)=>(y.tfr===tf)-(x.tfr===tf)||y.at-x.at)[0]}catch(e){}
  return o?{...o,time:o.at,live:true,open:true}:null}
 const shownPlan=()=>tradePlan()||focusOpen();
 function planShade(g,Y,X,right){
@@ -2533,7 +2533,7 @@ function planShade(g,Y,X,right){
  const box=(y,fill,line)=>{g.fillStyle=fill;g.fillRect(x,Math.min(e,y),right-x,Math.abs(y-e));g.strokeStyle=line;g.lineWidth=1;g.setLineDash(p.live?[]:[5,3]);g.strokeRect(x,Math.min(e,y),right-x,Math.abs(y-e));g.setLineDash([])};
  g.save();box(st,'rgba(255,61,90,.28)','#ff3d5a');box(t2,'rgba(0,200,130,.24)','#00b87a');
  const text=(t,y,color)=>{g.font='bold 10px system-ui,sans-serif';g.lineWidth=3;g.strokeStyle=HALO();g.strokeText(t,x+5,y);g.fillStyle=color;g.fillText(t,x+5,y)},word=p.d>0?'BUY':'SELL',up=t2<e;
- text(p.live?`${word} TRADE${p.open?' · OPEN':''}`:`PLANNED ${word} · WAIT`,e+(up?-4:12),lightOn?'#10131f':'#fff');
+ text(p.live?`${word} TRADE${p.open?' · OPEN'+(p.tfr&&p.tfr!==tf?' '+p.tfr:''):''}`:`PLANNED ${word} · WAIT`,e+(up?-4:12),lightOn?'#10131f':'#fff');
  text('TARGET',up?t2+12:t2-4,'#00b87a');text('STOP',up?st-4:st+12,'#ff3d5a');g.restore();return true;
 }
 /* END-NEXT-PLAN */
@@ -2790,11 +2790,12 @@ function huntLine(){
 function snipeBlk(){
  const box=$('snipeBlk');if(!box)return;const on=view==='snipe'&&page==='Chart';box.hidden=!on;if(!on)return;
  const px=tick||C.at(-1)?.[4];if(!px||!A||stale()){box.replaceChildren(el('b','🎯 Sniper · waiting for live data'));return}
+ histLoad('sniper',a);
  let x=null,tag='',others=[];
  try{others=activeList().out.filter(q=>q.name==='Sniper'&&q.k!==a).sort((m,n)=>n.at-m.at);}catch(e){}
  try{const b=sniperOpen();if(b){const p=snipePlans(px).act.find(q=>q.name==='Sniper');if(p){x={d:p.d,entry:p.entry,stop:p.stop,t1:p.t1,t2:p.t2,tfr:p.tfr};tag=p.status.startsWith('ENTER')?'ENTER NOW':p.status.startsWith('HOLD')?'ACTIVE TRADE':p.status}}
  if(!x){const pl=tradePlan();if(pl){x={d:pl.d,entry:pl.entry,stop:pl.stop,t1:pl.t1,t2:pl.t2,tfr:pl.tfr||tf};tag=pl.live?'ACTIVE TRADE':'PLANNED · wait for the trigger'}}
- if(!x){const o=activeList().out.filter(q=>q.name==='Sniper'&&q.k===a).sort((m,n)=>n.at-m.at)[0];if(o){x={d:o.d,entry:o.entry,stop:o.stop,t1:o.t1,t2:o.t2,tfr:o.tfr};tag='OPEN · started '+trapTime(o.at)}}
+ if(!x){const o=activeList().out.filter(q=>q.name==='Sniper'&&q.k===a).sort((m,n)=>(n.tfr===tf)-(m.tfr===tf)||n.at-m.at)[0];if(o){x={d:o.d,entry:o.entry,stop:o.stop,t1:o.t1,t2:o.t2,tfr:o.tfr};tag='OPEN · started '+trapTime(o.at)}}
  if(!x){const o=others[0];if(o){x={d:o.d,entry:o.entry,stop:o.stop,t1:o.t1,t2:o.t2,tfr:o.tfr,k:o.k};tag='OPEN on '+CN[o.k]+' · started '+trapTime(o.at)}}}catch(e){}
  const more=others.filter(q=>!(x&&x.k===q.k&&x.entry===q.entry)).slice(0,3),key=(x?[x.d,x.entry,x.stop,x.t2,tag,a].join():'none'+a+Math.round(px/(px<10?.01:10)))+more.map(q=>q.k+q.tfr+q.entry).join();
  if(box.dataset.k===key)return;box.dataset.k=key;
