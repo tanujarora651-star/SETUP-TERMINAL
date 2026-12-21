@@ -170,6 +170,7 @@ body.sniper.p-Chart #pChart #main{height:calc(100dvh - 430px);min-height:340px}
 /* SNIPER-BRAIN */
 #snipeBrain,#lvBrain{margin-top:4px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}#snipeBrain summary,#lvBrain summary{padding:6px 10px;font-size:12px;font-weight:700;cursor:pointer;list-style:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#snipeBrain summary::-webkit-details-marker,#lvBrain summary::-webkit-details-marker{display:none}
 #snipeBrain .bb,#lvBrain .bb{padding:2px 10px 8px;max-height:46vh;overflow:auto;font-size:11.5px}.brainSay{margin:5px 0;font-size:12px;font-weight:600}
+#sndBtn{margin:4px 0 0;padding:3px 11px;font-size:11.5px;border-radius:999px}#sndBtn.off{opacity:.75}
 </style></head><body>
 <div class="app">
  <header id="top"></header><button id="update" hidden>New version ready. Tap to update.</button><div id="pChart"></div><div id="pSetups" hidden></div><div id="pActive" hidden></div><div id="pPredict" hidden></div><div id="pLiq" hidden></div><div id="pNews" hidden></div>
@@ -628,7 +629,7 @@ function lists(){
  const j=store.journal;$('jsum').textContent=j.length?'Saved in this browser.':'No trades yet. "Add to journal" appears on an ENTER call.';
  $('jbody').replaceChildren(...j.slice().reverse().map(e=>{const r=tr([when(e.time),e.name,'Entry '+usd(e.entry),'Stop '+usd(e.stop),'TP '+usd(e.t1)]),td=el('td'),s=el('select');s.setAttribute('aria-label','Outcome');['Open','Target','Stop','Invalid'].forEach(v=>s.add(new Option(v)));s.value=e.out;s.onchange=()=>{e.out=s.value;save()};td.append(s);r.append(td);return r}));
 }
-function beep(){try{const o=audio.createOscillator();o.connect(audio.destination);o.start();o.stop(audio.currentTime+.4)}catch(e){}}
+function beep(){if(!store.snd)return;try{const o=audio.createOscillator();o.connect(audio.destination);o.start();o.stop(audio.currentTime+.4)}catch(e){}}
 
 /* live stream */
 function onLive(d){
@@ -1653,7 +1654,7 @@ function safeTick(){
   if(x.name!=='Mine'&&view!=='mine'&&!muted(x.name)&&s!=null&&x.d*(tick-s)<=0&&x.d*(s-x.stop)>0&&x.d*(tick-x.stop)>0){const key=['safe',x.name,a,tf,x.time].join();if(!told.has(key)){told.add(key);$('banner').textContent=`${names[x.name]}: price reached the safe exit ${usd(s)}. Consider closing. Tap to close.`;$('banner').hidden=false;ring()}}}
 }
 setInterval(safeTick,1000);
-const VERSION='18.12-100';
+const VERSION='18.12-101';
 async function newer(){try{const r=await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'});if(!r.ok)return;const m=(await r.text()).match(/const VERSION='([^']+)'/);if(m&&m[1]!==VERSION)$('update').hidden=false}catch(e){}}
 $('update').onclick=()=>location.replace(location.pathname+'?v='+Date.now());
 setTimeout(newer,3000);setInterval(newer,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)newer()});
@@ -1670,7 +1671,7 @@ for(const e of ['touchend','click'])addEventListener(e,()=>{try{if(navigator.aud
 let ringing=null,lock=null,asking=false;
 async function keepAwake(){if(asking||document.hidden||lock&&!lock.released||!navigator.wakeLock)return;asking=true;try{lock=await navigator.wakeLock.request('screen')}catch(e){}asking=false}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)keepAwake()});
-function ring(){try{if(navigator.audioSession)navigator.audioSession.type='playback';audio=audio||new AudioContext();audio.resume();for(let i=0;i<4;i++){const o=audio.createOscillator(),t=audio.currentTime+i*.25;o.type='square';o.frequency.value=i%2?1320:880;o.connect(audio.destination);o.start(t);o.stop(t+.18)}}catch(e){}navigator.vibrate?.([300,100,300])}
+function ring(){if(!store.snd)return;try{if(navigator.audioSession)navigator.audioSession.type='playback';audio=audio||new AudioContext();audio.resume();for(let i=0;i<4;i++){const o=audio.createOscillator(),t=audio.currentTime+i*.25;o.type='square';o.frequency.value=i%2?1320:880;o.connect(audio.destination);o.start(t);o.stop(t+.18)}}catch(e){}navigator.vibrate?.([300,100,300])}
 function silence(){clearInterval(ringing?.timer);ringing=null;$('enter').hidden=true}
 /* which terminal a setup belongs to. Its button keeps a red dot until you open it */
 const TERM={Core:['★ Setup','vCore','core'],Claude:['◆ Claude','vAI','ai'],Sniper:['🎯 Sniper','vSnipe','snipe'],Alpha:['α Alpha','vAlpha','alpha'],Infinity:['∞ Infinity','vInf','inf'],Levels:['▤ Levels','vMine','mine'],Score:['Levels','vMine','mine'],Breakout:['Levels','vMine','mine']};
@@ -2736,7 +2737,8 @@ const PAGES={Chart:$('pChart'),Setups:$('pSetups'),Active:$('pActive'),Liq:$('pL
  const [far,pat,key,real,mtf,alert,journal,log,size]=rows,views=$('vTV').parentElement,help=$('now').querySelector('details'),foot=[...document.querySelectorAll('.app>p.mute')].pop();
  views.id='vrow';views.className='';
  const mini=el('div');mini.id='mktMini';
- $('top').append(mini,$('price').closest('.row.between'),$('status'),$('banner'));
+ const snd=el('button');snd.id='sndBtn';const sndTxt=()=>{snd.textContent=store.snd?'🔊 Sound on':'🔕 Sound off';snd.className=store.snd?'':'off'};sndTxt();snd.onclick=()=>{store.snd=!store.snd;save();sndTxt();if(store.snd)beep()};
+ $('top').append(mini,$('price').closest('.row.between'),$('status'),snd,$('banner'));
  const line=el('button');line.id='planLine';const hunt=el('div');hunt.id='huntLine';
  const mineRow=el('div');mineRow.id='mineRow';const inB=el('button','✚ I entered');inB.id='mIn';const outB=el('button','✓ I exited');outB.id='mOut';mineRow.append(inB,outB);
  const board=el('div');board.id='board';board.hidden=true;
