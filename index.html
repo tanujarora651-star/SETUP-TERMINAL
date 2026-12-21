@@ -164,7 +164,7 @@ body.p-Chart #pChart #sub{height:70px}
 #snipeBlk .sg small,#lvBlk .sg small{display:block;font-size:9.5px;color:var(--mute);letter-spacing:.04em}#snipeBlk .sg b,#lvBlk .sg b{font-size:12.5px;font-variant-numeric:tabular-nums;white-space:nowrap}
 #snipeBlk .sm{display:flex;flex-wrap:wrap;gap:5px;align-items:center;margin-top:6px}#snipeBlk .sm small{font-size:10px;color:var(--mute)}#snipeBlk .sm button{font-size:11px;padding:3px 9px;border-radius:999px;border:1px solid var(--line);background:rgba(255,255,255,.05);color:var(--fg)}
 #snipeBlk .sf,#lvBlk .sf{display:block;margin-top:5px;font-size:10px;color:var(--mute);line-height:1.3}#snipeBlk.none span,#lvBlk.none span{display:block;font-size:11px;color:var(--mute);margin-top:2px}
-body.levels.p-Chart #pChart #main{height:calc(100dvh - 440px);min-height:340px}body.levels.p-Chart #planLine,body.levels.p-Chart #huntLine{display:none!important}body.sniper.p-Chart #planLine{display:none!important}#lvBlk .sh b{white-space:nowrap}
+body.levels.p-Chart #pChart #main{height:calc(100dvh - 440px);min-height:340px}body.levels.p-Chart #planLine,body.levels.p-Chart #huntLine{display:none!important}body.sniper.p-Chart #planLine{display:none!important}#lvBlk .sh b{white-space:nowrap}#lvBlk .sh small{font-size:11.5px;font-weight:700;color:var(--fg);flex:1}#lvBlk .trig{white-space:pre-line;font-size:11.5px;line-height:1.45;margin:6px 0 2px;padding:6px 8px;border-radius:9px;background:rgba(255,255,255,.06)}#lvBlk.go{animation:glow 1.2s infinite alternate}@keyframes glow{to{box-shadow:0 0 14px rgba(57,255,136,.7)}}
 body.sniper.p-Chart #pChart #main{height:calc(100dvh - 400px);min-height:340px}
 
 /* SNIPER-BRAIN */
@@ -1654,7 +1654,7 @@ function safeTick(){
   if(x.name!=='Mine'&&view!=='mine'&&!muted(x.name)&&s!=null&&x.d*(tick-s)<=0&&x.d*(s-x.stop)>0&&x.d*(tick-x.stop)>0){const key=['safe',x.name,a,tf,x.time].join();if(!told.has(key)){told.add(key);$('banner').textContent=`${names[x.name]}: price reached the safe exit ${usd(s)}. Consider closing. Tap to close.`;$('banner').hidden=false;ring()}}}
 }
 setInterval(safeTick,1000);
-const VERSION='18.12-102';
+const VERSION='18.12-103';
 async function newer(){try{const r=await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'});if(!r.ok)return;const m=(await r.text()).match(/const VERSION='([^']+)'/);if(m&&m[1]!==VERSION)$('update').hidden=false}catch(e){}}
 $('update').onclick=()=>location.replace(location.pathname+'?v='+Date.now());
 setTimeout(newer,3000);setInterval(newer,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)newer()});
@@ -2845,25 +2845,40 @@ function lvBrainChart(){
  if(box.open){const k=r.say+Math.round(px/(px<10?.001:px<1000?.1:5));if(box.dataset.k!==k){box.dataset.k=k;box.querySelector('.bb').replaceChildren(...r.nodes)}}}
 setInterval(lvBrainChart,1500);
 /* LEVELS-BLOCK: planned or open Levels trade with checks, exact size for the chosen risk, safe leverage and the past record */
+const tfMs=t=>parseInt(t)*({m:6e4,h:36e5,d:864e5}[t.slice(-1)]||6e4),clk=ms=>{ms=Math.max(0,Math.round(ms/1e3));return Math.floor(ms/60)+':'+String(ms%60).padStart(2,'0')};
+/* exact entry instruction for the planned Levels trade, from the candle that is forming right now */
+function lvTrigger(lp,px,br){
+ const k=C.at(-1),I=A.X.I,atr=I.atr[I.atr.length-1]||I.atr.at(-1),d=lp.d,L=lp.entry,ms=tfMs(tf),left=k[0]+ms-Date.now(),word=d>0?'BUY':'SELL',rg=k[2]-k[3]||1;
+ const touched=d>0?k[3]<=L+.1*atr:k[2]>=L-.1*atr;
+ if(!touched){const gap=Math.abs(px-L);return{head:`⏳ WAIT · ${usd(gap)} (${(gap/px*100).toFixed(2)}%) from the entry level`,lines:[`Do nothing yet. Price must first reach ${usd(L)}. The app tells you when it gets there.`]}}
+ const closeOk=d>0?px>L:px<L,body=d>0?px>k[1]:px<k[1],wick=(d>0?Math.min(k[1],px)-k[3]:k[2]-Math.max(k[1],px))/rg,hr=new Date(Date.now()+198e5).getUTCHours();
+ let v20=0;const c=A.done,n=c.length-1;for(let q=n-19;q<=n;q++)v20+=c[q][5];const vr=k[5]/(v20/20||1);
+ const t=(ok,txt)=>(ok?'✓ ':'✗ ')+txt;
+ const all=closeOk&&body&&wick>=.4&&vr<LEV_VOL&&hr>=6&&br.ok;
+ return{head:`👀 AT THE LEVEL · ${tf} candle closes in ${clk(left)}`,lines:[
+  `Enter ${word} only if this candle CLOSES with every box ticked. Right now:`,
+  t(closeOk,`closes ${d>0?'above':'below'} ${usd(L)}`),t(body,`${d>0?'green':'red'} candle (close ${d>0?'above':'below'} its open)`),t(wick>=.4,`${d>0?'lower':'upper'} wick at least 40% of the candle (now ${Math.round(Math.max(0,wick)*100)}%)`),t(vr<LEV_VOL,`volume under ${LEV_VOL}× normal (now ${vr.toFixed(1)}×)`),t(hr>=6,'not the thin hours 00:00-06:00 IST'),t(br.ok,'no news or other block'),
+  all?`✅ All good so far. If it still looks like this at the close, enter ${word} at the close. The stop goes ${d>0?'under the candle low':'over the candle high'}.`:`Not all ticked. If it closes like this, do NOT enter.`]}}
 function lvBlk(){
  const box=$('lvBlk');if(!box)return;const on=view==='mine'&&page==='Chart';box.hidden=!on;if(!on)return;
  const px=tick||C.at(-1)?.[4];if(!px||!A||stale()||!A.done||A.done.length<80){box.className='sblk none';box.replaceChildren(el('b','▤ LEVELS · waiting for live data'));return}
  histLoad('mine',a);
  let x=null,tag='';
- try{const o=focusOpen();if(o){x={d:o.d,entry:o.entry,stop:o.stop,t1:o.t1,t2:o.t2};tag='OPEN · started '+trapTime(o.at)}
-  if(!x){const lp=levelPlan(lvMap());if(lp){x={d:lp.d,entry:lp.entry,stop:lp.stop,t1:lp.t1,t2:lp.t2};tag='PLANNED · rejection at '+usd(lp.entry)}}}catch(e){}
- const br=levBrain(px),h=hist['mine'+a+tf],rec=h&&h.list?stats(h.list):null;
- const key=JSON.stringify([x,tag,br.say,br.pass,rec,a,tf,$('cap').value,$('risk').value,$('lev').value]);if(box.dataset.k===key)return;box.dataset.k=key;
+ let trig=null,fresh=false;const br=levBrain(px);
+ try{const o=focusOpen();if(o){x={d:o.d,entry:o.entry,stop:o.stop,t1:o.t1,t2:o.t2,tfr:o.tfr};fresh=Date.now()-o.at<1.5*tfMs(o.tfr)&&Math.abs(px-o.entry)<.5*Math.abs(o.entry-o.stop);tag=fresh?`✅ ENTER NOW · ${o.d>0?'BUY':'SELL'} at market, about ${usd(px)}`:'RUNNING since '+trapTime(o.at)+' · do not chase it'}
+  if(!x){const lp=levelPlan(lvMap());if(lp){x={d:lp.d,entry:lp.entry,stop:lp.stop,t1:lp.t1,t2:lp.t2};trig=lvTrigger(lp,px,br);tag=trig.head}}}catch(e){}
+ const h=hist['mine'+a+tf],rec=h&&h.list?stats(h.list):null;
+ const key=JSON.stringify([x,tag,trig&&trig.lines,br.say,br.pass,rec,a,tf,$('cap').value,$('risk').value,$('lev').value]);if(box.dataset.k===key)return;box.dataset.k=key;
  if(!x){box.className='sblk none';box.replaceChildren(el('b','▤ LEVELS · no trade planned on '+CN[a]+' '+tf),el('span',br.say));return}
  const risk=Math.abs(x.entry-x.stop)/x.entry*100,gain=Math.abs(x.t2-x.entry)/x.entry*100,rr=risk?gain/risk:0;
- box.className='sblk '+(x.d>0?'buy':'sell');
- const hd=el('div',null,'sh');hd.append(el('span',x.d>0?'BUY':'SELL','pill'),el('b',`${CN[a]} · ${tf}`),el('small',tag));
+ box.className='sblk '+(x.d>0?'buy':'sell')+(fresh?' go':'');
+ const hd=el('div',null,'sh');hd.append(el('span',x.d>0?'BUY':'SELL','pill'),el('b',`${CN[a]} · ${x.tfr||tf}`),el('small',tag));
  const g=el('div',null,'sg');for(const[t,v,c]of[['ENTRY',usd(x.entry),''],['STOP · EXIT',usd(x.stop),'down'],['TP 1',x.t1==null?'–':usd(x.t1),'up'],['TP 2',usd(x.t2),'up']]){const q=el('div');q.append(el('small',t),el('b',v,c));g.append(q)}
  const lev=num('lev',1,125),z=plan({d:x.d,stop:x.stop},x.entry,num('cap',0,1e12),num('risk',0,100)/100,lev);
  const f1=el('small',`Checks ${br.pass}/${br.total} ${br.ok?'✅':'⛔ '+br.block.join(', ')} · Risk ${risk.toFixed(2)}% · Reward ${gain.toFixed(2)}% · 1 : ${rr.toFixed(1)}`,'sf');
  const f2=el('small',`Size for your risk: ${z.u.toFixed(a==='BTC'?4:a==='XAU'?3:1)} ${CN[a]} (${usd(z.value)}), margin ${usd(z.margin)} at ${lev}x. A stop loses about ${usd(z.loss)} with fees. ${z.unsafe?'⚠ At '+lev+'x you are liquidated BEFORE the stop. Use '+z.safe+'x or less.':'Safe leverage up to '+z.safe+'x.'}`,'sf');
  const f3=el('small',rec&&rec.n?`Past 4 weeks, Levels on ${CN[a]} ${tf}: ${rec.n} setups, ${rec.won} won, ${plusPct(rec.pnl)} (no leverage, after fees). Past results do not promise future ones.`:'Past 4 weeks record: loading or no setups on this chart.','sf');
- box.replaceChildren(hd,g,f1,f2)}
+ box.replaceChildren(hd,...(trig?[el('div',trig.lines.join('\n'),'trig')]:[]),g,f1,f2)}
 setInterval(lvBlk,900);
 
 
