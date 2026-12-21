@@ -154,6 +154,16 @@ body.p-Chart #planLine>:nth-child(2){font-size:10.5px}
 body.p-Chart #huntLine,body.p-Chart #whaleLine{background:rgba(148,163,210,.05)}
 body.p-Chart #pChart #main{height:calc(100dvh - 330px);min-height:400px}
 body.p-Chart #pChart #sub{height:70px}
+
+/* SNIPER-BLOCK */
+#snipeBlk{margin-top:4px;padding:8px 10px;border-radius:14px;border:1px solid var(--line);background:var(--panel)}
+#snipeBlk.buy{border-color:rgba(57,255,136,.6);box-shadow:inset 4px 0 0 var(--up)}#snipeBlk.sell{border-color:rgba(255,92,92,.6);box-shadow:inset 4px 0 0 var(--down)}
+#snipeBlk .sh{display:flex;align-items:center;gap:8px}#snipeBlk .sh b{font-size:13px}#snipeBlk .sh small{margin-left:auto;font-size:10.5px;color:var(--mute);text-align:right}
+#snipeBlk .pill{font-weight:800;font-size:12px;padding:2px 10px;border-radius:999px}#snipeBlk.buy .pill{background:rgba(57,255,136,.18);color:var(--up)}#snipeBlk.sell .pill{background:rgba(255,92,92,.18);color:var(--down)}
+#snipeBlk .sg{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:6px}#snipeBlk .sg div{background:rgba(255,255,255,.05);border-radius:9px;padding:5px 6px;min-width:0}
+#snipeBlk .sg small{display:block;font-size:9.5px;color:var(--mute);letter-spacing:.04em}#snipeBlk .sg b{font-size:12.5px;font-variant-numeric:tabular-nums;white-space:nowrap}
+#snipeBlk .sf{display:block;margin-top:5px;font-size:10px;color:var(--mute);line-height:1.3}#snipeBlk.none span{display:block;font-size:11px;color:var(--mute);margin-top:2px}
+body.sniper.p-Chart #pChart #main{height:calc(100dvh - 430px);min-height:340px}
 </style></head><body>
 <div class="app">
  <header id="top"></header><button id="update" hidden>New version ready. Tap to update.</button><div id="pChart"></div><div id="pSetups" hidden></div><div id="pActive" hidden></div><div id="pPredict" hidden></div><div id="pLiq" hidden></div><div id="pNews" hidden></div>
@@ -1637,7 +1647,7 @@ function safeTick(){
   if(x.name!=='Mine'&&view!=='mine'&&!muted(x.name)&&s!=null&&x.d*(tick-s)<=0&&x.d*(s-x.stop)>0&&x.d*(tick-x.stop)>0){const key=['safe',x.name,a,tf,x.time].join();if(!told.has(key)){told.add(key);$('banner').textContent=`${names[x.name]}: price reached the safe exit ${usd(s)}. Consider closing. Tap to close.`;$('banner').hidden=false;ring()}}}
 }
 setInterval(safeTick,1000);
-const VERSION='18.12-95';
+const VERSION='18.12-96';
 async function newer(){try{const r=await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'});if(!r.ok)return;const m=(await r.text()).match(/const VERSION='([^']+)'/);if(m&&m[1]!==VERSION)$('update').hidden=false}catch(e){}}
 $('update').onclick=()=>location.replace(location.pathname+'?v='+Date.now());
 setTimeout(newer,3000);setInterval(newer,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)newer()});
@@ -2500,7 +2510,7 @@ function tradePlan(){
  else if(view==='mine'){const lp=levelPlan(levelMap(A.done));if(lp)v={d:lp.d,entry:lp.entry,stop:lp.stop,t1:lp.t1,t2:lp.t2,live:false}}
  else{const z=nextZone(px);
   /* trap or box zone: in at the near edge, stop just past the far edge, targets at 1x (Sniper) or 1.5x, then 2x or 3x the risk */
-  if(z){const atr=A.X.I.atr[A.n],d=z.d,entry=d>0?z.hi:z.lo,far=d>0?z.lo:z.hi,R=view==='inf'?2*A.X.I.atr[A.n]:view==='alpha'?alphaStop(A.done,A.X.I,A.n,d,'pullback'):Math.max(d*(entry-far)+.25*atr,atr),m=view==='snipe'?[1,2]:[1.5,3];v={d,entry,stop:entry-d*R,t1:view==='inf'?null:entry+d*m[0]*R,t2:entry+d*(view==='inf'?2:m[1])*R,live:false}}}
+  if(z){const atr=A.X.I.atr[A.n],d=z.d,entry=d>0?z.hi:z.lo,far=d>0?z.lo:z.hi,R=view==='inf'?2*A.X.I.atr[A.n]:view==='alpha'?alphaStop(A.done,A.X.I,A.n,d,'pullback'):Math.max(d*(entry-far)+.25*atr,atr),m=view==='snipe'?[1,2]:[1.5,3];v={d,entry,stop:entry-d*R*(view==='snipe'?HUNT_STOP:1),t1:view==='inf'?null:entry+d*m[0]*R,t2:entry+d*(view==='inf'?2:m[1])*R,live:false}}}
  planMemo={key,at:Date.now(),v};return v;
 }
 /* an open trade of this terminal on this coin and timeframe (from the month replay), drawn when there is no live or planned one */
@@ -2721,7 +2731,8 @@ const PAGES={Chart:$('pChart'),Setups:$('pSetups'),Active:$('pActive'),Liq:$('pL
  const line=el('button');line.id='planLine';const hunt=el('div');hunt.id='huntLine';
  const mineRow=el('div');mineRow.id='mineRow';const inB=el('button','✚ I entered');inB.id='mIn';const outB=el('button','✓ I exited');outB.id='mOut';mineRow.append(inB,outB);
  const board=el('div');board.id='board';board.hidden=true;
- PAGES.Chart.append(views,$('tfs'),line,hunt,$('tv'),$('mine'),board,mineRow);
+ const sblk=el('div');sblk.id='snipeBlk';sblk.hidden=true;
+ PAGES.Chart.append(views,$('tfs'),sblk,line,hunt,$('tv'),$('mine'),board,mineRow);
  const warn=el('section',null,'box');warn.append($('levWarn'),help);
  const lead=el('section',null,'box');lead.id='leadBox';
  const bxb=el('section',null,'box');bxb.id='bxBox';
@@ -2763,6 +2774,25 @@ function huntLine(){
  h.hidden=false;h.className=z.d>0?'hb':'hs';
  h.replaceChildren(el('b',`🔎 HUNTING · next ${word} ${busy?'(after this trade) ':''}${inside?'· PRICE IS IN THE ZONE':''}`),el('span',`Zone ${usd(z.lo)} – ${usd(z.hi)}${dist?' · '+usd(dist)+' away':''}`),el('span',z.need));
 }
+
+/* SNIPER-BLOCK: one clear box with Entry, Stop and Take profit, always on the Sniper chart */
+function snipeBlk(){
+ const box=$('snipeBlk');if(!box)return;const on=view==='snipe'&&page==='Chart';box.hidden=!on;if(!on)return;
+ const px=tick||C.at(-1)?.[4];if(!px||!A||stale()){box.replaceChildren(el('b','🎯 Sniper · waiting for live data'));return}
+ let x=null,tag='';
+ try{const b=sniperOpen();if(b){const p=snipePlans(px).act.find(q=>q.name==='Sniper');if(p){x={d:p.d,entry:p.entry,stop:p.stop,t1:p.t1,t2:p.t2,tfr:p.tfr};tag=p.status.startsWith('ENTER')?'ENTER NOW':p.status.startsWith('HOLD')?'ACTIVE TRADE':p.status}}
+ if(!x){const pl=tradePlan();if(pl){x={d:pl.d,entry:pl.entry,stop:pl.stop,t1:pl.t1,t2:pl.t2,tfr:pl.tfr||tf};tag=pl.live?'ACTIVE TRADE':'PLANNED · wait for the trigger'}}
+ if(!x){const o=activeList().out.filter(q=>q.name==='Sniper'&&q.k===a).sort((m,n)=>n.at-m.at)[0];if(o){x={d:o.d,entry:o.entry,stop:o.stop,t1:o.t1,t2:o.t2,tfr:o.tfr};tag='OPEN · started '+trapTime(o.at)}}}catch(e){}
+ const key=x?[x.d,x.entry,x.stop,x.t2,tag,a].join():'none'+a+Math.round(px/(px<10?.01:10));
+ if(box.dataset.k===key)return;box.dataset.k=key;
+ if(!x){const st=px?sniperStory(px):null;box.className='sblk none';box.replaceChildren(el('b','🎯 SNIPER · no safe trade right now'),el('span',st?st.lines[0]||st.title:'Waiting for the next trap.'));return}
+ const risk=Math.abs(x.entry-x.stop)/x.entry*100,gain=Math.abs(x.t2-x.entry)/x.entry*100,rr=risk?gain/risk:0;
+ box.className='sblk '+(x.d>0?'buy':'sell');
+ const h=el('div',null,'sh');h.append(el('span',x.d>0?'BUY':'SELL','pill'),el('b',`${CN[a]} · ${x.tfr}`),el('small',tag));
+ const g=el('div',null,'sg');for(const[t,v,c]of[['ENTRY',usd(x.entry),''],['STOP · EXIT',usd(x.stop),'down'],['TP 1',x.t1==null?'–':usd(x.t1),'up'],['TP 2',usd(x.t2),'up']]){const q=el('div');q.append(el('small',t),el('b',v,c));g.append(q)}
+ const f=el('small',`Risk ${risk.toFixed(2)}% · Reward ${gain.toFixed(2)}% · 1 : ${rr.toFixed(1)} · stop kept ${HUNT_STOP}× wide against stop hunts${risk>=1?' · ⚠ at 100x this stop is past liquidation, use 10x or less':''}`,'sf');
+ box.replaceChildren(h,g,f)}
+setInterval(snipeBlk,700);
 setInterval(huntLine,1000);
 function chartLine(){
  const q=makePlans(),c=chosen(q),soon=upcoming(Date.now())[0],near=soon&&soon.t-Date.now()<=QUIET,waiting=c&&q.pend.some(x=>x.name===c.name);
